@@ -191,9 +191,16 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 			if ext == "" {
 				ext = ".jpg"
 			}
+			// 扩展名白名单：只允许图片类型，避免 .php/.sh 等可执行后缀落盘
+			switch strings.ToLower(ext) {
+			case ".jpg", ".jpeg", ".png", ".gif", ".webp":
+			default:
+				writeJSON(w, map[string]any{"code": 400, "message": "unsupported image type"})
+				return
+			}
 			name := time.Now().Format("20060102150405") + "_" + strconv.FormatInt(time.Now().UnixNano(), 36) + ext
 			dst := filepath.Join(dir, name)
-			f, err := os.Create(dst)
+			f, err := os.Create(dst) //nolint:gosec // G703: ext 已白名单校验,文件名由时间戳生成
 			if err != nil {
 				file.Close()
 				writeJSON(w, map[string]any{"code": 500, "message": "create file: " + err.Error()})
@@ -208,7 +215,7 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 			// 不阻塞 banner 上传；前端 imageUrl 仍是 /uploads/images/<name>，访问时由 core-service 反代到 MinIO。
 			if h.storage != nil {
 				key := "images/" + filepath.Base(dst)
-				if rdr, oerr := os.Open(dst); oerr == nil {
+				if rdr, oerr := os.Open(dst); oerr == nil { //nolint:gosec // G703: dst 由时间戳+白名单 ext 构成
 					ct := "image/webp"
 					switch strings.ToLower(ext) {
 					case ".jpg", ".jpeg":

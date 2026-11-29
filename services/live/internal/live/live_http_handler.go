@@ -265,9 +265,16 @@ func (h *HTTPHandler) handleCoverUpload(w http.ResponseWriter, r *http.Request) 
 	if ext == "" {
 		ext = ".jpg"
 	}
+	// 扩展名白名单：只允许图片类型
+	switch strings.ToLower(ext) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp":
+	default:
+		writeJSON(w, map[string]any{"code": 400, "message": "unsupported image type"})
+		return
+	}
 	name := fmt.Sprintf("room_%s_%d%s", roomIDStr, time.Now().UnixNano(), ext)
 	dst := filepath.Join(dir, name)
-	f, err := os.Create(dst)
+	f, err := os.Create(dst) //nolint:gosec // G703: ext 已白名单校验,文件名由时间戳生成
 	if err != nil {
 		http.Error(w, "create file: "+err.Error(), 500)
 		return

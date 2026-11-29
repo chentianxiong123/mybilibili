@@ -111,7 +111,7 @@ func (s *Service) UploadAsset(ctx context.Context, userID, taskID int64, assetTy
 	}
 	safeName := filepath.Base(filename)
 	dst := filepath.Join(dir, fmt.Sprintf("%d_%s", time.Now().UnixNano(), safeName))
-	f, err := os.Create(dst)
+	f, err := os.Create(dst) //nolint:gosec // G703: safeName 经 filepath.Base 消毒
 	if err != nil {
 		return "", err
 	}
