@@ -9,6 +9,7 @@ import (
 	_ "github.com/lib/pq"
 	"mybilibili/bili-proxy/internal/bilibili"
 	"mybilibili/bili-proxy/internal/proxy"
+	"mybilibili/pkg/observability"
 )
 
 const defaultListen = ":8091"
@@ -37,7 +38,7 @@ func main() {
 	proxy.NewHandler(db, client).Register(mux)
 
 	log.Printf("bili-proxy listening on %s", listen)
-	if err := http.ListenAndServe(listen, mux); err != nil {
+	if err := observability.NewServer(listen, mux).ListenAndServe(); err != nil {
 		log.Fatalf("http server: %v", err)
 	}
 }

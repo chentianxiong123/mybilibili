@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mybilibili/pkg/auth"
+	"mybilibili/pkg/observability"
 )
 
 type JWT = auth.JWT
@@ -223,7 +224,7 @@ func StartHTTPServer(addr string, jwt *JWT, extras ...LiveHandler) {
 	}
 
 	log.Printf("HTTP server listening on %s", addr)
-	if err := http.ListenAndServe(addr, handler); err != nil {
+	if err := observability.NewServer(addr, handler).ListenAndServe(); err != nil {
 		log.Fatalf("HTTP server failed: %v", err)
 	}
 }

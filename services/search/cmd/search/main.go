@@ -15,6 +15,7 @@ import (
 
 	"mybilibili/pkg/abstraction"
 	"mybilibili/pkg/auth"
+	"mybilibili/pkg/observability"
 	"mybilibili/pkg/common/logging"
 	pb "mybilibili/pkg/pb"
 	"mybilibili/search/internal/analytics"
@@ -105,7 +106,7 @@ func main() {
 	// 吊销名单 / 刷新令牌防重放：Redis 抖动时降级为进程内，不影响可用性
 	auth.LogSetupWarning(auth.SetupStoresFromEnv())
 
-	log.Fatal(http.ListenAndServe(httpAddr, auth.IdentityMiddleware(auth.NewJWT(jwtSecret))(auth.AdminPathGuard(mux))))
+	log.Fatal(observability.NewServer(httpAddr, auth.IdentityMiddleware(auth.NewJWT(jwtSecret))(auth.AdminPathGuard(mux))).ListenAndServe())
 }
 
 func ctxBackground() context.Context {

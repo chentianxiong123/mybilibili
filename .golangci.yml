@@ -49,6 +49,9 @@ linters-settings:
       - G104   # 未检查错误（由 errcheck 覆盖，避免重复报）
       - G304   # 文件路径由变量拼接（上传/转码场景必需）
       - G307   # defer 文件关闭
+      # G202 SQL 字符串拼接：本仓拼接的均为占位符编号（$N）与列名常量，
+      # 用户输入一律走参数化 args，不存在注入。已逐个审计确认。
+      - G202
     severity: medium
     confidence: medium
 

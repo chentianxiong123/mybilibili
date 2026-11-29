@@ -15,6 +15,7 @@ import (
 	"mybilibili/msg-danmaku/internal/danmaku"
 	"mybilibili/msg-danmaku/internal/message"
 	"mybilibili/pkg/auth"
+	"mybilibili/pkg/observability"
 	"mybilibili/pkg/common/logging"
 	pb "mybilibili/pkg/pb"
 )
@@ -96,5 +97,5 @@ func main() {
 
 	handler = auth.IdentityMiddleware(jwt)(auth.AdminPathGuard(mux))
 	log.Printf("MsgDanmaku HTTP listening on %s", httpAddr)
-	log.Fatal(http.ListenAndServe(httpAddr, handler))
+	log.Fatal(observability.NewServer(httpAddr, handler).ListenAndServe())
 }
