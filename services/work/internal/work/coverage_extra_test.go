@@ -54,7 +54,6 @@ func TestHandleRoot_POST_AddError(t *testing.T) {
 // PoolConfig 这种纯数据 + 可序列化类型几乎必然成功，无法在不改源码的情况下
 // 构造失败。因此 handleConfig GET 的 500 分支保持未覆盖，特此说明。
 
-
 // --- readJSON: io.ReadAll error path ---
 
 // errBody 是一个永远 ReadAll 报错的 body。
@@ -168,10 +167,6 @@ func TestPipelineTranscode_AllNodesFail(t *testing.T) {
 // --- pipeline: Start with a bad payload (bad message branch) ---
 
 // badPayloadMQ 模拟 Subscribe 后发一条坏 payload 再关闭。
-type badPayloadMQ struct {
-	mq       *mockSubscribeMQ
-	published []abstraction.Message
-}
 
 func TestPipelineStart_BadPayloadSkipped(t *testing.T) {
 	mq := &mockSubscribeMQ{
@@ -613,7 +608,7 @@ func (m *subscribeErrMQ) Publish(context.Context, string, abstraction.Message) e
 func (m *subscribeErrMQ) Subscribe(context.Context, string, string) (<-chan abstraction.Message, error) {
 	return nil, m.err
 }
-func (m *subscribeErrMQ) Ack(context.Context, string, abstraction.Message) error { return nil }
+func (m *subscribeErrMQ) Ack(context.Context, string, abstraction.Message) error  { return nil }
 func (m *subscribeErrMQ) Nack(context.Context, string, abstraction.Message) error { return nil }
 func (m *subscribeErrMQ) Enqueue(context.Context, string, abstraction.Message, time.Duration) error {
 	return nil

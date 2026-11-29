@@ -5,9 +5,10 @@ import (
 	"errors"
 	"testing"
 
+	"mybilibili/pkg/abstraction"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"mybilibili/pkg/abstraction"
 )
 
 type fakeDocumentStore struct {
@@ -15,12 +16,12 @@ type fakeDocumentStore struct {
 	lastID   int64
 
 	// Optional error overrides for testing error paths.
-	queryErr    error
-	updateErr   error
-	insertErr   error
-	queryFail   bool
-	updateFail  bool
-	insertFail  bool
+	queryErr   error
+	updateErr  error
+	insertErr  error
+	queryFail  bool
+	updateFail bool
+	insertFail bool
 
 	// Observations
 	queryCalls  int
@@ -60,15 +61,6 @@ func itoa(v int64) string {
 		buf[i] = '-'
 	}
 	return string(buf[i:])
-}
-
-func (f *fakeDocumentStore) findProfile(p *Profile) *Profile {
-	for _, prof := range f.profiles {
-		if prof.ID == p.ID && prof.UserID == p.UserID {
-			return prof
-		}
-	}
-	return nil
 }
 
 func (f *fakeDocumentStore) Insert(ctx context.Context, collection string, doc any) (string, error) {

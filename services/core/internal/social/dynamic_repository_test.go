@@ -20,13 +20,6 @@ func newMockDynamicRepo(t *testing.T) (*DynamicRepository, sqlmock.Sqlmock) {
 	return NewDynamicRepository(db), mock
 }
 
-func dynRow(cols ...interface{}) []interface{} {
-	if len(cols) == 0 {
-		return []interface{}{1, 100, "hello", 1, "http://img", 9, 3, 2, 1, 0, time.Now()}
-	}
-	return cols
-}
-
 func TestDynamicRepository_Create(t *testing.T) {
 	repo, mock := newMockDynamicRepo(t)
 	mock.ExpectQuery(`INSERT INTO user_dynamics`).

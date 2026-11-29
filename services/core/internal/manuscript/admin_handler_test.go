@@ -826,5 +826,3 @@ func TestParsePageAdmin(t *testing.T) {
 func timeNow() sql.NullTime {
 	return sql.NullTime{Time: time.Now(), Valid: true}
 }
-
-func timeNowWithTime() interface{} { return time.Now() }

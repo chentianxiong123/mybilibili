@@ -2,10 +2,7 @@ package manuscript
 
 import (
 	"database/sql"
-	"fmt"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -304,11 +301,3 @@ func TestHandleUnpublishManuscript_MethodNotAllowed(t *testing.T) {
 }
 
 // helper to write files for disk-based upload tests
-func touchParts(t *testing.T, dir string, part int, chunks []string) {
-	t.Helper()
-	for _, c := range chunks {
-		p := filepath.Join(dir, fmt.Sprintf("%d", part), c)
-		assert.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
-		assert.NoError(t, os.WriteFile(p, []byte("x"), 0o644))
-	}
-}

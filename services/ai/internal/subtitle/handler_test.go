@@ -327,34 +327,6 @@ func newFlexHandler(store *flexMockStore) *Handler {
 	return NewHandler(NewService(NewRepository(store)))
 }
 
-func doMultipart(t *testing.T, h *Handler, path string, fields map[string]string, fileField, fileName, fileContent string) *httptest.ResponseRecorder {
-	t.Helper()
-	// 手动构造 multipart body
-	boundary := "----TestBoundary"
-	var body bytes.Buffer
-	for k, v := range fields {
-		body.WriteString("--" + boundary + "\r\n")
-		body.WriteString("Content-Disposition: form-data; name=\"" + k + "\"\r\n\r\n")
-		body.WriteString(v + "\r\n")
-	}
-	if fileName != "" {
-		body.WriteString("--" + boundary + "\r\n")
-		body.WriteString("Content-Disposition: form-data; name=\"" + fileField + "\"; filename=\"" + fileName + "\"\r\n")
-		body.WriteString("Content-Type: text/plain\r\n\r\n")
-		body.WriteString(fileContent)
-		body.WriteString("\r\n")
-	}
-	body.WriteString("--" + boundary + "--\r\n")
-
-	req := httptest.NewRequest(http.MethodPost, path, &body)
-	req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
-	rr := httptest.NewRecorder()
-	mux := http.NewServeMux()
-	h.Register(mux)
-	mux.ServeHTTP(rr, req)
-	return rr
-}
-
 // ==================== handlePending ====================
 
 func TestHandlePending(t *testing.T) {

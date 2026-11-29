@@ -482,8 +482,3 @@ func TestHandleStream_DirectPlay(t *testing.T) {
 	assert.Equal(t, `"abc123"`, rec.Header().Get("ETag"))
 	assert.Equal(t, "no-store, must-revalidate", rec.Header().Get("Cache-Control"))
 }
-
-func mustJSON(v any) json.RawMessage {
-	b, _ := json.Marshal(v)
-	return b
-}

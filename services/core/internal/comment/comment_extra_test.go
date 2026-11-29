@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	pb "mybilibili/pkg/pb"
 )
 
 // argConverter 允许 sqlmock 处理 []int64 参数（生产环境由 lib/pq 转换为数组字面量）。
@@ -41,10 +42,6 @@ func newMockCommentRepoConv(t *testing.T) (*CommentRepository, sqlmock.Sqlmock) 
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return NewCommentRepository(db), mock
-}
-
-func replyRow() []interface{} {
-	return []interface{}{1, 100, 200, nil, "nice", 3, "NORMAL", time.Now(), time.Now()}
 }
 
 func TestCommentRepository_CreateReply(t *testing.T) {

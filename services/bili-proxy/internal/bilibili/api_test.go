@@ -12,22 +12,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func nopCloser(b []byte) io.ReadCloser {
-	return io.NopCloser(bytes.NewReader(b))
-}
-
-type roundTripFunc func(req *http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
-	return f(req)
-}
-
 type mockTransport struct {
-	handler func(req *http.Request) (*http.Response, error)
+	handler func(*http.Request) (*http.Response, error)
 }
 
 func (m *mockTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return m.handler(req)
+}
+
+func nopCloser(b []byte) io.ReadCloser {
+	return io.NopCloser(bytes.NewReader(b))
 }
 
 func jsonResponse(t *testing.T, status int, body any) *http.Response {

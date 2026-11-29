@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,24 +14,6 @@ import (
 )
 
 // doWithAdmin 构造带 X-Admin-Id 头的请求（部分 admin 分支需要）。
-func doWithAdmin(t *testing.T, fn http.HandlerFunc, method, target, adminID string, uid int64, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	var r *http.Request
-	if body == "" {
-		r = httptest.NewRequest(method, target, nil)
-	} else {
-		r = httptest.NewRequest(method, target, strings.NewReader(body))
-	}
-	if uid != 0 {
-		r.Header.Set("X-User-Id", strconv.FormatInt(uid, 10))
-	}
-	if adminID != "" {
-		r.Header.Set("X-Admin-Id", adminID)
-	}
-	w := httptest.NewRecorder()
-	fn(w, r)
-	return w
-}
 
 // --- Register ---
 

@@ -23,10 +23,7 @@ func newRepoAndMock(t *testing.T) (*Repository, sqlmock.Sqlmock) {
 
 var errDB = errors.New("db error")
 
-const (
-	configCols = "id,name,type,base_url,api_key,model,max_tokens,temperature,enabled,extra_config,created_at"
-	skillCols  = "id,name,description,system_prompt,few_shot_examples,type,enabled,created_at"
-)
+const ()
 
 func configRow(id int64, name string) []driver.Value {
 	return []driver.Value{id, name, "LLM", "http://localhost", "sk-x", "gpt-4o", 4096, 0.7, 1, "", time.Now()}

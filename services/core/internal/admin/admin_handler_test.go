@@ -1,12 +1,12 @@
 package admin
 
 import (
+	"fmt"
 	"bytes"
 	"crypto/sha256"
 	"database/sql"
 	"database/sql/driver"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,10 +67,6 @@ func expectPermQuery(mock sqlmock.Sqlmock, adminID int64, codes []string) {
 	mock.ExpectQuery(`SELECT DISTINCT p.code`).WithArgs(adminID).WillReturnRows(permRows(codes...))
 }
 
-func expectRolesQuery(mock sqlmock.Sqlmock, adminID int64) {
-	mock.ExpectQuery(`SELECT r.id, r.name`).WithArgs(adminID).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "name", "description", "create_time"}))
-}
 
 // ==================== handleLogin ====================
 
