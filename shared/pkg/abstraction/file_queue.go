@@ -29,7 +29,7 @@ func newFileQueue(cfg MessageQueueConfig) (*fileQueue, error) {
 	if dir == "" {
 		dir = "/tmp/mybilibili-mq"
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("file queue dir: %w", err)
 	}
 	return &fileQueue{dir: dir, stop: make(chan struct{})}, nil
@@ -61,12 +61,12 @@ func (q *fileQueue) Publish(ctx context.Context, topic string, msg Message) erro
 		return err
 	}
 	topicDir := filepath.Join(q.dir, topic)
-	if err := os.MkdirAll(topicDir, 0o755); err != nil {
+	if err := os.MkdirAll(topicDir, 0o750); err != nil {
 		return err
 	}
 	name := fmt.Sprintf("%d.%d.json", time.Now().UnixNano(), rand.Int63())
 	tmp := filepath.Join(topicDir, name+".tmp")
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, filepath.Join(topicDir, name))
@@ -109,7 +109,7 @@ func (q *fileQueue) Subscribe(ctx context.Context, topic, group string) (<-chan 
 					continue
 				}
 				src := filepath.Join(topicDir, e.Name())
-				if err := os.MkdirAll(consumeDir, 0o755); err != nil {
+				if err := os.MkdirAll(consumeDir, 0o750); err != nil {
 					continue
 				}
 				dst := filepath.Join(consumeDir, e.Name())
@@ -144,7 +144,7 @@ func recoverConsumed(ctx context.Context, topicDir, consumeDir string) {
 		return
 	}
 	// topicDir 可能尚未创建（首次消费），先建目录。
-	_ = os.MkdirAll(topicDir, 0o755)
+	_ = os.MkdirAll(topicDir, 0o750)
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue

@@ -62,11 +62,11 @@ func New(o Options) *Writer {
 
 	var file *os.File
 	if dir != "" {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
 			slog.Default().Warn("logging: mkdir failed, stdout only", "dir", dir, "err", err)
 		} else {
 			path := filepath.Join(dir, logName(o.Name))
-			f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+			f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) //nolint:gosec // G302: 日志 0600
 			if err != nil {
 				slog.Default().Warn("logging: open failed, stdout only", "path", path, "err", err)
 			} else {
@@ -151,7 +151,7 @@ func (r *rotator) rotate() {
 		_ = os.Rename(src, dst)
 	}
 	_ = r.f.Close()
-	if nf, err := os.OpenFile(r.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
+	if nf, err := os.OpenFile(r.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
 		r.f = nf
 	}
 }

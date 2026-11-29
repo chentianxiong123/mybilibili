@@ -83,7 +83,7 @@ func (p *Pipeline) Start(ctx context.Context) error {
 
 func (p *Pipeline) process(ctx context.Context, task ProcessMessage) bool {
 	workDir := filepath.Join(p.workDir, fmt.Sprintf("v%d_%d", task.VideoID, time.Now().Unix()))
-	os.MkdirAll(workDir, 0o755)
+	os.MkdirAll(workDir, 0o750)
 	defer os.RemoveAll(workDir)
 
 	p.emitProgress(task.VideoID, task.ManuscriptID, "started", "开始处理", 0, 0, "")

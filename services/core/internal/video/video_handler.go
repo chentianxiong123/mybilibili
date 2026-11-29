@@ -186,7 +186,7 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			dir := "/tmp/mybilibili-uploads/images"
-			os.MkdirAll(dir, 0o755)
+			os.MkdirAll(dir, 0o750)
 			ext := filepath.Ext(header.Filename)
 			if ext == "" {
 				ext = ".jpg"

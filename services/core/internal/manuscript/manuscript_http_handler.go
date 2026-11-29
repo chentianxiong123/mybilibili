@@ -1619,7 +1619,7 @@ func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http
 	defer file.Close()
 
 	dir := filepath.Join(uploadWorkDir(), uploadID, partIndex)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		errors.WriteHTTPError(w, errors.ErrInternal("create upload dir failed"))
 		return
 	}
@@ -1681,7 +1681,7 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 	cover, coverHeader, err := r.FormFile("cover")
 	if err == nil {
 		dir := filepath.Join(uploadWorkDir(), uploadID)
-		_ = os.MkdirAll(dir, 0o755)
+		_ = os.MkdirAll(dir, 0o750)
 		ext := filepath.Ext(coverHeader.Filename)
 		if ext == "" {
 			ext = ".jpg"

@@ -106,7 +106,7 @@ func (s *Service) UploadAsset(ctx context.Context, userID, taskID int64, assetTy
 		base = "/tmp/studio-data"
 	}
 	dir := filepath.Join(base, "assets", fmt.Sprintf("u%d", userID))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
 	safeName := filepath.Base(filename)

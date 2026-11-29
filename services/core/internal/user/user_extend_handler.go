@@ -839,7 +839,7 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		args = append(args, id)
-		query := fmt.Sprintf("UPDATE users SET %s, updated_at = NOW() WHERE id = $%d", strings.Join(sets, ", "), argIdx)
+		query := fmt.Sprintf("UPDATE users SET %s, updated_at = NOW() WHERE id = $%d", strings.Join(sets, ", "), argIdx) //nolint:gosec // G201: sets 由代码内字段名构造,非用户输入
 		if _, err := h.svc.repo.db.ExecContext(r.Context(), query, args...); err != nil {
 			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
 			return
@@ -932,7 +932,7 @@ func (h *UserExtendHandler) handleAvatarUpload(w http.ResponseWriter, r *http.Re
 	}
 	defer file.Close()
 	dir := "/tmp/mybilibili-uploads/avatars"
-	os.MkdirAll(dir, 0o755)
+	os.MkdirAll(dir, 0o750)
 	ext := filepath.Ext(header.Filename)
 	if ext == "" {
 		ext = ".jpg"

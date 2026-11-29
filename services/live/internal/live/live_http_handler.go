@@ -260,7 +260,7 @@ func (h *HTTPHandler) handleCoverUpload(w http.ResponseWriter, r *http.Request) 
 	roomIDStr := r.FormValue("roomId")
 	roomID, _ := strconv.ParseInt(roomIDStr, 10, 64)
 	dir := "/tmp/mybilibili-uploads/live-covers"
-	os.MkdirAll(dir, 0o755)
+	os.MkdirAll(dir, 0o750)
 	ext := filepath.Ext(header.Filename)
 	if ext == "" {
 		ext = ".jpg"

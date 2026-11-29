@@ -47,7 +47,7 @@ func main() {
 	h := studio.NewHandler(svc)
 
 	assetsDir := filepath.Join(dataDir, "assets")
-	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
+	if err := os.MkdirAll(assetsDir, 0o750); err != nil {
 		log.Fatalf("create assets dir: %v", err)
 	}
 

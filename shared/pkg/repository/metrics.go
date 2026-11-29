@@ -18,7 +18,7 @@ func UpsertDailyMetric(ctx context.Context, db *sql.DB, manuscriptID, userID int
 	if !dailyMetricFields[field] {
 		return fmt.Errorf("unsupported daily metric field: %q", field)
 	}
-	query := fmt.Sprintf(
+	query := fmt.Sprintf( //nolint:gosec // G201: field 经 dailyMetricFields 白名单校验
 		`INSERT INTO manuscript_daily_metrics (metric_date, manuscript_id, user_id, %s)
 		 VALUES (CURRENT_DATE, $1, $2, $3)
 		 ON CONFLICT (metric_date, manuscript_id)

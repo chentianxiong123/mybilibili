@@ -214,7 +214,7 @@ func (p *TranscoderPool) saveConfig() error {
 	// 原子写：临时文件 + rename
 	dir := filepath.Dir(p.cfgPath)
 	tmp := filepath.Join(dir, ".transcoders.yaml.tmp")
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, p.cfgPath)
@@ -541,7 +541,7 @@ func (p *TranscoderPool) ConfigYAML() (string, error) {
 func writeFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	tmp := filepath.Join(dir, ".config.yaml.tmp")
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
