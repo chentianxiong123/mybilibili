@@ -67,7 +67,7 @@ func SetPlainCookie(w http.ResponseWriter, name, value string) {
 
 // ClearCookie 删除指定 cookie（登出用）。
 func ClearCookie(w http.ResponseWriter, name string) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: Secure 由 CookieSecure() 按环境决定, HttpOnly/SameSite 已设
 		Name:     name,
 		Value:    "",
 		Path:     "/",
@@ -80,7 +80,7 @@ func ClearCookie(w http.ResponseWriter, name string) {
 }
 
 func setCookie(w http.ResponseWriter, name, value string, maxAge int, httpOnly bool) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: 同上
 		Name:     name,
 		Value:    value,
 		Path:     "/",
