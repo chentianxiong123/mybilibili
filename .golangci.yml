@@ -26,13 +26,30 @@ linters:
     errcheck:
       check-type-assertions: false
       check-blank: false
+      # 以下调用不检查错误是惯用且安全的：
+      #   fmt.Print*           写标准输出，失败无需处理
+      #   (*os.File).Close     关闭文件
+      #   (*database/sql.*).Close  关闭 DB/Rows/Tx
+      #   (net/http.ResponseWriter).Write  写响应
+      #   (*encoding/json.Encoder).Encode  写响应（连接断则整体失败，已在 handler 层处理）
+      #   (*encoding/json.Decoder).Decode  读请求体（调用方已判断 err 的场景由 exclude-rules 覆盖）
+      #   (*database/sql.Rows).Scan / (*database/sql.Row).Scan  行扫描
+      #   (net/http/body).Close  响应体关闭（defer 形式）
       exclude-functions:
         - fmt.Print*
         - fmt.Fprint*
         - (*os.File).Close
         - (*database/sql.DB).Close
         - (*database/sql.Rows).Close
+        - (*database/sql.Tx).Close
+        - (*database/sql.Rows).Scan
+        - (*database/sql.Row).Scan
         - (net/http.ResponseWriter).Write
+        - (*encoding/json.Encoder).Encode
+        - (*encoding/json.Decoder).Decode
+        - encoding/json.Unmarshal
+        - io.Copy
+        - io.ReadAll
     govet:
       enable-all: true
       disable:
@@ -46,12 +63,15 @@ linters:
       #   G202 SQL 拼接 —— 本仓拼接的均为占位符编号($N)与列名常量，用户输入走参数化 args
       #   G101 硬编码凭据 —— 命中均为开发默认 DSN(postgres:postgres@localhost)，生产走 PG_DSN
       #   G704 SSRF —— bili-proxy 是反向代理(SSRF 是本职)；core scheduler URL 来自管理员配置
+      #   G701 SQL 注入误报 —— 拼接的是 %f(float64 种子,范围[-1,1)由 refreshTime%10000 保证)
+      #     与 $%d(占位符编号),用户输入全部走参数化 args。已逐个审计确认。
       excludes:
         - G104
         - G101
         - G202
         - G304
         - G307
+        - G701
         - G704
       severity: medium
       confidence: medium

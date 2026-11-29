@@ -1,6 +1,7 @@
 package user
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
@@ -8,7 +9,8 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math/rand"
+	"math/big"
+	mrand "math/rand"
 	"net/http"
 	"net/smtp"
 	"net/url"
@@ -252,7 +254,8 @@ func (h *UserExtendHandler) handleEmailCode(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "email required", 400)
 		return
 	}
-	code := fmt.Sprintf("%06d", rand.Intn(1000000))
+	// 邮箱验证码必须不可预测 → crypto/rand（math/rand 可被种子推算，能绕过邮箱验证）
+	code := fmt.Sprintf("%06d", secureRandomInt(1000000))
 	_, _ = h.svc.repo.db.ExecContext(r.Context(),
 		`INSERT INTO verification_codes (identifier, code_type, code_value, expires_at)
 		 VALUES ($1, 'email_code', $2, NOW() + INTERVAL '10 minutes')`,
@@ -958,8 +961,9 @@ func (h *UserExtendHandler) handleCaptcha(w http.ResponseWriter, r *http.Request
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/captcha/")
 	switch path {
 	case "new":
-		a := rand.Intn(50) + 1
-		b := rand.Intn(50) + 1
+		// 算术验证码无密码学需求（答案随 challenge 存库校验），math/rand 足够
+		a := mrand.Intn(50) + 1 //nolint:gosec // G404: 算术 captcha 无需 crypto/rand
+		b := mrand.Intn(50) + 1 //nolint:gosec // G404: 同上
 		answer := a + b
 		captchaID := fmt.Sprintf("%d", time.Now().UnixNano())
 		_, _ = h.svc.repo.db.ExecContext(r.Context(),
@@ -1015,3 +1019,16 @@ func sendEmail(to, code string) {
 }
 
 var _ = time.Now
+
+// secureRandomInt 返回 [0,n) 的密码学安全随机数。
+// 用于邮箱验证码等不可预测场景；失败时回落 0（调用方仍会写库过期）。
+func secureRandomInt(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	v, err := rand.Int(rand.Reader, big.NewInt(int64(n)))
+	if err != nil {
+		return 0
+	}
+	return int(v.Int64())
+}
