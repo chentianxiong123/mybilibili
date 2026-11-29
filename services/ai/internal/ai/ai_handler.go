@@ -479,7 +479,10 @@ func (h *Handler) handleSummaryStream(w http.ResponseWriter, r *http.Request, vi
 			}
 			sendEvent("data", b64(string(runes[i:end])))
 
-			delay := 25 + rand.Intn(40) // 25~65ms，同老项目
+			// 打字机延迟仅为展示效果，无密码学需求
+			//nolint:gosec // G404: 打字机延迟仅展示效果
+			delay := 25 + rand.Intn(40)
+			//nolint:gosec // G404: 打字机延迟仅展示效果
 			if (i+chunkSize)%60 == 0 && rand.Float64() > 0.6 {
 				delay += 80 + rand.Intn(100) // 偶尔停顿，模拟思考
 			}

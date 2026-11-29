@@ -140,9 +140,7 @@ func (c *ollamaCaller) doCall(ctx context.Context, target, method string, req, r
 		passed := true
 		reason := ""
 		if err == nil && !ollamaFallback.Load() {
-			if err == nil {
-				ollamaFallback.Store(false) // FINDING-080：恢复后复位
-			}
+			ollamaFallback.Store(false) // FINDING-080：恢复后复位（外层已保证 err == nil）
 			var result struct {
 				Passed bool   `json:"passed"`
 				Reason string `json:"reason"`
