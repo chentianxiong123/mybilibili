@@ -62,7 +62,7 @@ func New(o Options) *Writer {
 
 	var file *os.File
 	if dir != "" {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
+		if err := os.MkdirAll(dir, 0o750); err != nil { //nolint:gosec // G703: dir 来自配置
 			slog.Default().Warn("logging: mkdir failed, stdout only", "dir", dir, "err", err)
 		} else {
 			path := filepath.Join(dir, logName(o.Name))

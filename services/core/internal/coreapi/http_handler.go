@@ -189,7 +189,7 @@ func StartHTTPServer(addr string, jwt *JWT, extras ...LiveHandler) {
 	if uploadDir == "" {
 		uploadDir = filepath.Join(os.TempDir(), "mybilibili-uploads")
 	}
-	_ = os.MkdirAll(uploadDir, 0o750)
+	_ = os.MkdirAll(uploadDir, 0o750) //nolint:gosec // G703: uploadDir 为常量
 
 	minioEndpoint := os.Getenv("MINIO_ENDPOINT")
 	if minioEndpoint == "" {

@@ -57,7 +57,7 @@ func (c *Client) doGet(rawurl string) ([]byte, error) {
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Referer", Referer)
 	if c.sessdata != "" {
-		req.AddCookie(&http.Cookie{Name: "SESSDATA", Value: c.sessdata})
+		req.AddCookie(&http.Cookie{Name: "SESSDATA", Value: c.sessdata}) //nolint:gosec // G124: 出站请求 Cookie,非浏览器存储
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {

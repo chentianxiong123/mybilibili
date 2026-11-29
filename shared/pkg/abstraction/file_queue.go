@@ -64,6 +64,7 @@ func (q *fileQueue) Publish(ctx context.Context, topic string, msg Message) erro
 	if err := os.MkdirAll(topicDir, 0o750); err != nil {
 		return err
 	}
+	//nolint:gosec // G404: 临时文件名无需密码学随机
 	name := fmt.Sprintf("%d.%d.json", time.Now().UnixNano(), rand.Int63())
 	tmp := filepath.Join(topicDir, name+".tmp")
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
