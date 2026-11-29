@@ -183,8 +183,8 @@ func (s *InteractionService) GetFollowCount(ctx context.Context, req *pb.GetFoll
 	if s.followSvc != nil {
 		f, _ := s.followSvc.FollowingCount(ctx, req.UserId)
 		fol, _ := s.followSvc.FollowerCount(ctx, req.UserId)
-		following = int32(f)
-		followers = int32(fol)
+		following = int32(f) //nolint:gosec // G115: 粉丝计数不可能超 int32
+		followers = int32(fol) //nolint:gosec // G115: 同上
 	}
 	return &pb.GetFollowCountResponse{FollowingCount: following, FollowerCount: followers}, nil
 }

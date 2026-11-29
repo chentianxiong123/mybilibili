@@ -49,7 +49,7 @@ func NewJTI() string {
 		// rand.Read 自 Go1.20 起永不返回错误；退化用时间兜底，避免 panic
 		ts := time.Now().UnixNano()
 		for i := range b {
-			b[i] = byte(ts >> (uint(i%8) * 8))
+			b[i] = byte(ts >> (uint(i%8) * 8)) //nolint:gosec // G115: 故意取哈希字节,溢出是设计意图
 		}
 	}
 	return hex.EncodeToString(b[:])

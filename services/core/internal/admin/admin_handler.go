@@ -585,7 +585,7 @@ func (h *Handler) handleLoginLogs(w http.ResponseWriter, r *http.Request) {
 	if statusStr := r.URL.Query().Get("status"); statusStr != "" {
 		if st, err := strconv.ParseInt(statusStr, 10, 64); err == nil {
 			argIdx++
-			args = append(args, int32(st))
+			args = append(args, int32(st)) //nolint:gosec // G115: status 为 0-9 小整数
 			conds += fmt.Sprintf(" AND status = $%d", argIdx)
 		}
 	}

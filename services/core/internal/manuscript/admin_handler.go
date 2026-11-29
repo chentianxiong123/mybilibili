@@ -650,7 +650,7 @@ func (h *ManuscriptAdminHandler) triggerVideoProcess(w http.ResponseWriter, r *h
 	}
 
 	_ = h.eventWriter().RecordVideoProcessEvent(r.Context(), videoID, manuscriptID,
-		fromProcess, int32(processStatus), stage, 100)
+		fromProcess, int32(processStatus), stage, 100) //nolint:gosec // G115: processStatus 为小整数枚举
 
 	if h.publisher != nil {
 		_ = h.publisher.PublishVideoProcess(r.Context(), manuscriptID, videoID, stage, sourceURL, uploaderID)
