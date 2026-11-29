@@ -131,13 +131,15 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 	viewMap := map[string]int64{}
 	rows, _ := r.db.QueryContext(ctx, `SELECT metric_date::text, COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2 GROUP BY metric_date`, userID, start)
 	if rows != nil {
-		for rows.Next() {
-			var d string
-			var v int64
-			rows.Scan(&d, &v)
-			viewMap[d] = v
-		}
-		rows.Close()
+		func() {
+			defer rows.Close() // sqlclosecheck: 闭包内 defer,块结束即释放
+			for rows.Next() {
+				var d string
+				var v int64
+				rows.Scan(&d, &v)
+				viewMap[d] = v
+			}
+		}()
 	}
 
 	interactionMap := map[string]map[string]int64{}
@@ -151,13 +153,15 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 		WHERE m.user_id = $1 AND m.status = 3 AND i.target_type = 'MANUSCRIPT' AND DATE(i.created_at) >= $2
 		GROUP BY DATE(i.created_at)`, userID, start)
 	if rows != nil {
-		for rows.Next() {
-			var d string
-			var lk, co, cl, sh int64
-			rows.Scan(&d, &lk, &co, &cl, &sh)
-			interactionMap[d] = map[string]int64{"likes": lk, "coins": co, "collects": cl, "shares": sh}
-		}
-		rows.Close()
+		func() {
+			defer rows.Close() // sqlclosecheck: 同上
+			for rows.Next() {
+				var d string
+				var lk, co, cl, sh int64
+				rows.Scan(&d, &lk, &co, &cl, &sh)
+				interactionMap[d] = map[string]int64{"likes": lk, "coins": co, "collects": cl, "shares": sh}
+			}
+		}()
 	}
 
 	commentMap := map[string]int64{}
@@ -165,13 +169,15 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 		SELECT DATE(c.created_at)::text, COUNT(*) FROM comments c JOIN manuscripts m ON c.manuscript_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND DATE(c.created_at) >= $2 GROUP BY DATE(c.created_at)`, userID, start)
 	if rows != nil {
-		for rows.Next() {
-			var d string
-			var cnt int64
-			rows.Scan(&d, &cnt)
-			commentMap[d] = cnt
-		}
-		rows.Close()
+		func() {
+			defer rows.Close() // sqlclosecheck: 同上
+			for rows.Next() {
+				var d string
+				var cnt int64
+				rows.Scan(&d, &cnt)
+				commentMap[d] = cnt
+			}
+		}()
 	}
 
 	fansMap := map[string]int64{}
@@ -300,24 +306,24 @@ func (r *Repository) FansTrend(ctx context.Context, userID int64, days int) (map
 		FROM user_interactions WHERE target_id = $1 AND target_type = 'USER' AND created_at >= $2
 		GROUP BY DATE(created_at)`, userID, start)
 	if err == nil && rows != nil {
+		defer rows.Close() // sqlclosecheck
 		for rows.Next() {
 			var d string
 			var nf, uf int64
 			rows.Scan(&d, &nf, &uf)
 			dataMap[d] = map[string]int64{"newFollowers": nf, "unfollows": uf}
 		}
-		rows.Close()
 	}
 	if rows == nil {
 		rows2, _ := r.db.QueryContext(ctx, `SELECT DATE(created_at)::text, COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 GROUP BY DATE(created_at)`, userID, start)
 		if rows2 != nil {
+			defer rows2.Close() // sqlclosecheck
 			for rows2.Next() {
 				var d string
 				var nf int64
 				rows2.Scan(&d, &nf)
 				dataMap[d] = map[string]int64{"newFollowers": nf, "unfollows": 0}
 			}
-			rows2.Close()
 		}
 	}
 
@@ -533,6 +539,7 @@ func (r *Repository) ManuscriptInsights(ctx context.Context, userID int64, days 
 		 WHERE m.user_id = $1 AND m.status = 3 AND DATE(w.watched_at) >= $2
 		 GROUP BY DATE(w.watched_at)`, userID, start)
 	if ferr == nil && frows != nil {
+		defer frows.Close() // sqlclosecheck
 		for frows.Next() {
 			var d string
 			var v int64
@@ -540,7 +547,6 @@ func (r *Repository) ManuscriptInsights(ctx context.Context, userID int64, days 
 				fanMap[d] = v
 			}
 		}
-		frows.Close()
 	}
 	dates, fans := []string{}, []int64{}
 	st := time.Now().AddDate(0, 0, -(days - 1))
