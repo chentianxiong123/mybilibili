@@ -63,9 +63,6 @@ type AdminToolEnv struct {
 	DeleteComment        func(ctx context.Context, id int64) error
 }
 
-// adminToolFn 是带渲染能力的工具函数（写入会话 state.render）。
-type adminToolFn func(ctx context.Context, input string) (string, error)
-
 // AdminTools 返回 admin 助手工具集（统计/查询渲染为 number/table/chart，写操作返回结果文本）。
 func AdminTools(env *AdminToolEnv) []CustomerTool {
 	var out []CustomerTool

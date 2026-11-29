@@ -3,8 +3,6 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"time"
 )
 
 // CustomerToolEnv 注入客服工具所需的业务能力（DB 访问），由 main.go 提供闭包。
@@ -81,7 +79,3 @@ func extractUserID(input string) int64 {
 	return 0
 }
 
-// defaultTicketNo 生成简单工单号（真实生成在 repo，此处占位提示）。
-func defaultTicketNo() string {
-	return fmt.Sprintf("TK-%d", time.Now().UnixNano()%1000000)
-}

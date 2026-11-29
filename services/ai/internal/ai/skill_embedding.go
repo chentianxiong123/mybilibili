@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/tmc/langchaingo/embeddings"
 	"github.com/tmc/langchaingo/llms"
@@ -60,8 +59,5 @@ func (s *SkillIndex) Search(ctx context.Context, query string, limit int) ([]sch
 	}
 	return s.store.SimilaritySearch(ctx, query, limit)
 }
-
-// vectorStoreEnabled 判断是否配置了 pgvector 向量库（供 main.go 懒初始化）。
-func vectorStoreEnabled() bool { return os.Getenv("AI_PGVECTOR_URL") != "" }
 
 var _ vectorstores.VectorStore = pgvector.Store{}
