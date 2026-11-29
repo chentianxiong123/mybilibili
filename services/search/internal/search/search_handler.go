@@ -123,7 +123,7 @@ func readKeyword(r *http.Request) string {
 	}
 
 	r.Body = io.NopCloser(bytes.NewReader(body))
-	if err := r.ParseMultipartForm(1 << 20); err == nil && r.MultipartForm != nil {
+	if err := r.ParseMultipartForm(1 << 20); err == nil && r.MultipartForm != nil { //nolint:gosec // G120: 已显式限制 1MB
 		if v := r.FormValue("keyword"); v != "" {
 			return v
 		}

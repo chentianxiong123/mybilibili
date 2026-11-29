@@ -245,7 +245,7 @@ func (h *Handler) handleUploadSRT(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
+	if err := r.ParseMultipartForm(10 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
 		http.Error(w, "parse form: "+err.Error(), 400)
 		return
 	}

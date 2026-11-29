@@ -2,6 +2,7 @@ package comment
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -115,6 +116,11 @@ func replyToMapJSON(info *pb.ReplyInfo) map[string]interface{} {
 func decodeCommentBody(r *http.Request, fields map[string]*string) error {
 	contentType := r.Header.Get("Content-Type")
 	if strings.Contains(contentType, "application/x-www-form-urlencoded") {
+		// 显式限制请求体 10MB，避免无上限解析导致内存耗尽（gosec G120）。
+		// ContentLength 为 -1（chunked）时回落 ParseForm 自身的 10MB 默认上限。
+		if r.ContentLength > 10<<20 {
+			return fmt.Errorf("request body too large: %d bytes (max 10MB)", r.ContentLength)
+		}
 		if err := r.ParseForm(); err != nil {
 			return err
 		}

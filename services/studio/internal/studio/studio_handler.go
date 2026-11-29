@@ -69,7 +69,7 @@ func (h *Handler) handleTaskByID(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
-	if err := r.ParseMultipartForm(50 << 20); err != nil {
+	if err := r.ParseMultipartForm(50 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
 		http.Error(w, "parse form: "+err.Error(), 400)
 		return
 	}

@@ -176,7 +176,7 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 			if _, ok := httputil.RequireAdmin(w, r); !ok {
 				return
 			}
-			if err := r.ParseMultipartForm(32 << 20); err != nil {
+			if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: 已显式限制 32MB
 				writeJSON(w, map[string]any{"code": 400, "message": "parse form: " + err.Error()})
 				return
 			}

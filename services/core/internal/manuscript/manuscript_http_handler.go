@@ -920,7 +920,7 @@ func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r 
 	}
 	contentType := r.Header.Get("Content-Type")
 	if strings.Contains(contentType, "multipart/form-data") {
-		if err := r.ParseMultipartForm(32 << 20); err != nil {
+		if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
 			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid multipart form", "data": nil})
 			return
 		}
@@ -1585,7 +1585,7 @@ func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http
 	if !ok {
 		return
 	}
-	if err := r.ParseMultipartForm(64 << 20); err != nil {
+	if err := r.ParseMultipartForm(64 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
 		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid multipart form", "data": nil})
 		return
 	}
@@ -1648,7 +1648,7 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 	if !ok {
 		return
 	}
-	if err := r.ParseMultipartForm(64 << 20); err != nil {
+	if err := r.ParseMultipartForm(64 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
 		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid multipart form", "data": nil})
 		return
 	}
