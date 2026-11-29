@@ -652,7 +652,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			roots = append(roots, c)
 			ids = append(ids, c.ID)
 		}
-		rows.Close()
+		defer rows.Close()
 		if len(ids) > 0 {
 			replyRows, err := h.db.QueryContext(r.Context(),
 				`SELECT c.id, c.article_id, c.user_id, COALESCE(c.parent_id,0), COALESCE(c.reply_to_user_id,0),
@@ -662,6 +662,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 				 LEFT JOIN users ru ON ru.id=c.reply_to_user_id
 				 WHERE c.status=0 AND c.parent_id = ANY($1) ORDER BY c.created_at ASC`, ids)
 			if err == nil {
+				defer replyRows.Close() // sqlclosecheck: 统一 defer 关闭，避免提前 return 泄漏连接
 				byParent := map[int64]int{}
 				for i := range roots {
 					byParent[roots[i].ID] = i
@@ -678,7 +679,6 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 						roots[idx].Replies = append(roots[idx].Replies, c)
 					}
 				}
-				replyRows.Close()
 			}
 		}
 		if viewer := httputil.GetUserIDFromHeader(r); viewer != 0 {
@@ -692,7 +692,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 					lr.Scan(&cid)
 					liked[cid] = true
 				}
-				lr.Close()
+				defer lr.Close()
 			}
 			for i := range roots {
 				if liked[roots[i].ID] {
