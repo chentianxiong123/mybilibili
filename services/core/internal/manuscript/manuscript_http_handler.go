@@ -2,7 +2,7 @@ package manuscript
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // G501: md5 仅用于生成 uploadID 去重,非安全用途
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -377,7 +377,7 @@ func (h *ManuscriptHTTPHandler) handleUploadSession(w http.ResponseWriter, r *ht
 	if req.ClientID != "" {
 		uploadID = req.ClientID
 	} else {
-		sum := md5.Sum([]byte(fmt.Sprintf("%d-%d-%s", userID, req.CategoryID, req.Title)))
+		sum := md5.Sum([]byte(fmt.Sprintf("%d-%d-%s", userID, req.CategoryID, req.Title))) //nolint:gosec // G401: 非安全用途
 		uploadID = hex.EncodeToString(sum[:])
 	}
 	total := 0

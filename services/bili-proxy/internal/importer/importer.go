@@ -57,6 +57,7 @@ func (i *Importer) CollectBVs() ([]string, error) {
 		}
 		name := f.Name()
 
+		//nolint:gosec // G204: ChromePath 与 u 均来自服务端配置
 		cmd := exec.Command(i.cfg.ChromePath, "--headless=new", "--disable-gpu", "--no-sandbox",
 			"--virtual-time-budget=8000", "--dump-dom", u)
 		cmd.Stdout = f

@@ -999,6 +999,7 @@ func (h *UserExtendHandler) handleCaptcha(w http.ResponseWriter, r *http.Request
 	}
 }
 
+//nolint:gosec // G707: to 已过滤 CR/LF,from 来自环境变量
 func sendEmail(to, code string) {
 	host := os.Getenv("SMTP_HOST")
 	port := os.Getenv("SMTP_PORT")
@@ -1010,6 +1011,12 @@ func sendEmail(to, code string) {
 		return
 	}
 	auth := smtp.PlainAuth("", user, pass, host)
+	// 收件人拼进 SMTP 头前必须消毒：过滤 CR/LF 防头注入（G707）。
+	to = strings.NewReplacer("\r", "", "\n", "").Replace(to)
+	if strings.ContainsAny(to, "\r\n") || to == "" {
+		log.Printf("invalid recipient, skip email")
+		return
+	}
 	msg := []byte(fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s",
 		from, to, "Your verification code", fmt.Sprintf("Your verification code is: %s\n\nThis code expires in 10 minutes.", code)))
 	addr := host + ":" + port
