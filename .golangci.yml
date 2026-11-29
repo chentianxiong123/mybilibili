@@ -1,0 +1,72 @@
+# golangci-lint 配置 — mybilibili 正规化门禁
+#
+# 用法：
+#   make lint            # 本地跑（Makefile 已去掉 || true，失败即失败）
+#   golangci-lint run ./...   # 单模块
+#
+# 规则分批启用：先开低噪音高价值的，存量清零后再开严格规则。
+version: "2"
+
+run:
+  timeout: 10m
+  tests: true
+
+linters:
+  disable-all: true
+  enable:
+    # 错误处理（当前 218 处 _ = 吞错，这是首要目标）
+    - errcheck
+    # 标准库静态检查（含 printf/lock 误用）
+    - govet
+    # 未使用代码
+    - unused
+    # 内存/资源泄漏（bodyclose / sqlclosecheck 需单独装）
+    - bodyclose
+    - sqlclosecheck
+    # 上下文误用
+    - contextcheck
+    # 安全（文件权限、硬编码密钥、SQL 拼接）
+    - gosec
+
+linters-settings:
+  errcheck:
+    check-type-assertions: false
+    check-blank: false
+    exclude-functions:
+      - fmt.Print*
+      - fmt.Fprint*
+      - (*os.File).Close
+      - (*database/sql.DB).Close
+      - (*database/sql.Rows).Close
+      - (net/http.ResponseWriter).Write
+  govet:
+    enable-all: true
+    disable:
+      - fieldalignment   # 结构体字段对齐，噪音大
+      - shadow           # 变量遮蔽，存量多
+  gosec:
+    excludes:
+      - G104   # 未检查错误（由 errcheck 覆盖，避免重复报）
+      - G304   # 文件路径由变量拼接（上传/转码场景必需）
+      - G307   # defer 文件关闭
+    severity: medium
+    confidence: medium
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-files:
+    - ".*\\.pb\\.go$"
+  exclude-dirs:
+    - vendor
+    - node_modules
+  exclude-rules:
+    # 测试代码放宽
+    - path: _test\.go
+      linters: [errcheck, gosec, contextcheck]
+    # 生成代码
+    - path: \.pb\.go
+      linters: [all]
+    # 第三方契约
+    - path: shared/pkg/pb
+      linters: [all]

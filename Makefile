@@ -9,7 +9,7 @@ LDFLAGS  := -ldflags="-s -w"
 # 准备 BIN 目录
 $(shell mkdir -p $(BIN))
 
-.PHONY: run build clean test test-all test-integration test-integration-only lint coverage coverage-html build-core build-ai build-search build-msg-danmaku build-work build-live build-studio build-bili build-transcoder build-transcoder-nvenc build-transcoder-vaapi
+.PHONY: run build clean test test-all test-integration test-integration-only lint arch-gate coverage coverage-html build-core build-ai build-search build-msg-danmaku build-work build-live build-studio build-bili build-transcoder build-transcoder-nvenc build-transcoder-vaapi
 
 run:
 	$(GO) build $(LDFLAGS) -o $(BIN)/mybilibili-core ./services/core/cmd/core
@@ -131,13 +131,16 @@ clean-source:
 
 # ---------- Lint ----------
 
-lint:  ## Go lint（需安装 golangci-lint）
-	@for d in services/*/ shared/pkg ; do \
+lint:  ## Go lint（需安装 golangci-lint；失败即失败，不再 || true 吞掉）
+	@for d in shared/pkg services/*/ ; do \
 		if [ -f "$$d/go.mod" ]; then \
 			echo "  → lint $$d"; \
-			(cd "$$d" && golangci-lint run ./...) || true; \
+			(cd "$$d" && golangci-lint run ./...) || exit 1; \
 		fi; \
 	done
+
+arch-gate:  ## 架构门禁：耦合指标只许降不许升
+	@bash ./scripts/arch-gate.sh
 
 # ---------- 覆盖率 ----------
 

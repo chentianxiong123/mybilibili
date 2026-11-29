@@ -9,6 +9,7 @@ resources:
   - secret.yaml
   - pg-entrypoint.yaml
   - backend.yaml
+  - pdb.yaml
   - frontend.yaml
   - pvc.yaml
   - service.yaml

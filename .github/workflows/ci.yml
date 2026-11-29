@@ -47,6 +47,19 @@ test:
       with:
         bun-version: latest
 
+    # ---------- 架构门禁：耦合指标只许降不许升 ----------
+    - name: 架构门禁（.repo.db. / 裸 http.Error 计数）
+      run: bash ./scripts/arch-gate.sh
+
+    # ---------- Lint 门禁 ----------
+    - name: golangci-lint
+      uses: golangci/golangci-lint-action@v6
+      with:
+        version: v1.64.8
+        args: --timeout=10m
+        # 全仓多 module：由 action 在根目录用 .golangci.yml 跑
+        working-directory: .
+
     - name: 后端 Go 单测 + 覆盖率门禁（加权）
       run: bash ./scripts/test.sh backend-cov
 

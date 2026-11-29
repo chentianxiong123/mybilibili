@@ -1,0 +1,59 @@
+# PodDisruptionBudget — 保证滚动更新/节点维护时每个服务至少 1 个副本存活。
+# 与 Deployment 的 replicas: 2 配套：minAvailable: 1 意味着一次最多驱逐 1 个。
+# 没有 PDB 时，节点排水可能同时驱逐两个副本 → 服务中断。
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: core-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: core}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: search-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: search}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: msg-danmaku-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: msg-danmaku}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: live-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: live}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: ai-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: ai}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: studio-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: studio}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: work-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: work}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: bili-pdb, namespace: mybilibili}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: bili}}
