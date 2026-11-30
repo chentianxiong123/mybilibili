@@ -56,7 +56,7 @@ func (c *TranscoderClient) Transcode(ctx context.Context, req TranscodeRequest) 
 	if err != nil {
 		return nil, fmt.Errorf("transcoder: %w", err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭,忽略返回
 
 	var out struct {
 		Code int             `json:"code"`

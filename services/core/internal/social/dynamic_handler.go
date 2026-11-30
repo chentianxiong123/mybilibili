@@ -123,7 +123,7 @@ func (h *SocialHandler) handleDynamicCommentDelete(w http.ResponseWriter, r *htt
 		return
 	}
 	if r.Method == "DELETE" && commentID > 0 {
-		h.dynamicSvc.repo.DeleteComment(r.Context(), commentID, uid)
+		_ = h.dynamicSvc.repo.DeleteComment(r.Context(), commentID, uid)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": map[string]string{"status": "ok"}})
@@ -150,7 +150,7 @@ func (h *SocialHandler) handleDynamicCommentLike(w http.ResponseWriter, r *http.
 			return
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			h.db.ExecContext(r.Context(), `UPDATE dynamic_comments SET like_count = like_count + 1 WHERE id = $1`, commentID)
+			_, _ = h.db.ExecContext(r.Context(), `UPDATE dynamic_comments SET like_count = like_count + 1 WHERE id = $1`, commentID)
 		}
 	case "DELETE":
 		res, err := h.db.ExecContext(r.Context(),
@@ -160,7 +160,7 @@ func (h *SocialHandler) handleDynamicCommentLike(w http.ResponseWriter, r *http.
 			return
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			h.db.ExecContext(r.Context(), `UPDATE dynamic_comments SET like_count = GREATEST(like_count - 1, 0) WHERE id = $1`, commentID)
+			_, _ = h.db.ExecContext(r.Context(), `UPDATE dynamic_comments SET like_count = GREATEST(like_count - 1, 0) WHERE id = $1`, commentID)
 		}
 	default:
 		http.Error(w, "method not allowed", 405)
@@ -200,7 +200,7 @@ func (h *SocialHandler) handleDynamicLike(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			h.dynamicSvc.repo.IncrLikeCount(r.Context(), id, 1)
+			_ = h.dynamicSvc.repo.IncrLikeCount(r.Context(), id, 1)
 		}
 	case http.MethodDelete:
 		res, err := h.db.ExecContext(r.Context(),
@@ -210,7 +210,7 @@ func (h *SocialHandler) handleDynamicLike(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			h.dynamicSvc.repo.IncrLikeCount(r.Context(), id, -1)
+			_ = h.dynamicSvc.repo.IncrLikeCount(r.Context(), id, -1)
 		}
 	default:
 		http.Error(w, "method not allowed", 405)
@@ -229,7 +229,7 @@ func (h *SocialHandler) handleDynamicShare(w http.ResponseWriter, r *http.Reques
 			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
 			return
 		}
-		h.dynamicSvc.ShareDynamic(r.Context(), id, userID)
+		_ = h.dynamicSvc.ShareDynamic(r.Context(), id, userID)
 		w.Write([]byte(`{"status":"ok"}`))
 	}
 }
@@ -241,7 +241,7 @@ func (h *SocialHandler) handleDynamicCommentIncrement(w http.ResponseWriter, r *
 	}
 	id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/v1/dynamic/comment/increment/"), 10, 64)
 	if r.Method == "POST" && id > 0 {
-		h.dynamicSvc.IncrCommentCount(r.Context(), id, 1)
+		_ = h.dynamicSvc.IncrCommentCount(r.Context(), id, 1)
 		w.Write([]byte(`{"status":"ok"}`))
 	}
 }
@@ -292,9 +292,9 @@ func (h *SocialHandler) handleDynamic(w http.ResponseWriter, r *http.Request) {
 	case len(parts) >= 2 && parts[0] == "like":
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
 		if r.Method == "POST" {
-			h.dynamicSvc.Like(r.Context(), id, userID)
+			_ = h.dynamicSvc.Like(r.Context(), id, userID)
 		} else if r.Method == "DELETE" {
-			h.dynamicSvc.Unlike(r.Context(), id, userID)
+			_ = h.dynamicSvc.Unlike(r.Context(), id, userID)
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 
@@ -318,7 +318,7 @@ func (h *SocialHandler) handleDynamic(w http.ResponseWriter, r *http.Request) {
 
 	case len(parts) >= 1 && r.Method == "DELETE":
 		id, _ := strconv.ParseInt(parts[0], 10, 64)
-		h.dynamicSvc.Delete(r.Context(), id, userID)
+		_ = h.dynamicSvc.Delete(r.Context(), id, userID)
 		w.Write([]byte(`{"status":"ok"}`))
 
 	default:
@@ -423,24 +423,24 @@ func (h *SocialHandler) handleCollection(w http.ResponseWriter, r *http.Request)
 				status = req.Status
 			}
 		}
-		h.collectSvc.Update(r.Context(), id, userID, title, description, status)
+		_ = h.collectSvc.Update(r.Context(), id, userID, title, description, status)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 
 	case len(parts) >= 1 && parts[0] != "" && r.Method == "DELETE" && !strings.Contains(parts[0], "manuscript"):
 		id, _ := strconv.ParseInt(parts[0], 10, 64)
-		h.collectSvc.Delete(r.Context(), id, userID)
+		_ = h.collectSvc.Delete(r.Context(), id, userID)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 
 	case len(parts) >= 3 && parts[0] != "" && parts[1] == "manuscript" && r.Method == "POST":
 		collectionID, _ := strconv.ParseInt(parts[0], 10, 64)
 		manuscriptID, _ := strconv.ParseInt(parts[2], 10, 64)
-		h.collectSvc.AddManuscript(r.Context(), collectionID, manuscriptID, userID)
+		_ = h.collectSvc.AddManuscript(r.Context(), collectionID, manuscriptID, userID)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 
 	case len(parts) >= 3 && parts[1] == "manuscript" && r.Method == "DELETE":
 		collectionID, _ := strconv.ParseInt(parts[0], 10, 64)
 		manuscriptID, _ := strconv.ParseInt(parts[2], 10, 64)
-		h.collectSvc.RemoveManuscript(r.Context(), collectionID, manuscriptID, userID)
+		_ = h.collectSvc.RemoveManuscript(r.Context(), collectionID, manuscriptID, userID)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 
 	default:
@@ -480,7 +480,7 @@ func (h *SocialHandler) handleShare(w http.ResponseWriter, r *http.Request) {
 		userID := h.getUserID(r)
 		channel := r.URL.Query().Get("channel")
 		ip := r.Header.Get("X-Forwarded-For")
-		h.shareRepo.Record(r.Context(), userID, manuscriptID, channel, ip)
+		_ = h.shareRepo.Record(r.Context(), userID, manuscriptID, channel, ip)
 		w.Write([]byte(`{"status":"ok"}`))
 	}
 }
@@ -554,7 +554,7 @@ func (h *SocialHandler) handleWatchHistory(w http.ResponseWriter, r *http.Reques
 		if clientType != "mobile" && clientType != "pc" && clientType != "h5" && clientType != "tv" && clientType != "other" {
 			clientType = "pc"
 		}
-		h.shareRepo.db.ExecContext(r.Context(),
+		_, _ = h.shareRepo.db.ExecContext(r.Context(),
 			`INSERT INTO watch_history (user_id, manuscript_id, progress_seconds, client_type) VALUES ($1,$2,$3,$4)
 			 ON CONFLICT (user_id, manuscript_id) DO UPDATE SET progress_seconds=$3, client_type=$4, watched_at=NOW()`,
 			userID, manuscriptID, progress, clientType)
@@ -563,12 +563,12 @@ func (h *SocialHandler) handleWatchHistory(w http.ResponseWriter, r *http.Reques
 	case "DELETE":
 		if path != "" {
 			if id, err := strconv.ParseInt(path, 10, 64); err == nil && id > 0 {
-				h.shareRepo.db.ExecContext(r.Context(), `DELETE FROM watch_history WHERE id = $1 AND user_id = $2`, id, userID)
+				_, _ = h.shareRepo.db.ExecContext(r.Context(), `DELETE FROM watch_history WHERE id = $1 AND user_id = $2`, id, userID)
 				w.Write([]byte(`{"status":"ok"}`))
 				return
 			}
 		}
-		h.shareRepo.db.ExecContext(r.Context(), `DELETE FROM watch_history WHERE user_id = $1`, userID)
+		_, _ = h.shareRepo.db.ExecContext(r.Context(), `DELETE FROM watch_history WHERE user_id = $1`, userID)
 		w.Write([]byte(`{"status":"ok"}`))
 	}
 }

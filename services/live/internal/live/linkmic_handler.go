@@ -49,17 +49,17 @@ func (h *LinkmicHandler) handleLinkmic(w http.ResponseWriter, r *http.Request) {
 
 	case len(parts) >= 2 && parts[0] == "accept" && r.Method == "POST":
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
-		h.svc.Accept(r.Context(), id)
+		_ = h.svc.Accept(r.Context(), id)
 		w.Write([]byte(`{"status":"ok"}`))
 
 	case len(parts) >= 2 && parts[0] == "reject" && r.Method == "POST":
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
-		h.svc.Reject(r.Context(), id)
+		_ = h.svc.Reject(r.Context(), id)
 		w.Write([]byte(`{"status":"ok"}`))
 
 	case len(parts) >= 2 && parts[0] == "disconnect" && r.Method == "POST":
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
-		h.svc.Disconnect(r.Context(), id)
+		_ = h.svc.Disconnect(r.Context(), id)
 		w.Write([]byte(`{"status":"ok"}`))
 
 	case len(parts) >= 2 && parts[0] == "active" && r.Method == "GET":

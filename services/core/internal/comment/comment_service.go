@@ -126,14 +126,14 @@ func (s *CommentService) AddComment(ctx context.Context, req *pb.AddCommentReque
 		return nil, errors.ErrInternal("failed to create comment")
 	}
 	c.ID = id
-	repository.UpsertDailyMetric(ctx, s.db, c.ManuscriptID, c.UserID, "comment_count", 1)
+	_ = repository.UpsertDailyMetric(ctx, s.db, c.ManuscriptID, c.UserID, "comment_count", 1)
 	_, _ = s.db.ExecContext(ctx, `UPDATE manuscripts SET comment_count = comment_count + 1 WHERE id = $1`, c.ManuscriptID)
 
-	s.repo.WriteContentReview(ctx, "comment", req.UserId, req.Content)
+	_ = s.repo.WriteContentReview(ctx, "comment", req.UserId, req.Content)
 	if s.reviewSvc != nil {
 		passed, _ := s.reviewSvc.ReviewComment(ctx, req.Content)
 		if !passed {
-			s.repo.UpdateCommentStatus(ctx, id, 1)
+			_ = s.repo.UpdateCommentStatus(ctx, id, 1)
 		}
 	}
 
@@ -196,10 +196,10 @@ func (s *CommentService) AddReply(ctx context.Context, req *pb.AddReplyRequest) 
 		return &pb.AddReplyResponse{Reply: info}, nil
 	}
 
-	s.repo.IncrementReplyCount(ctx, req.CommentId)
+	_ = s.repo.IncrementReplyCount(ctx, req.CommentId)
 
 	if parent, perr := s.repo.FindByID(ctx, req.CommentId); perr == nil {
-		repository.UpsertDailyMetric(ctx, s.db, parent.ManuscriptID, req.UserId, "comment_count", 1)
+		_ = repository.UpsertDailyMetric(ctx, s.db, parent.ManuscriptID, req.UserId, "comment_count", 1)
 		_, _ = s.db.ExecContext(ctx, `UPDATE manuscripts SET comment_count = comment_count + 1 WHERE id = $1`, parent.ManuscriptID)
 	}
 

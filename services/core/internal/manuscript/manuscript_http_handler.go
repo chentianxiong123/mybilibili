@@ -515,7 +515,7 @@ func (h *ManuscriptHTTPHandler) handleUploadComplete(w http.ResponseWriter, r *h
 		errors.WriteHTTPError(w, errors.ErrInternal("begin tx failed"))
 		return
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck // 提交成功后 return,回滚必失败
 	var msID int64
 	if err := tx.QueryRowContext(r.Context(),
 		`INSERT INTO manuscripts (title, description, cover_url, user_id, category_id, status, review_status, upload_time, updated_at)
@@ -1424,7 +1424,7 @@ func (h *ManuscriptHTTPHandler) handleVideoFavoriteFolders(w http.ResponseWriter
 			errors.WriteHTTPError(w, errors.ErrInternal("database error"))
 			return
 		}
-		defer tx.Rollback()
+		defer tx.Rollback() //nolint:errcheck // 同上
 		if _, err := tx.ExecContext(r.Context(),
 			`DELETE FROM favorite_folder_videos ffv USING favorite_folders ff
 			 WHERE ffv.folder_id = ff.id AND ff.user_id = $1 AND ffv.manuscript_id = $2`, uid, msID); err != nil {
@@ -1466,7 +1466,7 @@ func (h *ManuscriptHTTPHandler) handleVideoFavorite(w http.ResponseWriter, r *ht
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	for _, fid := range req.FolderIDs {
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`INSERT INTO favorite_folder_videos (folder_id, manuscript_id)
 			 SELECT ff.id, $2 FROM favorite_folders ff WHERE ff.id = $1 AND ff.user_id = $3
 			 ON CONFLICT (folder_id, manuscript_id) DO NOTHING`, fid, msID, uid)
@@ -1616,7 +1616,7 @@ func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http
 		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "file required", "data": nil})
 		return
 	}
-	defer file.Close()
+	defer file.Close() //nolint:errcheck // defer 关闭/回滚
 
 	dir := filepath.Join(uploadWorkDir(), uploadID, partIndex)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -1692,7 +1692,7 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 			_, _ = io.Copy(f, cover)
 			_ = f.Close()
 		}
-		cover.Close()
+		defer cover.Close() //nolint:errcheck // defer 关闭/回滚
 		// 压缩为 WebP
 		if webpPath, err := imageutil.CompressAndReplace(coverPath); err == nil {
 			coverPath = filepath.Join(dir, webpPath)
@@ -1738,7 +1738,7 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 		errors.WriteHTTPError(w, errors.ErrInternal("begin tx failed"))
 		return
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck // 提交成功后 return,回滚必失败
 	var msID int64
 	if err := tx.QueryRowContext(r.Context(),
 		`INSERT INTO manuscripts (title, description, cover_url, user_id, category_id, status, review_status, upload_time, updated_at)

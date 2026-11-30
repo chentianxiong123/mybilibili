@@ -99,8 +99,8 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	}
 
 	if s.cacheStore != nil {
-		s.cacheStore.Delete(ctx, fmt.Sprintf("login:fail:%d", user.ID))
-		s.cacheStore.Delete(ctx, fmt.Sprintf("login:fail:%d:lock", user.ID))
+		_ = s.cacheStore.Delete(ctx, fmt.Sprintf("login:fail:%d", user.ID))
+		_ = s.cacheStore.Delete(ctx, fmt.Sprintf("login:fail:%d:lock", user.ID))
 	}
 
 	token, err := s.jwt.Generate(user.ID)
@@ -122,7 +122,7 @@ func (s *Service) recordLoginFailure(ctx context.Context, userID int64) error {
 	}
 	if n >= 5 && userID > 0 {
 		lockKey := fmt.Sprintf("login:fail:%d:lock", userID)
-		s.cacheStore.Set(ctx, lockKey, []byte("locked"), 15*time.Minute)
+		_ = s.cacheStore.Set(ctx, lockKey, []byte("locked"), 15*time.Minute)
 	}
 	return nil
 }

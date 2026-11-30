@@ -250,7 +250,7 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid manuscript id", "data": nil})
 			return
 		}
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`DELETE FROM favorite_folder_videos WHERE folder_id = $1 AND manuscript_id = $2`,
 			folderID, msID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
@@ -449,7 +449,7 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "事务开启失败", "data": nil})
 			return
 		}
-		defer tx.Rollback()
+		defer tx.Rollback() //nolint:errcheck // 提交成功后会 return,回滚必失败
 		_, err = tx.ExecContext(r.Context(), `DELETE FROM favorite_folder_videos WHERE folder_id = $1`, folderID)
 		if err != nil {
 			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
@@ -464,7 +464,10 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 				return
 			}
 		}
-		tx.Commit()
+		if err := tx.Commit(); err != nil {
+			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "提交失败", "data": nil})
+			return
+		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 
 	default:

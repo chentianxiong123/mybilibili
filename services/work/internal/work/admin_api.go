@@ -54,7 +54,7 @@ func readJSON(r *http.Request, v any) error {
 	if err != nil {
 		return err
 	}
-	defer r.Body.Close()
+	defer r.Body.Close() //nolint:errcheck // defer 关闭
 	return json.Unmarshal(body, v)
 }
 
@@ -217,7 +217,7 @@ func (a *AdminAPI) handleConfig(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "read body: "+err.Error())
 			return
 		}
-		defer r.Body.Close()
+		defer r.Body.Close() //nolint:errcheck // defer 关闭
 		// 直接覆盖配置文件; 下次 SIGHUP 或调用 reload 时应用
 		if err := writeFileAtomic(a.pool.cfgPath, body); err != nil {
 			writeErr(w, 500, err.Error())

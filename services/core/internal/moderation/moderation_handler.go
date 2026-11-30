@@ -68,7 +68,7 @@ func (h *Handler) handleWords(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "word required", 400)
 			return
 		}
-		h.svc.CreateWord(r.Context(), req.Word, req.MatchType, req.Category)
+		_ = h.svc.CreateWord(r.Context(), req.Word, req.MatchType, req.Category)
 		w.Write([]byte(`{"status":"ok"}`))
 	}
 }
@@ -99,14 +99,14 @@ func (h *Handler) handleWordByID(w http.ResponseWriter, r *http.Request) {
 		if req.IsEnabled == 0 {
 			req.IsEnabled = 1
 		}
-		h.svc.UpdateWord(r.Context(), id, req.Word, req.MatchType, req.Category, req.IsEnabled)
+		_ = h.svc.UpdateWord(r.Context(), id, req.Word, req.MatchType, req.Category, req.IsEnabled)
 		w.Write([]byte(`{"status":"ok"}`))
 	case "DELETE":
 		if _, err := h.svc.GetWord(r.Context(), id); err != nil {
 			http.Error(w, "word not found", 404)
 			return
 		}
-		h.svc.DeleteWord(r.Context(), id)
+		_ = h.svc.DeleteWord(r.Context(), id)
 		w.Write([]byte(`{"status":"ok"}`))
 	default:
 		http.Error(w, "method not allowed", 405)
@@ -152,7 +152,7 @@ func (h *Handler) handleReports(w http.ResponseWriter, r *http.Request) {
 			RiskLevel string `json:"riskLevel"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.UpdateAIRegReview(r.Context(), req.ReportID, req.Verdict, req.RiskLevel)
+		_ = h.svc.UpdateAIRegReview(r.Context(), req.ReportID, req.Verdict, req.RiskLevel)
 		w.Write([]byte(`{"status":"ok"}`))
 		return
 	}
@@ -164,7 +164,7 @@ func (h *Handler) handleReports(w http.ResponseWriter, r *http.Request) {
 			Remark string `json:"admin_remark"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.ProcessReport(r.Context(), id, req.Action, req.Remark)
+		_ = h.svc.ProcessReport(r.Context(), id, req.Action, req.Remark)
 		w.Write([]byte(`{"status":"ok"}`))
 		return
 	}

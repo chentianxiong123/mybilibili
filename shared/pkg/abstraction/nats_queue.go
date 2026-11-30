@@ -101,7 +101,7 @@ func (q *natsQueue) Subscribe(ctx context.Context, topic, group string) (<-chan 
 	ch := make(chan Message, 100)
 	go func() {
 		defer close(ch)
-		defer sub.Unsubscribe()
+		defer sub.Unsubscribe() //nolint:errcheck // defer 关闭,忽略返回
 		for {
 			select {
 			case <-ctx.Done():

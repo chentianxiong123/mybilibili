@@ -32,7 +32,7 @@ func NewMsgDanmakuClient() (*MsgDanmakuClient, error) {
 
 func (c *MsgDanmakuClient) Close() {
 	if c.conn != nil {
-		c.conn.Close()
+		_ = c.conn.Close()
 	}
 }
 

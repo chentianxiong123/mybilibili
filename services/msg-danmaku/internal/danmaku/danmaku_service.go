@@ -28,7 +28,7 @@ func (s *DanmakuService) Send(ctx context.Context, videoID, manuscriptID, userID
 		return nil, err
 	}
 	if manuscriptID > 0 {
-		s.repo.UpsertDailyMetric(ctx, manuscriptID, userID, "danmaku_count", 1)
+		_ = s.repo.UpsertDailyMetric(ctx, manuscriptID, userID, "danmaku_count", 1)
 	}
 
 	event := &DanmakuEvent{

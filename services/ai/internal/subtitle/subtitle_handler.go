@@ -230,7 +230,7 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.IsDefault {
-		h.svc.SetDefault(r.Context(), req.VideoID, sub.ID)
+		_ = h.svc.SetDefault(r.Context(), req.VideoID, sub.ID)
 	}
 
 	httputil.WriteOK(w, subtitleToMap(sub))
@@ -263,7 +263,7 @@ func (h *Handler) handleUploadSRT(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "file required", 400)
 		return
 	}
-	defer file.Close()
+	defer file.Close() //nolint:errcheck // defer 关闭/回滚
 	content, _ := io.ReadAll(file)
 	if len(content) == 0 {
 		http.Error(w, "empty file", 400)
@@ -377,7 +377,7 @@ func (h *Handler) handleImportSystem(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	h.svc.Approve(r.Context(), sub.ID)
+	_ = h.svc.Approve(r.Context(), sub.ID)
 	httputil.WriteOK(w, subtitleToMap(sub))
 }
 
@@ -395,7 +395,7 @@ func (h *Handler) handleSetDefault(w http.ResponseWriter, r *http.Request) {
 		ID      string `json:"id"`
 	}
 	json.NewDecoder(r.Body).Decode(&req)
-	h.svc.SetDefault(r.Context(), req.VideoID, req.ID)
+	_ = h.svc.SetDefault(r.Context(), req.VideoID, req.ID)
 	httputil.WriteOK(w, map[string]string{"status": "ok"})
 }
 
@@ -410,21 +410,21 @@ func (h *Handler) handleSubtitleByID(w http.ResponseWriter, r *http.Request) {
 		if _, ok := httputil.RequireAdmin(w, r); !ok {
 			return
 		}
-		h.svc.Approve(r.Context(), id)
+		_ = h.svc.Approve(r.Context(), id)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "reject" && r.Method == "POST":
 		// FINDING-034 修复：审核拒绝是管理操作。
 		if _, ok := httputil.RequireAdmin(w, r); !ok {
 			return
 		}
-		h.svc.Reject(r.Context(), id)
+		_ = h.svc.Reject(r.Context(), id)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "preview" && r.Method == "GET":
 		cues, _ := h.svc.Preview(r.Context(), id)
 		httputil.WriteOK(w, cues)
 	case len(parts) >= 2 && parts[1] == "set-default" && r.Method == "POST":
 		videoID, _ := strconv.ParseInt(r.URL.Query().Get("video_id"), 10, 64)
-		h.svc.SetDefault(r.Context(), videoID, id)
+		_ = h.svc.SetDefault(r.Context(), videoID, id)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	case r.Method == "GET":
 		sub, err := h.svc.repo.GetByID(r.Context(), id)
@@ -434,7 +434,7 @@ func (h *Handler) handleSubtitleByID(w http.ResponseWriter, r *http.Request) {
 		}
 		httputil.WriteOK(w, subtitleToMap(sub))
 	case r.Method == "DELETE":
-		h.svc.Delete(r.Context(), id)
+		_ = h.svc.Delete(r.Context(), id)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	}
 }

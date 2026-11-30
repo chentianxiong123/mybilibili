@@ -93,7 +93,7 @@ func (h *Handler) handleCategory(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{"code": 400, "message": "name required"})
 			return
 		}
-		h.svc.CreateCategory(r.Context(), req.Name, req.ParentID, req.SortOrder)
+		_ = h.svc.CreateCategory(r.Context(), req.Name, req.ParentID, req.SortOrder)
 		writeJSON(w, map[string]any{"status": "ok"})
 	}
 }
@@ -137,7 +137,7 @@ func (h *Handler) handleCategoryByID(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{"code": 404, "message": "category not found"})
 			return
 		}
-		h.svc.DeleteCategory(r.Context(), id)
+		_ = h.svc.DeleteCategory(r.Context(), id)
 		writeJSON(w, map[string]any{"status": "ok"})
 	}
 }
@@ -186,7 +186,7 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			dir := "/tmp/mybilibili-uploads/images"
-			os.MkdirAll(dir, 0o750)
+			_ = os.MkdirAll(dir, 0o750)
 			ext := filepath.Ext(header.Filename)
 			if ext == "" {
 				ext = ".jpg"
@@ -202,14 +202,13 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 			dst := filepath.Join(dir, name)
 			f, err := os.Create(dst) //nolint:gosec // G703: ext 已白名单校验,文件名由时间戳生成
 			if err != nil {
-				file.Close()
 				writeJSON(w, map[string]any{"code": 500, "message": "create file: " + err.Error()})
 				return
 			}
 			io.Copy(f, file)
-			f.Close()
-			file.Close()
-			imageutil.CompressAndReplace(dst)
+			_ = f.Close()
+			defer file.Close() //nolint:errcheck // 上传文件句柄
+			_, _ = imageutil.CompressAndReplace(dst)
 
 			// 双写 MinIO（与 /uploads/ 反代路由对齐）。storage 未配置或写入失败时降级为本地，
 			// 不阻塞 banner 上传；前端 imageUrl 仍是 /uploads/images/<name>，访问时由 core-service 反代到 MinIO。
@@ -275,7 +274,7 @@ func (h *Handler) handleBannerHome(w http.ResponseWriter, r *http.Request, parts
 			return
 		}
 		b.Type = 1
-		h.svc.CreateBanner(r.Context(), b)
+		_ = h.svc.CreateBanner(r.Context(), b)
 		writeJSON(w, map[string]any{"status": "ok"})
 	case r.Method == "PUT" && len(parts) >= 2:
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
@@ -285,11 +284,11 @@ func (h *Handler) handleBannerHome(w http.ResponseWriter, r *http.Request, parts
 			return
 		}
 		b.Type = 1
-		h.svc.UpdateBanner(r.Context(), id, b)
+		_ = h.svc.UpdateBanner(r.Context(), id, b)
 		writeJSON(w, map[string]any{"status": "ok"})
 	case r.Method == "DELETE" && len(parts) >= 2:
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
-		h.svc.DeleteBanner(r.Context(), id)
+		_ = h.svc.DeleteBanner(r.Context(), id)
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:
 		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
@@ -309,7 +308,7 @@ func (h *Handler) handleBannerCategory(w http.ResponseWriter, r *http.Request, p
 		}
 		b.Type = 2
 		b.CategoryID = categoryID
-		h.svc.CreateBanner(r.Context(), b)
+		_ = h.svc.CreateBanner(r.Context(), b)
 		writeJSON(w, map[string]any{"status": "ok"})
 	case r.Method == "PUT" && len(parts) >= 3:
 		id, _ := strconv.ParseInt(parts[2], 10, 64)
@@ -320,11 +319,11 @@ func (h *Handler) handleBannerCategory(w http.ResponseWriter, r *http.Request, p
 		}
 		b.Type = 2
 		b.CategoryID = categoryID
-		h.svc.UpdateBanner(r.Context(), id, b)
+		_ = h.svc.UpdateBanner(r.Context(), id, b)
 		writeJSON(w, map[string]any{"status": "ok"})
 	case r.Method == "DELETE" && len(parts) >= 3:
 		id, _ := strconv.ParseInt(parts[2], 10, 64)
-		h.svc.DeleteBanner(r.Context(), id)
+		_ = h.svc.DeleteBanner(r.Context(), id)
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:
 		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
@@ -342,18 +341,18 @@ func (h *Handler) handleBannerUserProfiles(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		b.Type = 4
-		h.svc.CreateBanner(r.Context(), b)
+		_ = h.svc.CreateBanner(r.Context(), b)
 		writeJSON(w, map[string]any{"status": "ok"})
 	case "DELETE":
 		// DELETE /banner/user-profile/{id} - 删除单个
 		// DELETE /banner/user-profile     - 删除全部
 		if len(parts) >= 2 && parts[1] != "" {
 			id, _ := strconv.ParseInt(parts[1], 10, 64)
-			h.svc.DeleteBanner(r.Context(), id)
+			_ = h.svc.DeleteBanner(r.Context(), id)
 		} else {
 			list, _ := h.svc.ListBanners(r.Context(), 4)
 			for _, b := range list {
-				h.svc.DeleteBanner(r.Context(), b.ID)
+				_ = h.svc.DeleteBanner(r.Context(), b.ID)
 			}
 		}
 		writeJSON(w, map[string]any{"status": "ok"})
@@ -375,12 +374,12 @@ func (h *Handler) handleBannerSingle(w http.ResponseWriter, r *http.Request, ban
 			return
 		}
 		b.Type = bannerType
-		h.svc.CreateBanner(r.Context(), b)
+		_ = h.svc.CreateBanner(r.Context(), b)
 		writeJSON(w, map[string]any{"status": "ok"})
 	case "DELETE":
 		list, _ := h.svc.ListBanners(r.Context(), bannerType)
 		for _, b := range list {
-			h.svc.DeleteBanner(r.Context(), b.ID)
+			_ = h.svc.DeleteBanner(r.Context(), b.ID)
 		}
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:

@@ -44,7 +44,7 @@ func (g *WhisperGenerator) GenerateFromAudio(ctx context.Context, manuscriptID, 
 		return "", nil, fmt.Errorf("subtitle: get audio: %w", err)
 	}
 	audioData, err := io.ReadAll(rc)
-	rc.Close()
+	defer rc.Close() //nolint:errcheck // defer 关闭,忽略返回
 	if err != nil {
 		return "", nil, fmt.Errorf("subtitle: read audio: %w", err)
 	}
@@ -100,8 +100,8 @@ func callWhisperOpenAI(ctx context.Context, audioData []byte, httpc *http.Client
 	if _, err := fw.Write(audioData); err != nil {
 		return nil, fmt.Errorf("write audio data: %w", err)
 	}
-	w.WriteField("model", "whisper-1")
-	w.Close()
+	_ = w.WriteField("model", "whisper-1")
+	_ = w.Close() // 必须在 NewRequest 前关闭以写完整 body
 
 	req, err := http.NewRequestWithContext(ctx, "POST", apiURL, &buf)
 	if err != nil {
@@ -113,7 +113,7 @@ func callWhisperOpenAI(ctx context.Context, audioData []byte, httpc *http.Client
 	if err != nil {
 		return nil, fmt.Errorf("api request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭/回滚
 
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != 200 {
@@ -154,7 +154,7 @@ func callWhisperCloudflare(ctx context.Context, audioData []byte, httpc *http.Cl
 	if _, err := fw.Write(audioData); err != nil {
 		return nil, fmt.Errorf("write audio data: %w", err)
 	}
-	w.Close()
+	_ = w.Close() // 必须在 NewRequest 前关闭以写完整 body
 
 	url := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/ai/run/@cf/openai/whisper", accountID)
 	req, err := http.NewRequestWithContext(ctx, "POST", url, &buf)
@@ -168,7 +168,7 @@ func callWhisperCloudflare(ctx context.Context, audioData []byte, httpc *http.Cl
 	if err != nil {
 		return nil, fmt.Errorf("api request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭/回滚
 
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != 200 {

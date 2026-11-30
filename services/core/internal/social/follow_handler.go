@@ -102,7 +102,7 @@ func (h *FollowHandler) handleFollow(w http.ResponseWriter, r *http.Request) {
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case "DELETE":
-		h.svc.Unfollow(r.Context(), userID, targetID)
+		_ = h.svc.Unfollow(r.Context(), userID, targetID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
 		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})

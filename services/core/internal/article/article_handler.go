@@ -412,7 +412,7 @@ func (h *Handler) handleByID(w http.ResponseWriter, r *http.Request) {
 	if len(parts) >= 2 {
 		switch parts[1] {
 		case "view":
-			h.db.ExecContext(r.Context(), `UPDATE articles SET view_count = view_count + 1 WHERE id = $1 AND status = 1`, id)
+			_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET view_count = view_count + 1 WHERE id = $1 AND status = 1`, id)
 			httputil.WriteOK(w, map[string]any{"status": "ok"})
 			return
 		case "like":
@@ -505,16 +505,16 @@ func (h *Handler) toggleInteraction(w http.ResponseWriter, r *http.Request, id i
 		`SELECT EXISTS(SELECT 1 FROM user_interactions WHERE user_id=$1 AND target_type='article' AND target_id=$2 AND interaction_type=$3)`,
 		uid, id, itype).Scan(&exists)
 	if exists {
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`DELETE FROM user_interactions WHERE user_id=$1 AND target_type='article' AND target_id=$2 AND interaction_type=$3`,
 			uid, id, itype)
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`UPDATE articles SET `+counterCol+` = GREATEST(`+counterCol+` - 1, 0) WHERE id=$1`, id)
 	} else {
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`INSERT INTO user_interactions (user_id, target_type, target_id, interaction_type)
 			 VALUES ($1, 'article', $2, $3) ON CONFLICT DO NOTHING`, uid, id, itype)
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`UPDATE articles SET `+counterCol+` = `+counterCol+` + 1 WHERE id=$1`, id)
 		if itype == "like" {
 			h.notifyArticleLike(r, uid, id)
@@ -556,11 +556,11 @@ func (h *Handler) addCoin(w http.ResponseWriter, r *http.Request, id int64) {
 	if cur+add > 2 {
 		add = 2 - cur
 	}
-	h.db.ExecContext(r.Context(),
+	_, _ = h.db.ExecContext(r.Context(),
 		`INSERT INTO article_coins (article_id, user_id, count) VALUES ($1,$2,$3)
 		 ON CONFLICT (article_id, user_id) DO UPDATE SET count = article_coins.count + EXCLUDED.count, updated_at = NOW()`,
 		id, uid, add)
-	h.db.ExecContext(r.Context(), `UPDATE articles SET coin_count = coin_count + $1 WHERE id=$2`, add, id)
+	_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET coin_count = coin_count + $1 WHERE id=$2`, add, id)
 	var total int64
 	h.db.QueryRowContext(r.Context(), `SELECT coin_count FROM articles WHERE id=$1`, id).Scan(&total)
 	httputil.WriteOK(w, map[string]any{"my_coin": cur + add, "count": total})
@@ -568,7 +568,7 @@ func (h *Handler) addCoin(w http.ResponseWriter, r *http.Request, id int64) {
 
 // addShare 分享计数 +1。
 func (h *Handler) addShare(w http.ResponseWriter, r *http.Request, id int64) {
-	h.db.ExecContext(r.Context(), `UPDATE articles SET share_count = share_count + 1 WHERE id=$1`, id)
+	_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET share_count = share_count + 1 WHERE id=$1`, id)
 	var count int64
 	h.db.QueryRowContext(r.Context(), `SELECT share_count FROM articles WHERE id=$1`, id).Scan(&count)
 	httputil.WriteOK(w, map[string]any{"count": count})
@@ -774,7 +774,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "评论失败", "data": nil})
 			return
 		}
-		h.db.ExecContext(r.Context(), `UPDATE articles SET comment_count = comment_count + 1 WHERE id=$1`, id)
+		_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET comment_count = comment_count + 1 WHERE id=$1`, id)
 		h.notifyArticleMentions(r, content, uid, id, newID)
 		h.notifyArticleReply(r, content, uid, replyTo, id, newID)
 		var nickname, avatar, replyName string
@@ -822,12 +822,12 @@ func (h *Handler) handleCommentSub(w http.ResponseWriter, r *http.Request) {
 		_ = h.db.QueryRowContext(r.Context(),
 			`SELECT EXISTS(SELECT 1 FROM article_comment_likes WHERE comment_id=$1 AND user_id=$2)`, cid, uid).Scan(&exists)
 		if exists {
-			h.db.ExecContext(r.Context(), `DELETE FROM article_comment_likes WHERE comment_id=$1 AND user_id=$2`, cid, uid)
-			h.db.ExecContext(r.Context(), `UPDATE article_comments SET like_count = GREATEST(like_count - 1, 0) WHERE id=$1`, cid)
+			_, _ = h.db.ExecContext(r.Context(), `DELETE FROM article_comment_likes WHERE comment_id=$1 AND user_id=$2`, cid, uid)
+			_, _ = h.db.ExecContext(r.Context(), `UPDATE article_comments SET like_count = GREATEST(like_count - 1, 0) WHERE id=$1`, cid)
 		} else {
-			h.db.ExecContext(r.Context(),
+			_, _ = h.db.ExecContext(r.Context(),
 				`INSERT INTO article_comment_likes (comment_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, cid, uid)
-			h.db.ExecContext(r.Context(), `UPDATE article_comments SET like_count = like_count + 1 WHERE id=$1`, cid)
+			_, _ = h.db.ExecContext(r.Context(), `UPDATE article_comments SET like_count = like_count + 1 WHERE id=$1`, cid)
 			h.notifyArticleCommentLike(r, uid, cid)
 		}
 		var count int
@@ -855,8 +855,8 @@ func (h *Handler) handleCommentSub(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "无权删除", "data": nil})
 		return
 	}
-	h.db.ExecContext(r.Context(), `UPDATE article_comments SET status=1, updated_at=NOW() WHERE id=$1`, cid)
-	h.db.ExecContext(r.Context(),
+	_, _ = h.db.ExecContext(r.Context(), `UPDATE article_comments SET status=1, updated_at=NOW() WHERE id=$1`, cid)
+	_, _ = h.db.ExecContext(r.Context(),
 		`UPDATE articles SET comment_count = (SELECT COUNT(*) FROM article_comments WHERE article_id=$1 AND status=0) WHERE id=$1`, articleID)
 	var count int64
 	_ = h.db.QueryRowContext(r.Context(), `SELECT comment_count FROM articles WHERE id=$1`, articleID).Scan(&count)
@@ -955,11 +955,11 @@ func (h *Handler) collectFolders(w http.ResponseWriter, r *http.Request, id int6
 		if cnt == 0 {
 			continue
 		}
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`INSERT INTO favorite_folder_articles (folder_id, article_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, fid, id)
 	}
 	for _, fid := range body.Removes {
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`DELETE FROM favorite_folder_articles WHERE folder_id=$1 AND article_id=$2
 			 AND folder_id IN (SELECT id FROM favorite_folders WHERE user_id=$3)`, fid, id, uid)
 	}
@@ -975,14 +975,14 @@ func (h *Handler) collectFolders(w http.ResponseWriter, r *http.Request, id int6
 		uid, id).Scan(&hadLike)
 	has := mine > 0
 	if has && !hadLike {
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`INSERT INTO user_interactions (user_id, target_type, target_id, interaction_type)
 			 VALUES ($1,'article',$2,'favorite') ON CONFLICT DO NOTHING`, uid, id)
-		h.db.ExecContext(r.Context(), `UPDATE articles SET favorite_count = favorite_count + 1 WHERE id=$1`, id)
+		_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET favorite_count = favorite_count + 1 WHERE id=$1`, id)
 	} else if !has && hadLike {
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`DELETE FROM user_interactions WHERE user_id=$1 AND target_type='article' AND target_id=$2 AND interaction_type='favorite'`, uid, id)
-		h.db.ExecContext(r.Context(), `UPDATE articles SET favorite_count = GREATEST(favorite_count - 1, 0) WHERE id=$1`, id)
+		_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET favorite_count = GREATEST(favorite_count - 1, 0) WHERE id=$1`, id)
 	}
 	var total int64
 	h.db.QueryRowContext(r.Context(), `SELECT favorite_count FROM articles WHERE id=$1`, id).Scan(&total)
@@ -1034,7 +1034,7 @@ func (h *Handler) notifyArticleReply(r *http.Request, content string, senderID, 
 		h.notifier.SendNotification(r.Context(), senderID, receiverID, text, 2, articleID, commentID)
 		return
 	}
-	h.db.ExecContext(r.Context(),
+	_, _ = h.db.ExecContext(r.Context(),
 		`INSERT INTO messages (sender_id, receiver_id, content, message_type, target_id, comment_id, is_read, created_at)
 		 VALUES ($1,$2,$3,2,$4,$5,0,NOW())`,
 		senderID, receiverID, text, articleID, commentID)
@@ -1056,7 +1056,7 @@ func (h *Handler) notifyArticleLike(r *http.Request, senderID, articleID int64) 
 		h.notifier.SendNotification(r.Context(), senderID, owner, text, 4, articleID, 0)
 		return
 	}
-	h.db.ExecContext(r.Context(),
+	_, _ = h.db.ExecContext(r.Context(),
 		`INSERT INTO messages (sender_id, receiver_id, content, message_type, target_id, is_read, created_at)
 		 VALUES ($1,$2,$3,4,$4,0,NOW())`,
 		senderID, owner, text, articleID)
@@ -1079,7 +1079,7 @@ func (h *Handler) notifyArticleCommentLike(r *http.Request, senderID, commentID 
 		h.notifier.SendNotification(r.Context(), senderID, owner, text, 6, articleID, commentID)
 		return
 	}
-	h.db.ExecContext(r.Context(),
+	_, _ = h.db.ExecContext(r.Context(),
 		`INSERT INTO messages (sender_id, receiver_id, content, message_type, target_id, comment_id, is_read, created_at)
 		 VALUES ($1,$2,$3,6,$4,$5,0,NOW())`,
 		senderID, owner, text, articleID, commentID)
@@ -1112,7 +1112,7 @@ func (h *Handler) notifyArticleMentions(r *http.Request, content string, senderI
 			h.notifier.SendNotification(r.Context(), senderID, uid, text, 3, articleID, commentID)
 			continue
 		}
-		h.db.ExecContext(r.Context(),
+		_, _ = h.db.ExecContext(r.Context(),
 			`INSERT INTO messages (sender_id, receiver_id, content, message_type, target_id, comment_id, is_read, created_at)
 			 VALUES ($1,$2,$3,3,$4,$5,0,NOW())`,
 			senderID, uid, text, articleID, commentID)

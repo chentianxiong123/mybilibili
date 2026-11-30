@@ -116,11 +116,11 @@ func (h *UserExtendHandler) handleLogin(w http.ResponseWriter, r *http.Request) 
 		`SELECT COUNT(*) FROM login_logs WHERE user_id = $1 AND login_time >= date_trunc('day', NOW())`,
 		resp.UserId).Scan(&loginsToday)
 	firstLoginToday := loginsToday == 0
-	h.svc.repo.db.ExecContext(r.Context(),
+	_, _ = h.svc.repo.db.ExecContext(r.Context(),
 		`INSERT INTO login_logs (user_id, ip, user_agent, status) VALUES ($1, $2, $3, 1)`,
 		resp.UserId, ip, r.UserAgent())
 	if firstLoginToday {
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`UPDATE users SET coin_count = COALESCE(coin_count,0) + 1 WHERE id = $1`, resp.UserId)
 	}
 	refreshToken, _ := h.svc.jwt.GenerateRefresh(resp.UserId)
@@ -335,7 +335,7 @@ func (h *UserExtendHandler) handleDefaultAvatar(w http.ResponseWriter, r *http.R
 	if len(name) > 0 {
 		initial = string(name[0])
 	}
-	fmt.Fprintf(w, `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+	_, _ = fmt.Fprintf(w, `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
 		<circle cx="50" cy="50" r="50" fill="#e0e0e0"/>
 		<text x="50" y="55" text-anchor="middle" fill="#666" font-size="40">%s</text></svg>`, initial)
 }
@@ -352,7 +352,7 @@ func (h *UserExtendHandler) handleForgotPassword(w http.ResponseWriter, r *http.
 	}
 	json.NewDecoder(r.Body).Decode(&req)
 	hash := sha256.Sum256([]byte(req.NewPassword))
-	h.svc.repo.db.ExecContext(r.Context(),
+	_, _ = h.svc.repo.db.ExecContext(r.Context(),
 		`UPDATE users SET password = $1 WHERE email = $2`, fmt.Sprintf("%x", hash), req.Email)
 	w.Write([]byte(`{"status":"ok"}`))
 }
@@ -373,12 +373,12 @@ func (h *UserExtendHandler) handlePinnedVideo(w http.ResponseWriter, r *http.Req
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if req.VideoID > 0 {
-			h.svc.repo.db.ExecContext(r.Context(),
+			_, _ = h.svc.repo.db.ExecContext(r.Context(),
 				`UPDATE users SET pinned_video_id = $1 WHERE id = $2`, req.VideoID, userID)
 		}
 		httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
 	case "DELETE":
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`UPDATE users SET pinned_video_id = NULL WHERE id = $1`, userID)
 		httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
 	case "GET":
@@ -557,7 +557,7 @@ func (h *UserExtendHandler) handlePrivacy(w http.ResponseWriter, r *http.Request
 	case "PUT":
 		var req map[string]interface{}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`INSERT INTO user_privacy_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, userID)
 		// 只更新白名单内的列；col 来自上面的常量映射，不是用户输入
 		for camel, v := range req {
@@ -565,7 +565,7 @@ func (h *UserExtendHandler) handlePrivacy(w http.ResponseWriter, r *http.Request
 			if !ok {
 				continue
 			}
-			h.svc.repo.db.ExecContext(r.Context(),
+			_, _ = h.svc.repo.db.ExecContext(r.Context(),
 				`UPDATE user_privacy_settings SET `+col+` = $1, updated_at = NOW() WHERE user_id = $2`, v, userID)
 		}
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
@@ -594,12 +594,12 @@ func (h *UserExtendHandler) handleTags(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteOK(w, tags)
 	case "POST":
 		tagName := r.URL.Query().Get("tagName")
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`INSERT INTO user_tags (user_id, tag_name) VALUES ($1,$2) ON CONFLICT DO NOTHING`, userID, tagName)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	case "DELETE":
 		tagName := r.URL.Query().Get("tagName")
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`DELETE FROM user_tags WHERE user_id = $1 AND tag_name = $2`, userID, tagName)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	}
@@ -628,10 +628,10 @@ func (h *UserExtendHandler) handleMessageSettings(w http.ResponseWriter, r *http
 	case "PUT":
 		var req map[string]interface{}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`INSERT INTO message_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, userID)
 		for k, v := range req {
-			h.svc.repo.db.ExecContext(r.Context(),
+			_, _ = h.svc.repo.db.ExecContext(r.Context(),
 				`UPDATE message_settings SET `+k+` = $1, updated_at = NOW() WHERE user_id = $2`, v, userID)
 		}
 		w.Write([]byte(`{"status":"ok"}`))
@@ -660,10 +660,10 @@ func (h *UserExtendHandler) handleCreatorSettings(w http.ResponseWriter, r *http
 	case "PUT":
 		var req map[string]interface{}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.repo.db.ExecContext(r.Context(),
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
 			`INSERT INTO creator_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, userID)
 		for k, v := range req {
-			h.svc.repo.db.ExecContext(r.Context(),
+			_, _ = h.svc.repo.db.ExecContext(r.Context(),
 				`UPDATE creator_settings SET `+k+` = $1, updated_at = NOW() WHERE user_id = $2`, v, userID)
 		}
 		w.Write([]byte(`{"status":"ok"}`))
@@ -930,9 +930,9 @@ func (h *UserExtendHandler) handleAvatarUpload(w http.ResponseWriter, r *http.Re
 		http.Error(w, "file required", 400)
 		return
 	}
-	defer file.Close()
+	defer file.Close() //nolint:errcheck // defer 关闭/回滚
 	dir := "/tmp/mybilibili-uploads/avatars"
-	os.MkdirAll(dir, 0o750)
+	_ = os.MkdirAll(dir, 0o750)
 	ext := filepath.Ext(header.Filename)
 	if ext == "" {
 		ext = ".jpg"
@@ -946,7 +946,7 @@ func (h *UserExtendHandler) handleAvatarUpload(w http.ResponseWriter, r *http.Re
 	}
 	io.Copy(f, file)
 	f.Close()
-	imageutil.CompressAndReplace(dst)
+	_, _ = imageutil.CompressAndReplace(dst)
 	avatarURL := "/uploads/avatars/" + filepath.Base(dst)
 	_, dbErr := h.svc.repo.db.ExecContext(r.Context(),
 		`UPDATE users SET avatar = $1, updated_at = NOW() WHERE id = $2`, avatarURL, uid)

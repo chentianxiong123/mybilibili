@@ -31,7 +31,7 @@ func NewAiClient() (*AiClient, error) {
 
 func (c *AiClient) Close() {
 	if c.conn != nil {
-		c.conn.Close()
+		_ = c.conn.Close()
 	}
 }
 

@@ -211,7 +211,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if ip == "" {
 		ip = r.RemoteAddr
 	}
-	h.svc.repo.db.ExecContext(r.Context(),
+	_, _ = h.svc.repo.db.ExecContext(r.Context(),
 		`INSERT INTO login_logs (user_id, ip, user_agent, status) VALUES ($1, $2, $3, 1)`,
 		admin.ID, ip, r.UserAgent())
 	token, err := h.jwt.GenerateAdmin(admin.ID)
@@ -352,7 +352,7 @@ func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": err.Error(), "data": nil})
 		return
 	}
-	h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), req.Username, "admin", "CREATE_ADMIN", "admin_users", req.Username, 0, "创建管理员", "")
+	_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), req.Username, "admin", "CREATE_ADMIN", "admin_users", req.Username, 0, "创建管理员", "")
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }
 
@@ -380,7 +380,7 @@ func (h *Handler) handleRoles(w http.ResponseWriter, r *http.Request) {
 			Description string `json:"description"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.CreateRole(r.Context(), req.Name, req.Description)
+		_ = h.svc.CreateRole(r.Context(), req.Name, req.Description)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -404,8 +404,8 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 				PermissionIDs []int64 `json:"permission_ids"`
 			}
 			json.NewDecoder(r.Body).Decode(&req)
-			h.svc.SetRolePermissions(r.Context(), id, req.PermissionIDs)
-			h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "SET_ROLE_PERMISSIONS", "role_permissions", strconv.FormatInt(id, 10), 0, "设置角色权限", "")
+			_ = h.svc.SetRolePermissions(r.Context(), id, req.PermissionIDs)
+			_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "SET_ROLE_PERMISSIONS", "role_permissions", strconv.FormatInt(id, 10), 0, "设置角色权限", "")
 			httputil.WriteOK(w, map[string]any{"status": "ok"})
 		}
 		return
@@ -441,7 +441,7 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
 			return
 		}
-		h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板 "+code, "")
+		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板 "+code, "")
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 		return
 	}
@@ -453,12 +453,12 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			Description string `json:"description"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.UpdateRole(r.Context(), id, req.Name, req.Description)
-		h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "UPDATE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "更新角色", "")
+		_ = h.svc.UpdateRole(r.Context(), id, req.Name, req.Description)
+		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "UPDATE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "更新角色", "")
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case "DELETE":
-		h.svc.DeleteRole(r.Context(), id)
-		h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "DELETE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "删除角色", "")
+		_ = h.svc.DeleteRole(r.Context(), id)
+		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "DELETE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "删除角色", "")
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -847,7 +847,7 @@ func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 			}
 			json.NewDecoder(r.Body).Decode(&req)
 			_ = h.svc.repo.SetAdminRoles(r.Context(), id, req.RoleIDs)
-			h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "admin", "SET_ADMIN_ROLES", "admin_user_roles", strconv.FormatInt(id, 10), 0, "设置管理员角色", "")
+			_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "admin", "SET_ADMIN_ROLES", "admin_user_roles", strconv.FormatInt(id, 10), 0, "设置管理员角色", "")
 			httputil.WriteOK(w, map[string]string{"status": "ok"})
 		default:
 			httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})

@@ -177,11 +177,11 @@ func (h *Hub) handleMessage(svc *Service, c *Client, msg wsMsg) {
 			h.SendToUser(c.userID, map[string]interface{}{"type": "error", "message": err.Error()})
 		}
 	case "leave_seat":
-		svc.LeaveSeat(ctx, msg.RoomID, c.userID)
+		_ = svc.LeaveSeat(ctx, msg.RoomID, c.userID)
 	case "accept_seat":
-		svc.AcceptSeat(ctx, msg.RoomID, c.userID, msg.TargetID)
+		_ = svc.AcceptSeat(ctx, msg.RoomID, c.userID, msg.TargetID)
 	case "reject_seat":
-		svc.RejectSeat(ctx, msg.RoomID, c.userID, msg.TargetID)
+		_ = svc.RejectSeat(ctx, msg.RoomID, c.userID, msg.TargetID)
 	case "mute_self":
 		seats, _ := svc.repo.GetSeats(ctx, msg.RoomID)
 		for _, seat := range seats {
@@ -194,7 +194,7 @@ func (h *Hub) handleMessage(svc *Service, c *Client, msg wsMsg) {
 				} else {
 					seat.Status = SeatStatusOccupied
 				}
-				svc.repo.UpdateSeat(ctx, seat)
+				_ = svc.repo.UpdateSeat(ctx, seat)
 				h.BroadcastRoom(msg.RoomID, map[string]interface{}{
 					"type": "seat_updated", "room_id": msg.RoomID, "seats": seatsToMap(seats),
 				})
@@ -202,9 +202,9 @@ func (h *Hub) handleMessage(svc *Service, c *Client, msg wsMsg) {
 			}
 		}
 	case "lock_seat":
-		svc.LockSeat(ctx, msg.RoomID, c.userID, msg.SeatIndex, msg.Locked)
+		_ = svc.LockSeat(ctx, msg.RoomID, c.userID, msg.SeatIndex, msg.Locked)
 	case "kick":
-		svc.KickSeat(ctx, msg.RoomID, c.userID, msg.TargetID)
+		_ = svc.KickSeat(ctx, msg.RoomID, c.userID, msg.TargetID)
 	case "offer", "answer", "ice":
 		h.SendToRoomExcept(msg.RoomID, c, wsMsgToMap(msg))
 	default:

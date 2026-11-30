@@ -62,7 +62,7 @@ func (h *Handler) handleTaskByID(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(t)
 	case strings.HasSuffix(r.URL.Path, "/cancel") && r.Method == "POST":
-		h.svc.CancelTask(r.Context(), taskID)
+		_ = h.svc.CancelTask(r.Context(), taskID)
 		w.Write([]byte(`{"status":"ok"}`))
 	}
 }
@@ -78,7 +78,7 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "file required", 400)
 		return
 	}
-	defer file.Close()
+	defer file.Close() //nolint:errcheck // defer 关闭/回滚
 	assetType := r.FormValue("type")
 	taskID, _ := strconv.ParseInt(r.FormValue("task_id"), 10, 64)
 	url, err := h.svc.UploadAsset(r.Context(), userID, taskID, assetType, header.Filename, file)

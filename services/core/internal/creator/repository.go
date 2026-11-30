@@ -129,7 +129,7 @@ func (r *Repo) RedeemCoupon(ctx context.Context, couponID, userID, manuscriptID 
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck // defer 关闭,忽略返回
 
 	var amount int
 	var owner int64
@@ -242,7 +242,7 @@ func (r *Repo) UpsertTaskProgress(ctx context.Context, userID, taskID int64, del
 	if err != nil {
 		return 0, false, err
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck // defer 关闭/回滚
 
 	var current int
 	var done bool

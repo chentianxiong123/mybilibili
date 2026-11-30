@@ -37,6 +37,7 @@ func newOllamaCaller() *ollamaCaller {
 	}
 }
 
+//nolint:contextcheck // 健康探测,失败走 fallback
 func (c *ollamaCaller) checkOllama() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -45,7 +46,7 @@ func (c *ollamaCaller) checkOllama() bool {
 	if err != nil {
 		return false
 	}
-	resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭,忽略返回
 	return resp.StatusCode == 200
 }
 
@@ -68,7 +69,7 @@ func (c *ollamaCaller) chat(ctx context.Context, system, user string) (string, e
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭,忽略返回
 	respBody, _ := io.ReadAll(resp.Body)
 	var result struct {
 		Choices []struct {

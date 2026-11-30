@@ -121,7 +121,7 @@ func (m *memoryCache) Lock(ctx context.Context, key string, ttl time.Duration) (
 	if err == nil {
 		return false, nil
 	}
-	m.Set(ctx, key, []byte("locked"), ttl)
+	_ = m.Set(ctx, key, []byte("locked"), ttl)
 	return true, nil
 }
 
@@ -309,7 +309,7 @@ func (m *memorySearch) Search(ctx context.Context, index string, query string, o
 
 func (m *memorySearch) BulkIndex(ctx context.Context, index string, docs map[string]any) error {
 	for id, doc := range docs {
-		m.Index(ctx, index, id, doc)
+		_ = m.Index(ctx, index, id, doc)
 	}
 	return nil
 }

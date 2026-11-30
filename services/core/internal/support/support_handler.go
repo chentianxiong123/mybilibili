@@ -78,10 +78,10 @@ func (h *Handler) handleTicketByID(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		adminID := httputil.GetAdminIDFromHeader(r)
-		h.svc.Process(r.Context(), id, adminID, req.AdminReply)
+		_ = h.svc.Process(r.Context(), id, adminID, req.AdminReply)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case r.Method == "DELETE":
-		h.svc.repo.db.ExecContext(r.Context(), `DELETE FROM support_tickets WHERE id = $1`, id)
+		_, _ = h.svc.repo.db.ExecContext(r.Context(), `DELETE FROM support_tickets WHERE id = $1`, id)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }

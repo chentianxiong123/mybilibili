@@ -93,7 +93,7 @@ func (h *MessageHTTPHandler) handleNotificationSSE(w http.ResponseWriter, r *htt
 	ch := h.notif.Subscribe(userID)
 	defer h.notif.Unsubscribe(userID, ch)
 
-	fmt.Fprintf(w, "data: {\"type\":\"connected\"}\n\n")
+	_, _ = fmt.Fprintf(w, "data: {\"type\":\"connected\"}\n\n")
 	flusher.Flush()
 
 	// 连接建立后立刻推送全量未读数，前端不再 HTTP 轮询
@@ -104,7 +104,7 @@ func (h *MessageHTTPHandler) handleNotificationSSE(w http.ResponseWriter, r *htt
 		}
 	}
 	initData, _ := json.Marshal(map[string]any{"type": "unread_init", "data": unread})
-	fmt.Fprintf(w, "data: %s\n\n", initData)
+	_, _ = fmt.Fprintf(w, "data: %s\n\n", initData)
 	flusher.Flush()
 
 	ctx := r.Context()
@@ -117,10 +117,10 @@ func (h *MessageHTTPHandler) handleNotificationSSE(w http.ResponseWriter, r *htt
 				return
 			}
 			data, _ := json.Marshal(event)
-			fmt.Fprintf(w, "data: %s\n\n", data)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 			flusher.Flush()
 		case <-time.After(25 * time.Second):
-			fmt.Fprintf(w, ": keepalive\n\n")
+			_, _ = fmt.Fprintf(w, ": keepalive\n\n")
 			flusher.Flush()
 		}
 	}
@@ -182,7 +182,7 @@ func (h *MessageHTTPHandler) handleConversationByID(w http.ResponseWriter, r *ht
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if req.UnreadCount != nil {
-			h.repo.db.ExecContext(r.Context(),
+			_, _ = h.repo.db.ExecContext(r.Context(),
 				`UPDATE conversations SET unread_count = $1 WHERE id = $2 AND user_id = $3`,
 				*req.UnreadCount, id, userID)
 		}
@@ -684,7 +684,7 @@ func (h *MessageHTTPHandler) handleMessagesByUser(w http.ResponseWriter, r *http
 		}
 		json.NewEncoder(w).Encode(map[string]interface{}{"list": list, "page": page, "size": size})
 	case "DELETE":
-		h.repo.db.ExecContext(r.Context(), `DELETE FROM messages WHERE receiver_id = $1`, userID)
+		_, _ = h.repo.db.ExecContext(r.Context(), `DELETE FROM messages WHERE receiver_id = $1`, userID)
 		w.Write([]byte(`{"status":"ok"}`))
 	default:
 		http.Error(w, "method not allowed", 405)

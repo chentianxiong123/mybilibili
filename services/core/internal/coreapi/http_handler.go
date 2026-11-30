@@ -92,7 +92,7 @@ func (h *HTTPHandler) handleVideoProcessSSE(w http.ResponseWriter, r *http.Reque
 			return
 		case <-time.After(5 * time.Second):
 			data := fmt.Sprintf(`{"video_id":%d,"stage":"progress","progress":0}`, videoID)
-			fmt.Fprintf(w, "data: %s\n\n", data)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 			flusher.Flush()
 		}
 	}

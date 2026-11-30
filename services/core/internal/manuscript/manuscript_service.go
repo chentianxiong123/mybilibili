@@ -53,13 +53,13 @@ func (s *ManuscriptService) GetManuscriptWithVideos(ctx context.Context, req *pb
 		dedupKey := fmt.Sprintf("view:dedup:%d:%d", req.Id, req.CurrentUserId)
 		exists, _ := s.cacheStore.Exists(ctx, dedupKey)
 		if !exists {
-			s.repo.IncrementViewCount(ctx, req.Id)
-			repository.UpsertDailyMetric(ctx, s.repo.DB(), req.Id, m.UserID, "view_count", 1)
-			s.cacheStore.Set(ctx, dedupKey, []byte("1"), 30*time.Minute)
+			_ = s.repo.IncrementViewCount(ctx, req.Id)
+			_ = repository.UpsertDailyMetric(ctx, s.repo.DB(), req.Id, m.UserID, "view_count", 1)
+			_ = s.cacheStore.Set(ctx, dedupKey, []byte("1"), 30*time.Minute)
 		}
 	} else {
-		s.repo.IncrementViewCount(ctx, req.Id)
-		repository.UpsertDailyMetric(ctx, s.repo.DB(), req.Id, m.UserID, "view_count", 1)
+		_ = s.repo.IncrementViewCount(ctx, req.Id)
+		_ = repository.UpsertDailyMetric(ctx, s.repo.DB(), req.Id, m.UserID, "view_count", 1)
 	}
 	return &pb.GetManuscriptResponse{Manuscript: s.buildManuscriptInfo(ctx, m, req.CurrentUserId, true)}, nil
 }

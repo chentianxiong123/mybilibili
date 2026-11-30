@@ -76,7 +76,7 @@ func (s *Scheduler) runTask(ctx context.Context, t *ScheduledTask) {
 			result = "failed"
 			message = "cleanup request failed: " + err.Error()
 		} else {
-			resp.Body.Close()
+			defer resp.Body.Close() //nolint:errcheck // defer 关闭/回滚
 			if resp.StatusCode != 200 {
 				result = "failed"
 				message = fmt.Sprintf("cleanup returned status %d", resp.StatusCode)

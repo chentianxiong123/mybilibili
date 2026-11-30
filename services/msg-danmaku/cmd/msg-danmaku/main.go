@@ -63,7 +63,7 @@ func main() {
 		redisAddr = "localhost:6379"
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
-	defer rdb.Close()
+	defer rdb.Close() //nolint:errcheck // defer 关闭,忽略返回
 	unreadCache := message.NewUnreadCache(rdb, messageRepo, 0)
 
 	jwtSecret := os.Getenv("JWT_SECRET")

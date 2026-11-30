@@ -256,11 +256,11 @@ func (h *HTTPHandler) handleCoverUpload(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "file required", 400)
 		return
 	}
-	defer file.Close()
+	defer file.Close() //nolint:errcheck // defer 关闭/回滚
 	roomIDStr := r.FormValue("roomId")
 	roomID, _ := strconv.ParseInt(roomIDStr, 10, 64)
 	dir := "/tmp/mybilibili-uploads/live-covers"
-	os.MkdirAll(dir, 0o750)
+	_ = os.MkdirAll(dir, 0o750)
 	ext := filepath.Ext(header.Filename)
 	if ext == "" {
 		ext = ".jpg"
@@ -281,7 +281,7 @@ func (h *HTTPHandler) handleCoverUpload(w http.ResponseWriter, r *http.Request) 
 	}
 	io.Copy(f, file)
 	f.Close()
-	imageutil.CompressAndReplace(dst)
+	_, _ = imageutil.CompressAndReplace(dst)
 	coverURL := "/uploads/live-covers/" + filepath.Base(dst)
 	if roomID > 0 {
 		// FINDING-025 修复：传真实 userID 并检查错误（此前硬编码 0 + 吞错 → 封面永不更新）。

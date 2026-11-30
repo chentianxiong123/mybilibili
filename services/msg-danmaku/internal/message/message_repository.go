@@ -110,11 +110,11 @@ func (r *MessageRepository) SendMessageWithTarget(ctx context.Context, senderID,
 	}
 
 	// 发送方行只更新最后一条（未读不动：自己发的没有未读）
-	r.db.ExecContext(ctx,
+	_, _ = r.db.ExecContext(ctx,
 		`UPDATE conversations SET last_message_content = $1, last_message_time = NOW()
 		 WHERE id = $2`, content, senderConvID)
 	// 接收方行更新最后一条且未读+1
-	r.db.ExecContext(ctx,
+	_, _ = r.db.ExecContext(ctx,
 		`UPDATE conversations SET last_message_content = $1, last_message_time = NOW(), unread_count = unread_count + 1
 		 WHERE id = $2`, content, receiverConvID)
 

@@ -265,7 +265,7 @@ func (h *UserAdminHandler) handleStatus(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if h.auditor != nil {
-		h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "UPDATE_USER_STATUS", "users", strconv.FormatInt(id, 10), 0, "更新用户状态", "")
+		_ = h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "UPDATE_USER_STATUS", "users", strconv.FormatInt(id, 10), 0, "更新用户状态", "")
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }
@@ -298,7 +298,7 @@ func (h *UserAdminHandler) handlePassword(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if h.auditor != nil {
-		h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "RESET_USER_PASSWORD", "users", strconv.FormatInt(id, 10), 0, "重置用户密码", "")
+		_ = h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "RESET_USER_PASSWORD", "users", strconv.FormatInt(id, 10), 0, "重置用户密码", "")
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }

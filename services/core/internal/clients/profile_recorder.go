@@ -64,6 +64,6 @@ func (r *HTTPProfileRecorder) record(ctx context.Context, action string, userID,
 	if err != nil {
 		return err
 	}
-	resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭,忽略返回
 	return nil
 }

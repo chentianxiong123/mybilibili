@@ -64,15 +64,15 @@ func (s *InteractionService) SetEventPublisher(p *EventPublisher) {
 func (s *InteractionService) LikeManuscript(ctx context.Context, req *pb.LikeManuscriptRequest) (*pb.LikeManuscriptResponse, error) {
 	liked, _ := s.repo.HasInteraction(ctx, req.UserId, "MANUSCRIPT", "LIKE", req.ManuscriptId)
 	if !liked {
-		s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "LIKE", req.ManuscriptId)
-		s.repo.IncrementManuscriptCount(ctx, "like_count", req.ManuscriptId)
-		repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "like_count", 1)
+		_ = s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "LIKE", req.ManuscriptId)
+		_ = s.repo.IncrementManuscriptCount(ctx, "like_count", req.ManuscriptId)
+		_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "like_count", 1)
 		s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_LIKE", "like_count", 1)
 		s.sendLikeNotification(ctx, req.UserId, req.ManuscriptId)
 		if s.profileRecorder != nil && s.db != nil {
 			var catID int64
 			s.db.QueryRowContext(ctx, `SELECT category_id FROM manuscripts WHERE id = $1`, req.ManuscriptId).Scan(&catID)
-			s.profileRecorder.RecordLike(ctx, req.UserId, catID, nil)
+			_ = s.profileRecorder.RecordLike(ctx, req.UserId, catID, nil)
 		}
 	}
 	count, _ := s.repo.GetManuscriptCount(ctx, "like_count", req.ManuscriptId)
@@ -84,9 +84,9 @@ func (s *InteractionService) UnlikeManuscript(ctx context.Context, req *pb.Unlik
 	// like_count 扣成 0（种子数据本来就跟互动行数不一致，会越扣越歪）。
 	liked, _ := s.repo.HasInteraction(ctx, req.UserId, "MANUSCRIPT", "LIKE", req.ManuscriptId)
 	if liked {
-		s.repo.RemoveInteraction(ctx, req.UserId, "MANUSCRIPT", "LIKE", req.ManuscriptId)
-		s.repo.DecrementManuscriptCount(ctx, "like_count", req.ManuscriptId)
-		repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "like_count", -1)
+		_ = s.repo.RemoveInteraction(ctx, req.UserId, "MANUSCRIPT", "LIKE", req.ManuscriptId)
+		_ = s.repo.DecrementManuscriptCount(ctx, "like_count", req.ManuscriptId)
+		_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "like_count", -1)
 		s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_UNLIKE", "like_count", -1)
 	}
 	count, _ := s.repo.GetManuscriptCount(ctx, "like_count", req.ManuscriptId)
@@ -103,9 +103,9 @@ func (s *InteractionService) CoinManuscript(ctx context.Context, req *pb.CoinMan
 	if err != nil || coinCount < int64(coins) {
 		return nil, errors.ErrResourceExhausted("insufficient coins")
 	}
-	s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "COIN", req.ManuscriptId)
-	s.repo.IncrementManuscriptCount(ctx, "coin_count", req.ManuscriptId)
-	repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "coin_count", 1)
+	_ = s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "COIN", req.ManuscriptId)
+	_ = s.repo.IncrementManuscriptCount(ctx, "coin_count", req.ManuscriptId)
+	_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "coin_count", 1)
 	s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_COIN", "coin_count", 1)
 	// FINDING-063 修复：检查 DeductCoin 错误（余额不足/扣减失败 → 报错，避免计数已增但币未扣）。
 	if err := s.repo.DeductCoin(ctx, req.UserId); err != nil {
@@ -117,31 +117,31 @@ func (s *InteractionService) CoinManuscript(ctx context.Context, req *pb.CoinMan
 func (s *InteractionService) CollectManuscript(ctx context.Context, req *pb.CollectManuscriptRequest) (*pb.CollectManuscriptResponse, error) {
 	collected, _ := s.repo.HasInteraction(ctx, req.UserId, "MANUSCRIPT", "COLLECT", req.ManuscriptId)
 	if !collected {
-		s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "COLLECT", req.ManuscriptId)
-		s.repo.IncrementManuscriptCount(ctx, "collect_count", req.ManuscriptId)
-		repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "collect_count", 1)
+		_ = s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "COLLECT", req.ManuscriptId)
+		_ = s.repo.IncrementManuscriptCount(ctx, "collect_count", req.ManuscriptId)
+		_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "collect_count", 1)
 		s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_COLLECT", "collect_count", 1)
 		if s.profileRecorder != nil && s.db != nil {
 			var catID int64
 			s.db.QueryRowContext(ctx, `SELECT category_id FROM manuscripts WHERE id = $1`, req.ManuscriptId).Scan(&catID)
-			s.profileRecorder.RecordCollect(ctx, req.UserId, catID, nil)
+			_ = s.profileRecorder.RecordCollect(ctx, req.UserId, catID, nil)
 		}
 	}
 	return &pb.CollectManuscriptResponse{Collected: true}, nil
 }
 
 func (s *InteractionService) UncollectManuscript(ctx context.Context, req *pb.UncollectManuscriptRequest) (*pb.UncollectManuscriptResponse, error) {
-	s.repo.RemoveInteraction(ctx, req.UserId, "MANUSCRIPT", "COLLECT", req.ManuscriptId)
-	s.repo.DecrementManuscriptCount(ctx, "collect_count", req.ManuscriptId)
-	repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "collect_count", -1)
+	_ = s.repo.RemoveInteraction(ctx, req.UserId, "MANUSCRIPT", "COLLECT", req.ManuscriptId)
+	_ = s.repo.DecrementManuscriptCount(ctx, "collect_count", req.ManuscriptId)
+	_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "collect_count", -1)
 	s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_UNCOLLECT", "collect_count", -1)
 	return &pb.UncollectManuscriptResponse{Collected: false}, nil
 }
 
 func (s *InteractionService) ShareManuscript(ctx context.Context, req *pb.ShareManuscriptRequest) (*pb.ShareManuscriptResponse, error) {
-	s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "SHARE", req.ManuscriptId)
-	s.repo.IncrementManuscriptCount(ctx, "share_count", req.ManuscriptId)
-	repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "share_count", 1)
+	_ = s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "SHARE", req.ManuscriptId)
+	_ = s.repo.IncrementManuscriptCount(ctx, "share_count", req.ManuscriptId)
+	_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "share_count", 1)
 	s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_SHARE", "share_count", 1)
 	return &pb.ShareManuscriptResponse{Success: true}, nil
 }
@@ -200,7 +200,7 @@ func (s *InteractionService) GetCollectedManuscripts(ctx context.Context, req *p
 }
 
 func (s *InteractionService) AddWatchHistory(ctx context.Context, req *pb.AddWatchHistoryRequest) (*pb.AddWatchHistoryResponse, error) {
-	s.repo.UpsertWatchHistory(ctx, req.UserId, req.ManuscriptId, req.ProgressSeconds)
+	_ = s.repo.UpsertWatchHistory(ctx, req.UserId, req.ManuscriptId, req.ProgressSeconds)
 	return &pb.AddWatchHistoryResponse{}, nil
 }
 
@@ -210,7 +210,7 @@ func (s *InteractionService) GetWatchHistory(ctx context.Context, req *pb.GetWat
 }
 
 func (s *InteractionService) ClearWatchHistory(ctx context.Context, req *pb.ClearWatchHistoryRequest) (*pb.ClearWatchHistoryResponse, error) {
-	s.repo.ClearWatchHistory(ctx, req.UserId)
+	_ = s.repo.ClearWatchHistory(ctx, req.UserId)
 	return &pb.ClearWatchHistoryResponse{}, nil
 }
 

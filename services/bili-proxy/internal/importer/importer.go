@@ -66,11 +66,11 @@ func (i *Importer) CollectBVs() ([]string, error) {
 		f.Close()
 		if err != nil {
 			log.Printf("chrome dump %s: %v", u, err)
-			os.Remove(name)
+			_ = os.Remove(name)
 			continue
 		}
 		body, err := os.ReadFile(name)
-		os.Remove(name)
+		_ = os.Remove(name)
 		if err != nil {
 			continue
 		}

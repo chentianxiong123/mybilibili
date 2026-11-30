@@ -202,7 +202,7 @@ func (r *Repository) DeleteCategory(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck // defer 关闭/回滚
 	// 二级分区先从一级分区移除（parent 归零，避免被级联误删）
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE categories SET parent_id = 0 WHERE parent_id = $1`, id); err != nil {

@@ -63,7 +63,7 @@ func (c *Client) doGet(rawurl string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭,忽略返回
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("bilibili http %d for %s", resp.StatusCode, rawurl)
 	}

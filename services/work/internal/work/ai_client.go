@@ -52,7 +52,7 @@ func (c *AIClient) post(ctx context.Context, path string, body []byte) error {
 	if err != nil {
 		return fmt.Errorf("ai: %w", err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭,忽略返回
 	var out struct {
 		Code int `json:"code"`
 	}

@@ -69,7 +69,7 @@ func (r *FollowRepository) withTx(ctx context.Context, fn func(tx *sql.Tx) error
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck // defer 关闭/回滚
 	if err := fn(tx); err != nil {
 		return err
 	}

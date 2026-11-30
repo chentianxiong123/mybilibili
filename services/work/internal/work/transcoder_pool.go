@@ -254,6 +254,7 @@ func (p *TranscoderPool) probeAll() {
 	}
 }
 
+//nolint:contextcheck // 节点健康探测,失败即标记离线
 func (p *TranscoderPool) probeOne(n *Node) {
 	p.mu.RLock()
 	timeout := p.cfg.HealthCheck.Timeout
@@ -269,7 +270,7 @@ func (p *TranscoderPool) probeOne(n *Node) {
 	ok := err == nil && resp != nil && resp.StatusCode == 200
 	if resp != nil {
 		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
+		defer resp.Body.Close() //nolint:errcheck // defer 关闭
 	}
 
 	n.mu.Lock()
@@ -491,6 +492,7 @@ func (p *TranscoderPool) Probe(name string) error {
 }
 
 // ProbeAddr 探测未保存的地址，返回该地址的能力 (用于新增前的"测试连接"按钮)。
+//nolint:contextcheck // 同上,管理员手动测试连接
 func (p *TranscoderPool) ProbeAddr(addr string) (encoder string, caps []string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -501,7 +503,7 @@ func (p *TranscoderPool) ProbeAddr(addr string) (encoder string, caps []string, 
 	if err != nil {
 		return "", nil, fmt.Errorf("connect: %w", err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭
 	if resp.StatusCode != 200 {
 		return "", nil, fmt.Errorf("status %d", resp.StatusCode)
 	}

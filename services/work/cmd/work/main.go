@@ -33,7 +33,7 @@ func main() {
 			log.Fatalf("message queue fallback: %v", err)
 		}
 	}
-	defer mq.Close()
+	defer mq.Close() //nolint:errcheck // defer 关闭,忽略返回
 
 	// 转码产物/音频/字幕/摘要统一持久化到 MinIO（对齐老项目存储链路）；
 	// factory 的 minio 分支是未实现桩，这里直接使用真实实现 NewMinioStorageService。
@@ -132,7 +132,7 @@ func main() {
 	defer func() {
 		shutCtx, shutCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer shutCancel()
-		adminServer.Shutdown(shutCtx)
+		_ = adminServer.Shutdown(shutCtx)
 	}()
 
 	log.Println("work service starting (orchestrator)")

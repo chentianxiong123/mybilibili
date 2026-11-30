@@ -190,7 +190,7 @@ func (h *Handler) proxyRange(w http.ResponseWriter, r *http.Request, target, kin
 		writeErr(w, http.StatusBadGateway, "upstream request failed")
 		return
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // defer 关闭/回滚
 
 	// 透传响应头
 	for _, hk := range []string{"Content-Range", "Accept-Ranges", "Content-Length", "Content-Type", "ETag", "Last-Modified"} {

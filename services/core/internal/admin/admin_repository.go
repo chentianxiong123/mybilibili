@@ -229,10 +229,14 @@ func (r *Repository) SetRolePermissions(ctx context.Context, roleID int64, permI
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	tx.ExecContext(ctx, `DELETE FROM role_permissions WHERE role_id = $1`, roleID)
+	defer tx.Rollback() //nolint:errcheck // defer 关闭,忽略返回
+	if _, err := tx.ExecContext(ctx, `DELETE FROM role_permissions WHERE role_id = $1`, roleID); err != nil {
+		return err
+	}
 	for _, pid := range permIDs {
-		tx.ExecContext(ctx, `INSERT INTO role_permissions (role_id, permission_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, roleID, pid)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO role_permissions (role_id, permission_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, roleID, pid); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -279,10 +283,14 @@ func (r *Repository) SetAdminRoles(ctx context.Context, adminID int64, roleIDs [
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	tx.ExecContext(ctx, `DELETE FROM admin_user_roles WHERE admin_user_id = $1`, adminID)
+	defer tx.Rollback() //nolint:errcheck // defer 关闭,忽略返回
+	if _, err := tx.ExecContext(ctx, `DELETE FROM admin_user_roles WHERE admin_user_id = $1`, adminID); err != nil {
+		return err
+	}
 	for _, rid := range roleIDs {
-		tx.ExecContext(ctx, `INSERT INTO admin_user_roles (admin_user_id, role_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, adminID, rid)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_user_roles (admin_user_id, role_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, adminID, rid); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

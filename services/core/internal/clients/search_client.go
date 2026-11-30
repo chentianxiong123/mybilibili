@@ -31,7 +31,7 @@ func NewSearchClient() (*SearchClient, error) {
 
 func (c *SearchClient) Close() {
 	if c.conn != nil {
-		c.conn.Close()
+		_ = c.conn.Close()
 	}
 }
 

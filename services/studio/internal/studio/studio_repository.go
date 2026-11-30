@@ -122,7 +122,7 @@ func (s *Service) UploadAsset(ctx context.Context, userID, taskID int64, assetTy
 	}
 	f.Close()
 	// compress image assets to WebP
-	imageutil.CompressAndReplace(dst)
+	_, _ = imageutil.CompressAndReplace(dst)
 	url := fmt.Sprintf("/assets/studio/u%d/%s", userID, filepath.Base(dst))
 	_ = taskID
 	_ = assetType

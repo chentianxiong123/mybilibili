@@ -759,7 +759,7 @@ func (h *ManuscriptAdminHandler) approveWithProcess(w http.ResponseWriter, r *ht
 			var vid int64
 			rows.Scan(&vid)
 			// 更新视频状态为待处理
-			h.db.ExecContext(r.Context(),
+			_, _ = h.db.ExecContext(r.Context(),
 				`UPDATE videos SET updated_at = NOW() WHERE id = $1`, vid)
 		}
 	}

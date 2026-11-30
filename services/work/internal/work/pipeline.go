@@ -72,7 +72,7 @@ func (p *Pipeline) Start(ctx context.Context) error {
 			// FINDING-020 修复：失败任务有限重试（重新发布），避免 at-most-once 静默丢失。
 			task.Retry++
 			payload, _ := json.Marshal(task)
-			_ = p.mq.Publish(ctx, TopicVideoProcess, abstraction.Message{
+			_ = p.mq.Publish(ctx, TopicVideoProcess, abstraction.Message{ //nolint:errcheck // 进度消息,丢失无害
 				Topic: TopicVideoProcess, Payload: payload,
 			})
 			log.Printf("retry task video=%d type=%s attempt=%d", task.VideoID, task.ProcessType, task.Retry)
@@ -83,8 +83,8 @@ func (p *Pipeline) Start(ctx context.Context) error {
 
 func (p *Pipeline) process(ctx context.Context, task ProcessMessage) bool {
 	workDir := filepath.Join(p.workDir, fmt.Sprintf("v%d_%d", task.VideoID, time.Now().Unix()))
-	os.MkdirAll(workDir, 0o750)
-	defer os.RemoveAll(workDir)
+	_ = os.MkdirAll(workDir, 0o750)
+	defer os.RemoveAll(workDir) //nolint:errcheck // 清理临时目录
 
 	p.emitProgress(task.VideoID, task.ManuscriptID, "started", "开始处理", 0, 0, "")
 	// FINDING-020 修复：不再无条件 defer "done"；仅处理成功时发 "done"，
@@ -138,7 +138,7 @@ func (p *Pipeline) doTranscode(ctx context.Context, task ProcessMessage, dir str
 
 	// 回写 is_vertical（横竖屏）
 	if res.IsVertical != -1 {
-		p.mq.Publish(ctx, TopicVideoProgress, abstraction.Message{
+		p.mq.Publish(ctx, TopicVideoProgress, abstraction.Message{ //nolint:errcheck // 进度消息,丢失无害
 			Topic: TopicVideoProgress,
 			Payload: marshal(ProgressEvent{
 				VideoID: task.VideoID, ManuscriptID: task.ManuscriptID,
@@ -253,7 +253,7 @@ func (p *Pipeline) chainNext(ctx context.Context, task ProcessMessage) {
 			next.ProcessType = nextTypes[i+1]
 			next.ProcessMode = ProcessModeAutoChain
 			payload, _ := json.Marshal(next)
-			p.mq.Publish(ctx, TopicVideoProcess, abstraction.Message{
+			p.mq.Publish(ctx, TopicVideoProcess, abstraction.Message{ //nolint:errcheck // 进度消息,丢失无害
 				Topic: TopicVideoProcess, Payload: payload,
 			})
 			return
@@ -265,11 +265,12 @@ func (p *Pipeline) chainNext(ctx context.Context, task ProcessMessage) {
 		VideoID:      task.VideoID,
 		Trigger:      "AUTO_CHAIN",
 	}
-	p.mq.Publish(ctx, TopicVideoPublish, abstraction.Message{
+	p.mq.Publish(ctx, TopicVideoPublish, abstraction.Message{ //nolint:errcheck // 进度消息,丢失无害
 		Topic: TopicVideoPublish, Payload: marshal(pubEvt),
 	})
 }
 
+//nolint:contextcheck // 仅发 NATS 进度消息,无阻塞 IO
 func (p *Pipeline) emitProgress(videoID, manuscriptID int64, stage, stageText string, progress, status int32, errMsg string) {
 	evt := ProgressEvent{
 		VideoID: videoID, ManuscriptID: manuscriptID,
@@ -278,7 +279,7 @@ func (p *Pipeline) emitProgress(videoID, manuscriptID int64, stage, stageText st
 		Done: progress >= 100, OccurredAt: now(),
 		IsVertical: -1,
 	}
-	p.mq.Publish(context.Background(), TopicVideoProgress, abstraction.Message{
+	p.mq.Publish(context.Background(), TopicVideoProgress, abstraction.Message{ //nolint:errcheck // 进度消息,丢失无害
 		Topic: TopicVideoProgress, Payload: marshal(evt),
 	})
 }

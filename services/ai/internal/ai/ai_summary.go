@@ -60,7 +60,7 @@ func (s *SummaryService) FetchStoredSummary(ctx context.Context, videoID int64) 
 	if err != nil {
 		return "", err
 	}
-	defer rc.Close()
+	defer rc.Close() //nolint:errcheck // defer 关闭,忽略返回
 	data, err := io.ReadAll(rc)
 	if err != nil {
 		return "", err
@@ -135,7 +135,7 @@ func (s *SummaryService) GetSummary(ctx context.Context, videoID int64) (string,
 
 	if s.cacheStore != nil && resp.Summary != "" {
 		key := fmt.Sprintf("summary:%d", videoID)
-		s.cacheStore.Set(ctx, key, []byte(resp.Summary), 0)
+		_ = s.cacheStore.Set(ctx, key, []byte(resp.Summary), 0)
 	}
 	return resp.Summary, nil
 }

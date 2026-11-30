@@ -69,7 +69,7 @@ func (s *DynamicService) AddComment(ctx context.Context, dynamicID, userID int64
 	if err != nil {
 		return nil, err
 	}
-	s.repo.IncrCommentCount(ctx, dynamicID, 1)
+	_ = s.repo.IncrCommentCount(ctx, dynamicID, 1)
 	return dc, nil
 }
 

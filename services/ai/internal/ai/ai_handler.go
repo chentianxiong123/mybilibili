@@ -99,7 +99,7 @@ func (h *Handler) handleConfigs(w http.ResponseWriter, r *http.Request) {
 		c := &ApiConfig{			Name: req.Name, Type: req.Type, BaseURL: req.BaseURL, APIKey: req.APIKey,
 			Model: req.Model, MaxTokens: req.MaxTokens, Temperature: req.Temperature,
 		}
-		h.svc.CreateConfig(r.Context(), c)
+		_ = h.svc.CreateConfig(r.Context(), c)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -129,7 +129,7 @@ func (h *Handler) handleConfigByID(w http.ResponseWriter, r *http.Request) {
 		if _, ok := httputil.RequireAdmin(w, r); !ok {
 			return
 		}
-		h.svc.ToggleConfig(r.Context(), id)
+		_ = h.svc.ToggleConfig(r.Context(), id)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "bind" && r.Method == "POST":
 		// FINDING-024 修复：改绑定是管理操作。
@@ -140,7 +140,7 @@ func (h *Handler) handleConfigByID(w http.ResponseWriter, r *http.Request) {
 			ConfigID int64 `json:"config_id"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.SetBinding(r.Context(), parts[0], req.ConfigID)
+		_ = h.svc.SetBinding(r.Context(), parts[0], req.ConfigID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case r.Method == "GET":
 		c, err := h.svc.GetConfig(r.Context(), id)
@@ -164,14 +164,14 @@ func (h *Handler) handleConfigByID(w http.ResponseWriter, r *http.Request) {
 				req.APIKey = existing.APIKey
 			}
 		}
-		h.svc.UpdateConfig(r.Context(), &req)
+		_ = h.svc.UpdateConfig(r.Context(), &req)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case r.Method == "DELETE":
 		// FINDING-024 修复：删配置是管理操作。
 		if _, ok := httputil.RequireAdmin(w, r); !ok {
 			return
 		}
-		h.svc.DeleteConfig(r.Context(), id)
+		_ = h.svc.DeleteConfig(r.Context(), id)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -191,7 +191,7 @@ func (h *Handler) handleBindings(w http.ResponseWriter, r *http.Request) {
 			ConfigID int64  `json:"config_id"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.SetBinding(r.Context(), req.Feature, req.ConfigID)
+		_ = h.svc.SetBinding(r.Context(), req.Feature, req.ConfigID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -215,7 +215,7 @@ func (h *Handler) handleBindingsByPath(w http.ResponseWriter, r *http.Request) {
 			ConfigID int64 `json:"configId"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.SetBinding(r.Context(), feature, req.ConfigID)
+		_ = h.svc.SetBinding(r.Context(), feature, req.ConfigID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
 		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
@@ -252,7 +252,7 @@ func (h *Handler) handleSkills(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteOK(w, map[string]any{"created": created})
 			return
 		}
-		h.svc.CreateSkill(r.Context(), &Skill{
+		_ = h.svc.CreateSkill(r.Context(), &Skill{
 			Name: req.Name, Description: req.Description,
 			SystemPrompt: req.SystemPrompt, FewShotExamples: req.FewShotExamples, Type: req.Type,
 		})
@@ -273,7 +273,7 @@ func (h *Handler) handleSkillByPath(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case len(parts) >= 2 && parts[1] == "toggle" && r.Method == "PUT":
-		h.svc.ToggleSkill(r.Context(), id)
+		_ = h.svc.ToggleSkill(r.Context(), id)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case r.Method == "GET":
 		s, err := h.svc.GetSkill(r.Context(), id)
@@ -285,10 +285,10 @@ func (h *Handler) handleSkillByPath(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "PUT":
 		var req Skill
 		json.NewDecoder(r.Body).Decode(&req)
-		h.svc.UpdateSkill(r.Context(), id, &req)
+		_ = h.svc.UpdateSkill(r.Context(), id, &req)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case r.Method == "DELETE":
-		h.svc.DeleteSkill(r.Context(), id)
+		_ = h.svc.DeleteSkill(r.Context(), id)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -332,10 +332,10 @@ func (h *Handler) handleCustomer(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "content required", "data": nil})
 			return
 		}
-		h.svc.SendSessionReply(r.Context(), sessionID, getAdminID(r), req.Content)
+		_ = h.svc.SendSessionReply(r.Context(), sessionID, getAdminID(r), req.Content)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "resolve" && r.Method == "POST":
-		h.svc.MarkSessionProcessed(r.Context(), sessionID, getAdminID(r))
+		_ = h.svc.MarkSessionProcessed(r.Context(), sessionID, getAdminID(r))
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "pending" && parts[0] == "sessions" && len(parts) >= 3 && parts[2] == "count" && r.Method == "GET":
 		cnt, _ := h.svc.CountPendingSessions(r.Context())
@@ -453,7 +453,7 @@ func (h *Handler) handleSummaryStream(w http.ResponseWriter, r *http.Request, vi
 	w.Header().Set("X-Accel-Buffering", "no")
 
 	sendEvent := func(event, payload string) {
-		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, payload)
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, payload)
 		flusher.Flush()
 	}
 	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
@@ -492,7 +492,7 @@ func (h *Handler) handleSummaryStream(w http.ResponseWriter, r *http.Request, vi
 		return
 	}
 
-	ch, err := func() (<-chan string, error) {
+	ch, err := func() (<-chan string, error) { //nolint:contextcheck // 闭包内启动流式摘要,ctx 由调用方持有
 		if h.summarySvc == nil {
 			return nil, errors.New("summary service not configured")
 		}
