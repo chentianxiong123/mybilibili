@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"context"
 	"database/sql"
 	"log"
@@ -19,6 +20,7 @@ import (
 	"mybilibili/pkg/observability"
 	"mybilibili/pkg/common/logging"
 	pb "mybilibili/pkg/pb"
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -106,9 +108,26 @@ func main() {
 
 	handler = auth.IdentityMiddleware(jwt)(auth.AdminPathGuard(mux))
 	log.Printf("MsgDanmaku HTTP listening on %s", httpAddr)
-	log.Fatal(observability.NewServer(httpAddr, observability.Chain(handler,
-			observability.RequestIDHTTP,
-			observability.AccessLogHTTP,
-			observability.RecoveryHTTP,
-		)).ListenAndServe())
+	// gin 引擎：复用已注册的 ServeMux（路由零改造），由 gin 提供标准中间件链。
+	gin.SetMode(ginMode())
+	engine := gin.New()
+	engine.Use(gin.Recovery())
+	engine.Use(observability.RequestID(), observability.AccessLog(), observability.CORSMiddleware())
+	engine.Any("/*path", func(c *gin.Context) {
+		p := c.Param("path")
+		if p == "" {
+			p = "/"
+		}
+		c.Request.URL.Path = p
+		gin.WrapH(handler)(c)
+	})
+	log.Fatal(observability.NewServer(httpAddr, engine).ListenAndServe())
+}
+
+// ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
+func ginMode() string {
+	if strings.EqualFold(os.Getenv("APP_ENV"), "dev") || strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+		return gin.DebugMode
+	}
+	return gin.ReleaseMode
 }

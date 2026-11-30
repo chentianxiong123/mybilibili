@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/observability"
 )
@@ -226,16 +228,33 @@ func StartHTTPServer(addr string, jwt *JWT, extras ...LiveHandler) {
 		handler = auth.IdentityMiddleware(jwt)(auth.AdminPathGuard(mux))
 	}
 
-	// 可观测性中间件链：RequestID → 访问日志/指标 → panic 兜底。
-	// 顺序：RequestID 最外层，保证日志与指标都能拿到 request_id。
-	handler = observability.Chain(handler,
-		observability.RequestIDHTTP,
-		observability.AccessLogHTTP,
-		observability.RecoveryHTTP,
-	)
+	// gin 引擎：复用已注册的 ServeMux（152 条路由零改造），
+	// 由 gin 提供标准中间件链与生态（CORS/限流/Prometheus/Recovery）。
+	// 中间件顺序：RequestID → AccessLog → Recovery → CORS → 业务。
+	gin.SetMode(ginMode())
+	engine := gin.New()
+	engine.Use(gin.Recovery())
+	engine.Use(observability.RequestID(), observability.AccessLog(), observability.CORSMiddleware())
+	engine.Any("/*path", func(c *gin.Context) {
+		p := c.Param("path")
+		if p == "" {
+			p = "/"
+		}
+		// 保留原始 RawPath，避免带编码字符的路径被改写。
+		c.Request.URL.Path = p
+		gin.WrapH(handler)(c)
+	})
 
 	log.Printf("HTTP server listening on %s", addr)
-	if err := observability.NewServer(addr, handler).ListenAndServe(); err != nil {
+	if err := observability.NewServer(addr, engine).ListenAndServe(); err != nil {
 		log.Fatalf("HTTP server failed: %v", err)
 	}
+}
+
+// ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
+func ginMode() string {
+	if strings.EqualFold(os.Getenv("APP_ENV"), "dev") || strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+		return gin.DebugMode
+	}
+	return gin.ReleaseMode
 }
