@@ -209,7 +209,5 @@ func (h *Handler) proxyRange(w http.ResponseWriter, r *http.Request, target, kin
 }
 
 func writeErr(w http.ResponseWriter, code int, msg string) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]any{"code": code, "message": msg})
+	httputil.WriteError(w, code, msg)
 }

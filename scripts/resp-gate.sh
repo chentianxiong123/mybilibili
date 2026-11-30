@@ -13,7 +13,7 @@ BASELINE=0
 count() {
   python3 - <<'PY'
 import re, glob
-pat = re.compile(r'map\[string\](?:any|interface\{\})\{"code":\s*\d+')
+pat = re.compile(r'map\[string\](?:any|interface\{\})\{"code":\s*[^,}\s]+')
 n = 0
 for f in glob.glob('services/**/*.go', recursive=True):
     if f.endswith('_test.go'):
