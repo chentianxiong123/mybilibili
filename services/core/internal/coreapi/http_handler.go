@@ -29,6 +29,9 @@ func NewHTTPHandler() *HTTPHandler {
 func (h *HTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/video/process/sse/", h.handleVideoProcessSSE)
 	mux.HandleFunc("/api/v1/health", h.handleHealth)
+
+	// Prometheus 指标端点（仅内网/运维抓取；如需鉴权在反代层限制）。
+	mux.Handle("/metrics", observability.MetricsHandler())
 }
 
 // SetJWT 注入验签用的 JWT 工具（验证端点 handleAuthVerify 使用）。
@@ -222,6 +225,14 @@ func StartHTTPServer(addr string, jwt *JWT, extras ...LiveHandler) {
 	if jwt != nil {
 		handler = auth.IdentityMiddleware(jwt)(auth.AdminPathGuard(mux))
 	}
+
+	// 可观测性中间件链：RequestID → 访问日志/指标 → panic 兜底。
+	// 顺序：RequestID 最外层，保证日志与指标都能拿到 request_id。
+	handler = observability.Chain(handler,
+		observability.RequestIDHTTP,
+		observability.AccessLogHTTP,
+		observability.RecoveryHTTP,
+	)
 
 	log.Printf("HTTP server listening on %s", addr)
 	if err := observability.NewServer(addr, handler).ListenAndServe(); err != nil {

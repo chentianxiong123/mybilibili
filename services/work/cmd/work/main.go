@@ -15,6 +15,7 @@ import (
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/common/logging"
 	"mybilibili/work/internal/work"
+	"mybilibili/pkg/observability"
 )
 
 func main() {
@@ -118,6 +119,12 @@ func main() {
 	auth.LogSetupWarning(auth.SetupStoresFromEnv())
 
 	adminHandler := auth.IdentityMiddleware(auth.JWTFromEnv())(auth.AdminPathGuard(adminAPI.Handler()))
+	// 可观测性中间件链：RequestID → 访问日志/指标 → panic 兜底。
+	adminHandler = observability.Chain(adminHandler,
+		observability.RequestIDHTTP,
+		observability.AccessLogHTTP,
+		observability.RecoveryHTTP,
+	)
 	adminServer := &http.Server{
 		Addr:              adminAddr,
 		Handler:           adminHandler,

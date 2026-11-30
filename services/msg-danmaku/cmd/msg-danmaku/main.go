@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net"
@@ -24,6 +25,13 @@ func main() {
 	// 统一日志: LOG_DIR 未设置则 stdout(dev 不落盘), 设置则写 <LOG_DIR>/msg-danmaku.log(部署落盘)。
 	logWriter := logging.New(logging.Options{Name: "msg-danmaku"})
 	defer logWriter.Close()
+
+	// 可观测性基座：zap 结构化日志（复用文件轮转 writer）、OTEL 链路、Prometheus 指标。
+	cleanupObs, err := observability.InitWithWriter(context.Background(), "msg-danmaku", logWriter.Writer())
+	if err != nil {
+		log.Printf("observability init degraded: %v", err)
+	}
+	defer cleanupObs()
 	dsn := os.Getenv("PG_DSN")
 	if dsn == "" {
 		dsn = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
@@ -87,6 +95,7 @@ func main() {
 	}()
 
 	mux := http.NewServeMux()
+	mux.Handle("/metrics", observability.MetricsHandler())
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
 	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
 	danmakuH.Register(mux)
@@ -97,5 +106,9 @@ func main() {
 
 	handler = auth.IdentityMiddleware(jwt)(auth.AdminPathGuard(mux))
 	log.Printf("MsgDanmaku HTTP listening on %s", httpAddr)
-	log.Fatal(observability.NewServer(httpAddr, handler).ListenAndServe())
+	log.Fatal(observability.NewServer(httpAddr, observability.Chain(handler,
+			observability.RequestIDHTTP,
+			observability.AccessLogHTTP,
+			observability.RecoveryHTTP,
+		)).ListenAndServe())
 }

@@ -43,6 +43,7 @@ import (
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/common/logging"
 	"mybilibili/pkg/common/middleware"
+	"mybilibili/pkg/observability"
 	pb "mybilibili/pkg/pb"
 )
 
@@ -50,6 +51,15 @@ func main() {
 	// 统一日志: LOG_DIR 未设置则 stdout(dev 不落盘), 设置则写 <LOG_DIR>/core.log(部署落盘)。
 	logWriter := logging.New(logging.Options{Name: "core"})
 	defer logWriter.Close()
+
+	// 可观测性基座：zap 结构化日志（复用上面的文件轮转 writer，避免双日志体系）、
+	// OTEL 链路（设置 OTEL_EXPORTER_OTLP_ENDPOINT 才启用）、Prometheus 指标。
+	// 初始化失败不阻断启动（内部降级到 slog）。
+	cleanupObs, err := observability.InitWithWriter(context.Background(), "core", logWriter.Writer())
+	if err != nil {
+		log.Printf("observability init degraded: %v", err)
+	}
+	defer cleanupObs()
 
 	dsn := os.Getenv("PG_DSN")
 	if dsn == "" {

@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"mybilibili/pkg/observability"
 )
 
 // AdminAPI 提供 transcoder 池的 HTTP 管理端点。
@@ -27,6 +29,7 @@ func NewAdminAPI(pool *TranscoderPool) *AdminAPI {
 func (a *AdminAPI) Handler() http.Handler { return a.mux }
 
 func (a *AdminAPI) register() {
+	a.mux.Handle("/metrics", observability.MetricsHandler())
 	a.mux.HandleFunc("/api/v1/work/health", a.handleHealth)
 	a.mux.HandleFunc("/api/v1/admin/transcoders", a.handleRoot)
 	a.mux.HandleFunc("/api/v1/admin/transcoders/", a.handleSub)

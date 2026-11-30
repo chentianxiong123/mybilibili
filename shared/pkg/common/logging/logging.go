@@ -36,6 +36,18 @@ type Options struct {
 // Writer 输出目标（stdout 或文件），供 Close 时释放。
 type Writer struct {
 	file *os.File
+	// out 是实际写入链（stdout + 可选文件轮转），供其他日志体系复用，
+	// 避免重复打开同一文件或丢失部署落盘。
+	out io.Writer
+}
+
+// Writer 返回底层输出链；未落盘时为 stdout。调用方可据此把 zap 等
+// 第三方日志重定向到同一目标，保持单一输出面。
+func (w *Writer) Writer() io.Writer {
+	if w == nil || w.out == nil {
+		return os.Stdout
+	}
+	return w.out
 }
 
 // Close 关闭文件输出（仅落盘模式有实际文件）。
@@ -84,7 +96,7 @@ func New(o Options) *Writer {
 	// 以 INFO 级别转发; 若开启了 debug 级别则原样转发（保留调用方已有前缀）。
 	bridgeStdLog(logger)
 
-	return &Writer{file: file}
+	return &Writer{file: file, out: io.MultiWriter(writers...)}
 }
 
 func bridgeStdLog(logger *slog.Logger) {

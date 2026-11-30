@@ -14,6 +14,7 @@ import (
 
 	"mybilibili/bili-proxy/internal/bilibili"
 	"mybilibili/pkg/httputil"
+	"mybilibili/pkg/observability"
 )
 
 const cdnCacheTTL = 5 * time.Minute
@@ -37,6 +38,7 @@ func NewHandler(db *sql.DB, client *bilibili.Client) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
+	mux.Handle("/metrics", observability.MetricsHandler())
 	mux.HandleFunc("/api/v1/bili/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net/http"
@@ -15,6 +16,13 @@ import (
 const defaultListen = ":8091"
 
 func main() {
+	// 可观测性基座：zap 日志（stderr）、OTEL 链路、Prometheus 指标。
+	cleanupObs, err := observability.Init(context.Background(), "bili-proxy")
+	if err != nil {
+		log.Printf("observability init degraded: %v", err)
+	}
+	defer cleanupObs()
+
 	listen := os.Getenv("LISTEN")
 	if listen == "" {
 		listen = defaultListen
@@ -37,8 +45,15 @@ func main() {
 	mux := http.NewServeMux()
 	proxy.NewHandler(db, client).Register(mux)
 
+	// 可观测性中间件链：RequestID → 访问日志/指标 → panic 兜底。
+	handler := observability.Chain(mux,
+		observability.RequestIDHTTP,
+		observability.AccessLogHTTP,
+		observability.RecoveryHTTP,
+	)
+
 	log.Printf("bili-proxy listening on %s", listen)
-	if err := observability.NewServer(listen, mux).ListenAndServe(); err != nil {
+	if err := observability.NewServer(listen, handler).ListenAndServe(); err != nil {
 		log.Fatalf("http server: %v", err)
 	}
 }

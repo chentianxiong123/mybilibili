@@ -9,6 +9,7 @@ package observability
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -27,10 +28,18 @@ const (
 
 // Init 初始化可观测性基座。service 形如 "core"、"search"。
 // 返回的 cleanup 在进程退出时调用，刷新缓冲并关闭 trace 导出。
+//
+// 日志输出默认 stderr；若调用方已有文件轮转（common/logging），
+// 用 InitWithWriter 注入其 io.Writer，避免双日志体系与部署丢日志。
 func Init(ctx context.Context, service string) (func(), error) {
+	return InitWithWriter(ctx, service, nil)
+}
+
+// InitWithWriter 与 Init 相同，但把 zap 输出重定向到 w（w 为 nil 时用 stderr）。
+func InitWithWriter(ctx context.Context, service string, w io.Writer) (func(), error) {
 	cleanups := make([]func(), 0, 2)
 
-	logger := newLogger(service)
+	logger := newLogger(service, w)
 	zap.ReplaceGlobals(logger)
 	slog.SetDefault(slog.New(newSlogHandler(logger)))
 	cleanups = append(cleanups, func() { _ = logger.Sync() })
@@ -48,7 +57,8 @@ func Init(ctx context.Context, service string) (func(), error) {
 }
 
 // newLogger 构造 zap logger：生产 JSON、开发彩色控制台。
-func newLogger(service string) *zap.Logger {
+// w 为 nil 时输出 stderr；非 nil 时写调用方提供的 writer（如文件轮转）。
+func newLogger(service string, w io.Writer) *zap.Logger {
 	encCfg := zap.NewProductionEncoderConfig()
 	encCfg.TimeKey = "ts"
 	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
@@ -59,26 +69,19 @@ func newLogger(service string) *zap.Logger {
 		level = zapcore.DebugLevel
 	}
 
-	cfg := zap.Config{
-		Level:            zap.NewAtomicLevelAt(level),
-		Development:      isDev(),
-		Encoding:         encoding(),
-		EncoderConfig:    encCfg,
-		OutputPaths:      []string{"stderr"},
-		ErrorOutputPaths: []string{"stderr"},
+	// 用 zapcore 直连 writer，避免 zap.Config 只能按路径输出的限制。
+	sink := w
+	if sink == nil {
+		sink = os.Stderr
 	}
-	l, err := cfg.Build(zap.AddCallerSkip(1), zap.AddStacktrace(zapcore.ErrorLevel))
-	if err != nil {
-		return zap.NewNop()
+	ws := zapcore.AddSync(sink)
+	enc := zapcore.NewConsoleEncoder(encCfg)
+	if !isDev() {
+		enc = zapcore.NewJSONEncoder(encCfg)
 	}
+	core := zapcore.NewCore(enc, ws, level)
+	l := zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
 	return l.With(zap.String("service", service))
-}
-
-func encoding() string {
-	if isDev() {
-		return "console"
-	}
-	return "json"
 }
 
 func isDev() bool {
