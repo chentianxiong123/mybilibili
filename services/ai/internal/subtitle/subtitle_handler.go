@@ -72,7 +72,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func (h *Handler) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed"})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// FINDING-034 修复：generate 触发昂贵 whisper 识别，需用户身份（此前未认证者可反复触发 DoS）。
@@ -80,7 +80,7 @@ func (h *Handler) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.gen == nil {
-		httputil.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"code": 503, "message": "whisper generator not configured"})
+		httputil.WriteError(w, http.StatusServiceUnavailable, "whisper generator not configured")
 		return
 	}
 	var req struct {
@@ -88,16 +88,16 @@ func (h *Handler) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		VideoID      int64 `json:"video_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "bad request"})
+		httputil.WriteError(w, http.StatusBadRequest, "bad request")
 		return
 	}
 	if req.VideoID <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "video_id required"})
+		httputil.WriteError(w, http.StatusBadRequest, "video_id required")
 		return
 	}
 	id, cues, err := h.gen.GenerateFromAudio(r.Context(), req.ManuscriptID, req.VideoID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error()})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"subtitle_id": id, "cues": cues})

@@ -76,7 +76,7 @@ func (h *Handler) handleSearchCount(w http.ResponseWriter, r *http.Request) {
 	keyword := r.URL.Query().Get("keyword")
 	videoCount, userCount, err := h.svc.Count(r.Context(), keyword)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, []int64{videoCount, userCount})
@@ -89,11 +89,11 @@ func (h *Handler) handleHot(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleHotIncrement(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if err := h.svc.IncrementHotSearch(r.Context(), readKeyword(r)); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"status": "ok"})
@@ -137,7 +137,7 @@ func readKeyword(r *http.Request) string {
 
 func (h *Handler) handleHotKeyword(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -146,11 +146,11 @@ func (h *Handler) handleHotKeyword(w http.ResponseWriter, r *http.Request) {
 		Rank    int    `json:"rank"`
 	}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if err := h.svc.SetKeyword(r.Context(), req.Keyword, req.Score, req.Rank); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"status": "ok"})
@@ -158,7 +158,7 @@ func (h *Handler) handleHotKeyword(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleHotRank(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "PUT" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -166,11 +166,11 @@ func (h *Handler) handleHotRank(w http.ResponseWriter, r *http.Request) {
 		Rank    int    `json:"rank"`
 	}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if err := h.svc.SetRank(r.Context(), req.Keyword, req.Rank); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"status": "ok"})
@@ -178,7 +178,7 @@ func (h *Handler) handleHotRank(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleHotScore(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "PUT" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -186,11 +186,11 @@ func (h *Handler) handleHotScore(w http.ResponseWriter, r *http.Request) {
 		Score   int    `json:"score"`
 	}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if err := h.svc.SetScore(r.Context(), req.Keyword, req.Score); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"status": "ok"})
@@ -198,7 +198,7 @@ func (h *Handler) handleHotScore(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleCleanExpired(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// FINDING-036 修复：清理 hot-search 是管理操作，需 admin（此前无 token/secret 校验）。
@@ -206,7 +206,7 @@ func (h *Handler) handleCleanExpired(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.CleanExpiredHotSearch(r.Context()); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"status": "ok"})
@@ -214,18 +214,18 @@ func (h *Handler) handleCleanExpired(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleHotDelete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "DELETE" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
 		Keyword string `json:"keyword"`
 	}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if err := h.svc.DeleteOne(r.Context(), req.Keyword); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"status": "ok"})
@@ -234,12 +234,12 @@ func (h *Handler) handleHotDelete(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleHotGet(w http.ResponseWriter, r *http.Request) {
 	keyword := r.URL.Query().Get("keyword")
 	if keyword == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "keyword required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "keyword required")
 		return
 	}
 	result, err := h.svc.GetKeyword(r.Context(), keyword)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	writeJSON(w, result)
@@ -248,12 +248,12 @@ func (h *Handler) handleHotGet(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleHotScoreGet(w http.ResponseWriter, r *http.Request) {
 	keyword := r.URL.Query().Get("keyword")
 	if keyword == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "keyword required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "keyword required")
 		return
 	}
 	score, err := h.svc.GetScore(r.Context(), keyword)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	writeJSON(w, map[string]interface{}{"keyword": keyword, "score": score})
@@ -307,7 +307,7 @@ func (h *Handler) handleHotRecommend(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleIndexStatus(w http.ResponseWriter, r *http.Request) {
 	st, err := h.svc.GetIndexStatus(r.Context())
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, st)
@@ -315,12 +315,12 @@ func (h *Handler) handleIndexStatus(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleIndexValidate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	st, err := h.svc.GetIndexStatus(r.Context())
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, st)
@@ -328,12 +328,12 @@ func (h *Handler) handleIndexValidate(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleIndexRebuild(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	count, err := h.svc.RebuildSearchVector(r.Context())
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]interface{}{
@@ -343,7 +343,7 @@ func (h *Handler) handleIndexRebuild(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleIndexNotNeeded(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	writeJSON(w, map[string]interface{}{
@@ -354,7 +354,7 @@ func (h *Handler) handleIndexNotNeeded(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleIndexRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	writeJSON(w, map[string]interface{}{
@@ -375,7 +375,7 @@ func (h *Handler) handleRecommendConfig(w http.ResponseWriter, r *http.Request) 
 	case "PUT":
 		var data map[string]interface{}
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		b, _ := json.Marshal(data)
@@ -384,18 +384,18 @@ func (h *Handler) handleRecommendConfig(w http.ResponseWriter, r *http.Request) 
 			updatedBy = "admin"
 		}
 		if err := h.svc.UpdateRecommendConfig(r.Context(), string(b), updatedBy); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		writeJSON(w, data)
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (h *Handler) handleRecommendConfigReset(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	defaults := map[string]interface{}{
@@ -407,7 +407,7 @@ func (h *Handler) handleRecommendConfigReset(w http.ResponseWriter, r *http.Requ
 		updatedBy = "admin"
 	}
 	if err := h.svc.UpdateRecommendConfig(r.Context(), string(b), updatedBy); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, defaults)

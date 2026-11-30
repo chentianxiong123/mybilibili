@@ -338,12 +338,12 @@ func (h *ManuscriptHTTPHandler) categoryExists(ctx context.Context, id int64) (b
 // requireCategory 校验分区必填且存在，否则返回 false（已写出错误响应）。
 func (h *ManuscriptHTTPHandler) requireCategory(ctx context.Context, w http.ResponseWriter, id int64) bool {
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "请选择稿件分区", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "请选择稿件分区")
 		return false
 	}
 	exists, err := h.categoryExists(ctx, id)
 	if err != nil || !exists {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "分区不存在", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "分区不存在")
 		return false
 	}
 	return true
@@ -394,7 +394,7 @@ func (h *ManuscriptHTTPHandler) handleUploadSession(w http.ResponseWriter, r *ht
 	if req.CategoryID != 0 {
 		exists, err := h.categoryExists(r.Context(), req.CategoryID)
 		if err != nil || !exists {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "分区不存在", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "分区不存在")
 			return
 		}
 	}
@@ -458,7 +458,7 @@ func (h *ManuscriptHTTPHandler) handleUploadSessionByID(w http.ResponseWriter, r
 // handleUploadComplete 从会话创建稿件与视频（URL 导入）。
 func (h *ManuscriptHTTPHandler) handleUploadComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -816,7 +816,7 @@ func (h *ManuscriptHTTPHandler) handleHot(w http.ResponseWriter, r *http.Request
 func (h *ManuscriptHTTPHandler) handleManuscriptDetail(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	// 兼容旧版 teriteri URL 中的 video id：先按 manuscript id 查，未命中则按 video id 兜底查。
@@ -900,7 +900,7 @@ func (h *ManuscriptHTTPHandler) handleManuscriptList(w http.ResponseWriter, r *h
 // handleUpdateManuscript PUT /api/v1/manuscript/{id} — 更新稿件信息（multipart 或 JSON）。
 func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPut {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -909,7 +909,7 @@ func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r 
 	}
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	var req struct {
@@ -921,7 +921,7 @@ func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r 
 	contentType := r.Header.Get("Content-Type")
 	if strings.Contains(contentType, "multipart/form-data") {
 		if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid multipart form", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid multipart form")
 			return
 		}
 		req.Title = r.FormValue("title")
@@ -933,7 +933,7 @@ func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r 
 		}
 	} else {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 	}
@@ -984,7 +984,7 @@ func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r 
 // handleDeleteManuscript DELETE /api/v1/manuscript/{id} — 删除稿件。
 func (h *ManuscriptHTTPHandler) handleDeleteManuscript(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -993,7 +993,7 @@ func (h *ManuscriptHTTPHandler) handleDeleteManuscript(w http.ResponseWriter, r 
 	}
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	_, err := h.manuscriptSvc.DeleteManuscript(r.Context(), &pb.DeleteManuscriptRequest{Id: id, UserId: uid})
@@ -1007,7 +1007,7 @@ func (h *ManuscriptHTTPHandler) handleDeleteManuscript(w http.ResponseWriter, r 
 // handlePublishManuscript POST /api/v1/manuscript/{id}/publish — 发布稿件（status=3）。
 func (h *ManuscriptHTTPHandler) handlePublishManuscript(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -1016,7 +1016,7 @@ func (h *ManuscriptHTTPHandler) handlePublishManuscript(w http.ResponseWriter, r
 	}
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	if _, err := h.manuscriptSvc.PublishManuscript(r.Context(), &pb.PublishManuscriptRequest{Id: id, UserId: uid}); err != nil {
@@ -1029,7 +1029,7 @@ func (h *ManuscriptHTTPHandler) handlePublishManuscript(w http.ResponseWriter, r
 // handleUnpublishManuscript POST /api/v1/manuscript/{id}/unpublish — 下架稿件（status=-1）。
 func (h *ManuscriptHTTPHandler) handleUnpublishManuscript(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -1038,7 +1038,7 @@ func (h *ManuscriptHTTPHandler) handleUnpublishManuscript(w http.ResponseWriter,
 	}
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	if _, err := h.manuscriptSvc.UnpublishManuscript(r.Context(), &pb.UnpublishManuscriptRequest{Id: id, UserId: uid}); err != nil {
@@ -1052,7 +1052,7 @@ func (h *ManuscriptHTTPHandler) handleUnpublishManuscript(w http.ResponseWriter,
 func (h *ManuscriptHTTPHandler) handleUserManuscriptStats(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid user id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid user id")
 		return
 	}
 	httputil.WriteOK(w, h.manuscriptStatsByUser(r.Context(), id))
@@ -1082,7 +1082,7 @@ func (h *ManuscriptHTTPHandler) handleMySubtitles(w http.ResponseWriter, r *http
 	          ORDER BY m.updated_at DESC, v.video_order ASC`
 	rows, err := h.db.QueryContext(ctx, query, uid)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -1310,7 +1310,7 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolders(w http.ResponseWriter, r *
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		if strings.TrimSpace(req.Name) == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "name required", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "name required")
 			return
 		}
 		var id int64
@@ -1322,7 +1322,7 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolders(w http.ResponseWriter, r *
 		}
 		httputil.WriteOK(w, map[string]interface{}{"id": id, "name": req.Name})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -1339,7 +1339,7 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolderByID(w http.ResponseWriter, 
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if strings.TrimSpace(req.Name) == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "name required", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "name required")
 			return
 		}
 		_, err := h.db.ExecContext(r.Context(),
@@ -1354,11 +1354,11 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolderByID(w http.ResponseWriter, 
 		// 可破坏他人收藏夹-视频链接）；两 DELETE 均 owner 作用域 + 检查 RowsAffected。
 		var folderOwner int64
 		if err := h.db.QueryRowContext(r.Context(), `SELECT user_id FROM favorite_folders WHERE id = $1`, id).Scan(&folderOwner); err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]interface{}{"code": 404, "message": "folder not found", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "folder not found")
 			return
 		}
 		if folderOwner != uid {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]interface{}{"code": 403, "message": "forbidden", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 		_, _ = h.db.ExecContext(r.Context(),
@@ -1370,12 +1370,12 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolderByID(w http.ResponseWriter, 
 			return
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]interface{}{"code": 404, "message": "folder not found", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "folder not found")
 			return
 		}
 		httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -1388,7 +1388,7 @@ func (h *ManuscriptHTTPHandler) handleVideoFavoriteFolders(w http.ResponseWriter
 	}
 	msID, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if msID <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	switch r.Method {
@@ -1446,7 +1446,7 @@ func (h *ManuscriptHTTPHandler) handleVideoFavoriteFolders(w http.ResponseWriter
 		}
 		httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -1458,7 +1458,7 @@ func (h *ManuscriptHTTPHandler) handleVideoFavorite(w http.ResponseWriter, r *ht
 	}
 	msID, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if msID <= 0 || r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid request", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	var req struct {
@@ -1483,7 +1483,7 @@ func (h *ManuscriptHTTPHandler) handleVideoFavoriteFolderByID(w http.ResponseWri
 	msID, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	folderID, _ := strconv.ParseInt(httputil.PathValue(r, "folderId"), 10, 64)
 	if msID <= 0 || folderID <= 0 || r.Method != http.MethodDelete {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid request", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	if _, err := h.db.ExecContext(r.Context(),
@@ -1504,14 +1504,14 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolderVideos(w http.ResponseWriter
 		return
 	}
 	if r.Method != http.MethodGet {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// 校验收藏夹归属
 	var owner int64
 	err := h.db.QueryRowContext(r.Context(), `SELECT user_id FROM favorite_folders WHERE id = $1`, id).Scan(&owner)
 	if err == sql.ErrNoRows {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]interface{}{"code": 404, "message": "folder not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "folder not found")
 		return
 	}
 	if err != nil {
@@ -1519,7 +1519,7 @@ func (h *ManuscriptHTTPHandler) handleFavoriteFolderVideos(w http.ResponseWriter
 		return
 	}
 	if owner != uid {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]interface{}{"code": 403, "message": "forbidden", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 	// 排序：latest 最新收藏(默认) / earliest 最早收藏 / play 最多播放 / publish 最新发布
@@ -1578,7 +1578,7 @@ func uploadWorkDir() string {
 // handleUploadChunk POST /api/v1/manuscript/upload-chunk — 保存单个分片到磁盘。
 func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -1586,12 +1586,12 @@ func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http
 		return
 	}
 	if err := r.ParseMultipartForm(64 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid multipart form", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid multipart form")
 		return
 	}
 	uploadID := r.FormValue("uploadId")
 	if uploadID == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "uploadId required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "uploadId required")
 		return
 	}
 	var owner int64
@@ -1613,7 +1613,7 @@ func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http
 	}
 	file, _, err := r.FormFile("file")
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "file required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "file required")
 		return
 	}
 	defer file.Close() //nolint:errcheck // defer 关闭/回滚
@@ -1641,7 +1641,7 @@ func (h *ManuscriptHTTPHandler) handleUploadChunk(w http.ResponseWriter, r *http
 // handleUploadCompleteWeb POST /api/v1/manuscript/upload-complete — 合并分片并创建稿件。
 func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -1649,12 +1649,12 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 		return
 	}
 	if err := r.ParseMultipartForm(64 << 20); err != nil { //nolint:gosec // G120: 已显式限制上限
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid multipart form", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid multipart form")
 		return
 	}
 	uploadID := r.FormValue("uploadId")
 	if uploadID == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "uploadId required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "uploadId required")
 		return
 	}
 	var owner int64
@@ -1823,7 +1823,7 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 func (h *ManuscriptHTTPHandler) handleInteractionStatus(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	uid := httputil.GetUserIDFromHeader(r)
@@ -1887,7 +1887,7 @@ func (h *ManuscriptHTTPHandler) handleLike(w http.ResponseWriter, r *http.Reques
 		}
 		resp = &pb.LikeManuscriptResponse{Liked: false, LikeCount: out.LikeCount}
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	httputil.WriteOK(w, map[string]interface{}{
@@ -1898,7 +1898,7 @@ func (h *ManuscriptHTTPHandler) handleLike(w http.ResponseWriter, r *http.Reques
 
 func (h *ManuscriptHTTPHandler) handleCoin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
@@ -1953,7 +1953,7 @@ func (h *ManuscriptHTTPHandler) handleCollect(w http.ResponseWriter, r *http.Req
 			return
 		}
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
@@ -1961,7 +1961,7 @@ func (h *ManuscriptHTTPHandler) handleCollect(w http.ResponseWriter, r *http.Req
 
 func (h *ManuscriptHTTPHandler) handleShare(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)

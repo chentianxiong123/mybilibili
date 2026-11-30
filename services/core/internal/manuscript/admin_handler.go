@@ -38,14 +38,14 @@ func (h *ManuscriptAdminHandler) SetPermChecker(p PermChecker) {
 func (h *ManuscriptAdminHandler) requirePerm(perm string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if h.perm == nil {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "权限校验未配置", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "权限校验未配置")
 			return
 		}
 		if _, ok := h.perm.CheckPermission(r, perm); !ok {
 			if httputil.GetAdminIDFromHeader(r) == 0 {
-				httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+				httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			} else {
-				httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+				httputil.WriteError(w, http.StatusForbidden, "forbidden")
 			}
 			return
 		}
@@ -81,7 +81,7 @@ func (h *ManuscriptAdminHandler) Register(mux *http.ServeMux) {
 // GET /api/v1/manuscript/admin/pending — 待审核稿件列表
 func (h *ManuscriptAdminHandler) handlePending(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	page, size := parsePageAdmin(r)
@@ -91,7 +91,7 @@ func (h *ManuscriptAdminHandler) handlePending(w http.ResponseWriter, r *http.Re
 // GET /api/v1/manuscript/admin/processing — 审核中稿件列表
 func (h *ManuscriptAdminHandler) handleProcessing(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	page, size := parsePageAdmin(r)
@@ -101,7 +101,7 @@ func (h *ManuscriptAdminHandler) handleProcessing(w http.ResponseWriter, r *http
 // GET /api/v1/manuscript/admin/all — 全部稿件列表（带过滤）
 func (h *ManuscriptAdminHandler) handleAll(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	page, size := parsePageAdmin(r)
@@ -183,7 +183,7 @@ func (h *ManuscriptAdminHandler) handleAll(w http.ResponseWriter, r *http.Reques
 	var total int
 	if err := h.db.QueryRowContext(r.Context(),
 		`SELECT COUNT(*) FROM manuscripts`).Scan(&total); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
@@ -193,7 +193,7 @@ func (h *ManuscriptAdminHandler) handleAll(w http.ResponseWriter, r *http.Reques
 // GET /api/v1/manuscript/admin/statistics — 稿件统计概览
 func (h *ManuscriptAdminHandler) handleStatistics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	stats := map[string]any{}
@@ -216,7 +216,7 @@ func (h *ManuscriptAdminHandler) handleStatistics(w http.ResponseWriter, r *http
 	}
 	for _, q := range statsQueries {
 		if err := h.db.QueryRowContext(r.Context(), q.sql).Scan(q.dst); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 	}
@@ -260,7 +260,7 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/manuscript/admin/")
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 || parts[0] == "" {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
@@ -270,12 +270,12 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 	switch parts[0] {
 	case "transcode", "extract-audio", "generate-subtitle", "ai-summary", "process-all", "video-source", "reset":
 		if len(parts) < 2 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid video id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid video id")
 			return
 		}
 		videoID, err := strconv.ParseInt(parts[1], 10, 64)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid video id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid video id")
 			return
 		}
 		switch parts[0] {
@@ -304,15 +304,15 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 		case "approve", "reject", "publish", "unpublish", "retry":
 			if len(parts) < 2 || r.Method != "POST" {
 				if r.Method != "POST" {
-					httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+					httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 				} else {
-					httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid manuscript id", "data": nil})
+					httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 				}
 				return
 			}
 			mid, perr := strconv.ParseInt(parts[1], 10, 64)
 			if perr != nil {
-				httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid manuscript id", "data": nil})
+				httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 				return
 			}
 			switch parts[0] {
@@ -329,7 +329,7 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 			}
 			return
 		}
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -358,7 +358,7 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 	}
 
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
@@ -401,7 +401,7 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 		&d.ViewCount, &d.LikeCount, &d.CoinCount, &d.CollectCount,
 		&d.ShareCount, &d.CommentCount, &d.DanmakuCount,
 		&d.Duration, &uploadTime, &updatedAt, &d.SourceType); err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "稿件不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "稿件不存在")
 		return
 	}
 	d.UploadTime = uploadTime.Format("2006-01-02T15:04:05Z")
@@ -492,7 +492,7 @@ func (h *ManuscriptAdminHandler) reviewManuscript(w http.ResponseWriter, r *http
 	var exists int64
 	h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM manuscripts WHERE id = $1`, manuscriptID).Scan(&exists)
 	if exists == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "稿件不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "稿件不存在")
 		return
 	}
 
@@ -507,7 +507,7 @@ func (h *ManuscriptAdminHandler) reviewManuscript(w http.ResponseWriter, r *http
 		 WHERE id = $5`,
 		status, reviewStatus, reviewerID, reason, manuscriptID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 
@@ -545,7 +545,7 @@ func (h *ManuscriptAdminHandler) setManuscriptStatus(w http.ResponseWriter, r *h
 	var exists int64
 	h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM manuscripts WHERE id = $1`, manuscriptID).Scan(&exists)
 	if exists == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "稿件不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "稿件不存在")
 		return
 	}
 
@@ -560,7 +560,7 @@ func (h *ManuscriptAdminHandler) setManuscriptStatus(w http.ResponseWriter, r *h
 	_, err := h.db.ExecContext(r.Context(),
 		`UPDATE manuscripts SET status = $1, updated_at = NOW() WHERE id = $2`, status, manuscriptID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 
@@ -616,7 +616,7 @@ func (h *ManuscriptAdminHandler) setManuscriptStatus(w http.ResponseWriter, r *h
 // triggerVideoProcess 触发单视频处理（对齐旧版 manualTranscode / manualExtractAudio / manualGenerateSubtitle / manualAiSummary / manualProcessAll）
 func (h *ManuscriptAdminHandler) triggerVideoProcess(w http.ResponseWriter, r *http.Request, videoID int64, processStatus int, stage string) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var exists int64
@@ -625,7 +625,7 @@ func (h *ManuscriptAdminHandler) triggerVideoProcess(w http.ResponseWriter, r *h
 	err := h.db.QueryRowContext(r.Context(),
 		`SELECT COUNT(*) FROM videos WHERE id = $1`, videoID).Scan(&exists)
 	if exists == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "视频不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "视频不存在")
 		return
 	}
 	var sourceURL string
@@ -645,7 +645,7 @@ func (h *ManuscriptAdminHandler) triggerVideoProcess(w http.ResponseWriter, r *h
 		`UPDATE videos SET process_status = $1, process_stage = $2, updated_at = NOW() WHERE id = $3`,
 		processStatus, stage, videoID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 
@@ -674,14 +674,14 @@ func (h *ManuscriptAdminHandler) resetVideo(w http.ResponseWriter, r *http.Reque
 	var exists int64
 	h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM videos WHERE id = $1`, videoID).Scan(&exists)
 	if exists == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "视频不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "视频不存在")
 		return
 	}
 	_, err := h.db.ExecContext(r.Context(),
 		`UPDATE videos SET process_status = $1, process_stage = '', process_error = '', updated_at = NOW() WHERE id = $2`,
 		videoProcessStatusPending, videoID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok", "video_id": videoID, "message": "重置成功"})
@@ -742,7 +742,7 @@ func (h *ManuscriptAdminHandler) approveWithProcess(w http.ResponseWriter, r *ht
 		`UPDATE manuscripts SET review_status = 1, review_time = NOW(), updated_at = NOW()
 		 WHERE id = $1`, manuscriptID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 
@@ -824,7 +824,7 @@ func (h *ManuscriptAdminHandler) listByStatus(w http.ResponseWriter, r *http.Req
 	var total int
 	if err := h.db.QueryRowContext(r.Context(),
 		`SELECT COUNT(*) FROM manuscripts WHERE review_status = $1`, status).Scan(&total); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 

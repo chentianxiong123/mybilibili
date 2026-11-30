@@ -33,14 +33,14 @@ func (h *AdminHandler) SetPermChecker(p PermChecker) {
 func (h *AdminHandler) requirePerm(perm string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if h.perm == nil {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "权限校验未配置", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "权限校验未配置")
 			return
 		}
 		if _, ok := h.perm.CheckPermission(r, perm); !ok {
 			if httputil.GetAdminIDFromHeader(r) == 0 {
-				httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+				httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			} else {
-				httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+				httputil.WriteError(w, http.StatusForbidden, "forbidden")
 			}
 			return
 		}
@@ -108,7 +108,7 @@ func (h *AdminHandler) list(w http.ResponseWriter, r *http.Request, onlyPending 
 		 WHERE `+where+` ORDER BY a.updated_at DESC LIMIT $`+strconv.Itoa(len(args)-1)+` OFFSET $`+strconv.Itoa(len(args)),
 		args...)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -137,7 +137,7 @@ func (h *AdminHandler) list(w http.ResponseWriter, r *http.Request, onlyPending 
 // GET /api/v1/article/admin/pending — 待审核专栏
 func (h *AdminHandler) handlePending(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	h.list(w, r, true)
@@ -146,7 +146,7 @@ func (h *AdminHandler) handlePending(w http.ResponseWriter, r *http.Request) {
 // GET /api/v1/article/admin/all — 全部专栏（可按 status 过滤）
 func (h *AdminHandler) handleAll(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	h.list(w, r, false)
@@ -155,7 +155,7 @@ func (h *AdminHandler) handleAll(w http.ResponseWriter, r *http.Request) {
 // GET /api/v1/article/admin/statistics — 审核概览
 func (h *AdminHandler) handleStatistics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	stats := map[string]any{}
@@ -176,12 +176,12 @@ func (h *AdminHandler) handleStatistics(w http.ResponseWriter, r *http.Request) 
 // POST /api/v1/article/admin/review/{id} — {approved:bool, reason:string}
 func (h *AdminHandler) handleReview(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	id, err := strconv.ParseInt(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/article/admin/review/"), "/"), 10, 64)
 	if err != nil || id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 	var req struct {
@@ -191,7 +191,7 @@ func (h *AdminHandler) handleReview(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	reason := strings.TrimSpace(req.Reason)
 	if !req.Approved && reason == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "请填写拒绝原因", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "请填写拒绝原因")
 		return
 	}
 	if len([]rune(reason)) > 500 {
@@ -200,7 +200,7 @@ func (h *AdminHandler) handleReview(w http.ResponseWriter, r *http.Request) {
 
 	var exists int64
 	if err := h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM articles WHERE id = $1`, id).Scan(&exists); err != nil || exists == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "专栏不存在")
 		return
 	}
 
@@ -217,7 +217,7 @@ func (h *AdminHandler) handleReview(w http.ResponseWriter, r *http.Request) {
 			 WHERE id = $3`, reason, adminID, id)
 	}
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 	msg := "审核通过"

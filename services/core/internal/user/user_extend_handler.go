@@ -726,7 +726,7 @@ func (h *UserExtendHandler) handleMe(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPut:
 		var body map[string]interface{}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		for k, v := range body {
@@ -737,7 +737,7 @@ func (h *UserExtendHandler) handleMe(w http.ResponseWriter, r *http.Request) {
 					_ = h.svc.repo.db.QueryRowContext(r.Context(),
 						`SELECT COUNT(*) FROM users WHERE nickname = $1 AND id != $2`, s, uid).Scan(&exists)
 					if exists > 0 {
-						httputil.WriteJSON(w, http.StatusConflict, map[string]interface{}{"code": 409, "message": "昵称已存在", "data": nil})
+						httputil.WriteError(w, http.StatusConflict, "昵称已存在")
 						return
 					}
 					_, _ = h.svc.repo.db.ExecContext(r.Context(),
@@ -752,13 +752,13 @@ func (h *UserExtendHandler) handleMe(w http.ResponseWriter, r *http.Request) {
 		}
 		httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (h *UserExtendHandler) handleMeAvatar(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -769,7 +769,7 @@ func (h *UserExtendHandler) handleMeAvatar(w http.ResponseWriter, r *http.Reques
 		Avatar string `json:"avatar"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Avatar == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "avatar required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "avatar required")
 		return
 	}
 	_, err := h.svc.repo.db.ExecContext(r.Context(),
@@ -800,7 +800,7 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 	}
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil || id <= 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
@@ -814,13 +814,13 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 				return
 			}
 			if uid != id {
-				httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden: can only update own profile", "data": nil})
+				httputil.WriteError(w, http.StatusForbidden, "forbidden: can only update own profile")
 				return
 			}
 		}
 		var req map[string]interface{}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		allowed := []string{"signature", "announcement", "bio", "gender", "nickname", "cover"}
@@ -835,13 +835,13 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 			}
 		}
 		if len(sets) == 0 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "no updatable fields", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "no updatable fields")
 			return
 		}
 		args = append(args, id)
 		query := fmt.Sprintf("UPDATE users SET %s, updated_at = NOW() WHERE id = $%d", strings.Join(sets, ", "), argIdx) //nolint:gosec // G201: sets 由代码内字段名构造,非用户输入
 		if _, err := h.svc.repo.db.ExecContext(r.Context(), query, args...); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
@@ -851,10 +851,10 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 	user, err := h.svc.repo.FindByID(r.Context(), id)
 	if err != nil {
 		if stderrors.Is(err, sql.ErrNoRows) {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "user not found", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "user not found")
 			return
 		}
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "database error", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "database error")
 		return
 	}
 	var followerCount, followingCount, totalLikeCount, totalViewCount, dynamicCount int64

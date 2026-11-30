@@ -94,7 +94,7 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 			Items  []map[string]any `json:"items"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		for _, item := range req.Items {
@@ -108,14 +108,14 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 	}
 }
 
 func (h *AdminHandler) exec(w http.ResponseWriter, r *http.Request, query string, args ...interface{}) {
 	_, err := h.db.ExecContext(r.Context(), query, args...)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})

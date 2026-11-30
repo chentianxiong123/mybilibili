@@ -181,7 +181,7 @@ func (h *PublicAPIHandler) handleCommentList(w http.ResponseWriter, r *http.Requ
 
 func (h *PublicAPIHandler) handleCommentAdd(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -190,12 +190,12 @@ func (h *PublicAPIHandler) handleCommentAdd(w http.ResponseWriter, r *http.Reque
 	}
 	var manuscriptIDStr, content string
 	if err := decodeCommentBody(r, map[string]*string{"manuscriptId": &manuscriptIDStr, "content": &content}); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	manuscriptID, _ := strconv.ParseInt(manuscriptIDStr, 10, 64)
 	if manuscriptID <= 0 || strings.TrimSpace(content) == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "manuscriptId and content required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "manuscriptId and content required")
 		return
 	}
 	resp, err := h.commentSvc.AddComment(r.Context(), &pb.AddCommentRequest{ManuscriptId: manuscriptID, UserId: uid, Content: content})
@@ -209,7 +209,7 @@ func (h *PublicAPIHandler) handleCommentAdd(w http.ResponseWriter, r *http.Reque
 
 func (h *PublicAPIHandler) handleCommentReply(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -218,13 +218,13 @@ func (h *PublicAPIHandler) handleCommentReply(w http.ResponseWriter, r *http.Req
 	}
 	var commentIDStr, content, replyToStr string
 	if err := decodeCommentBody(r, map[string]*string{"commentId": &commentIDStr, "content": &content, "replyToUserId": &replyToStr}); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	commentID, _ := strconv.ParseInt(commentIDStr, 10, 64)
 	replyToUserID, _ := strconv.ParseInt(replyToStr, 10, 64)
 	if commentID <= 0 || strings.TrimSpace(content) == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "commentId and content required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "commentId and content required")
 		return
 	}
 	resp, err := h.commentSvc.AddReply(r.Context(), &pb.AddReplyRequest{CommentId: commentID, UserId: uid, Content: content, ReplyToUserId: replyToUserID})
@@ -256,7 +256,7 @@ func (h *PublicAPIHandler) handleCommentLike(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
@@ -294,7 +294,7 @@ func (h *PublicAPIHandler) handleReplyLike(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	httputil.WriteOK(w, map[string]interface{}{"status": "ok"})
@@ -303,7 +303,7 @@ func (h *PublicAPIHandler) handleReplyLike(w http.ResponseWriter, r *http.Reques
 // handleBatchLikeCounts 批量查询评论/回复点赞数（对齐旧版 batchGetLikeCount）。
 func (h *PublicAPIHandler) handleBatchLikeCounts(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid := httputil.GetUserIDFromHeader(r)

@@ -52,7 +52,7 @@ func (h *FollowHandler) Register(mux *http.ServeMux) {
 func (h *FollowHandler) handleFollow(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/follow/"), "/")
 	if len(parts) < 1 || parts[0] == "" {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	if parts[0] == "me" || parts[0] == "check" || parts[0] == "user" {
@@ -61,25 +61,25 @@ func (h *FollowHandler) handleFollow(w http.ResponseWriter, r *http.Request) {
 
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
 	targetID, _ := strconv.ParseInt(parts[0], 10, 64)
 	if targetID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid user id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid user id")
 		return
 	}
 
 	switch r.Method {
 	case "POST":
 		if userID == targetID {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "不能关注自己", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "不能关注自己")
 			return
 		}
 		// 校验目标用户存在，避免抛 pq 外键错误给前端
 		if !h.userExists(r.Context(), targetID) {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "用户不存在", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "用户不存在")
 			return
 		}
 		// 可选关注来源稿件（播放页关注按钮透传，用于涨粉归因；body 为空时忽略）
@@ -97,7 +97,7 @@ func (h *FollowHandler) handleFollow(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := h.svc.FollowWithSource(r.Context(), userID, targetID, sourceManuscriptID); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "关注失败", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "关注失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
@@ -105,14 +105,14 @@ func (h *FollowHandler) handleFollow(w http.ResponseWriter, r *http.Request) {
 		_ = h.svc.Unfollow(r.Context(), userID, targetID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (h *FollowHandler) handleCheck(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/follow/check/"), "/")
 	if len(parts) == 0 || parts[0] == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "missing user id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "missing user id")
 		return
 	}
 	targetID, _ := strconv.ParseInt(parts[0], 10, 64)
@@ -124,7 +124,7 @@ func (h *FollowHandler) handleCheck(w http.ResponseWriter, r *http.Request) {
 func (h *FollowHandler) handleMyFollowers(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	page, pageSize := httputil.ParsePageParams(r)
@@ -136,7 +136,7 @@ func (h *FollowHandler) handleMyFollowers(w http.ResponseWriter, r *http.Request
 func (h *FollowHandler) handleMyFollowing(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	page, pageSize := httputil.ParsePageParams(r)
@@ -148,14 +148,14 @@ func (h *FollowHandler) handleMyFollowing(w http.ResponseWriter, r *http.Request
 func (h *FollowHandler) handleMyFans(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	page, pageSize := httputil.ParsePageParams(r)
 	mutual := r.URL.Query().Get("mutual") == "true"
 	entries, total, err := h.svc.ListFans(r.Context(), userID, page, pageSize, mutual)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "internal error", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	ids := make([]int64, len(entries))
@@ -190,12 +190,12 @@ func (h *FollowHandler) handleMyFans(w http.ResponseWriter, r *http.Request) {
 func (h *FollowHandler) handleMyFansStats(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	stats, err := h.svc.FansStats(r.Context(), userID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "internal error", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{
@@ -210,7 +210,7 @@ func (h *FollowHandler) handleMyFansStats(w http.ResponseWriter, r *http.Request
 func (h *FollowHandler) handleUserFollows(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/follow/user/"), "/")
 	if len(parts) < 2 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	userID, _ := strconv.ParseInt(parts[0], 10, 64)
@@ -222,7 +222,7 @@ func (h *FollowHandler) handleUserFollows(w http.ResponseWriter, r *http.Request
 	case "followers":
 		ids, _ = h.svc.ListFollowers(r.Context(), userID, page, pageSize)
 	default:
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	users := h.loadUserBriefs(r.Context(), ids)

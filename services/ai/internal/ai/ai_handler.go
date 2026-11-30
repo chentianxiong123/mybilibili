@@ -145,7 +145,7 @@ func (h *Handler) handleConfigByID(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET":
 		c, err := h.svc.GetConfig(r.Context(), id)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": err.Error(), "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, err.Error())
 			return
 		}
 		c.APIKey = maskKey(c.APIKey)
@@ -199,7 +199,7 @@ func (h *Handler) handleBindings(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleBindingsByPath(w http.ResponseWriter, r *http.Request) {
 	feature := strings.TrimPrefix(r.URL.Path, "/api/v1/ai/bindings/")
 	if feature == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "feature required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "feature required")
 		return
 	}
 	switch r.Method {
@@ -218,7 +218,7 @@ func (h *Handler) handleBindingsByPath(w http.ResponseWriter, r *http.Request) {
 		_ = h.svc.SetBinding(r.Context(), feature, req.ConfigID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -235,7 +235,7 @@ func (h *Handler) handleSkills(w http.ResponseWriter, r *http.Request) {
 	case "POST":
 		// FINDING-065 修复：skill 创建（含 customer_service_defaults）须管理员。
 		if getAdminID(r) == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		var req struct {
@@ -268,7 +268,7 @@ func (h *Handler) handleSkillByPath(w http.ResponseWriter, r *http.Request) {
 	mutating := r.Method == "PUT" || r.Method == "DELETE" ||
 		(r.Method == "PUT" && len(parts) >= 2 && parts[1] == "toggle")
 	if mutating && getAdminID(r) == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	switch {
@@ -278,7 +278,7 @@ func (h *Handler) handleSkillByPath(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET":
 		s, err := h.svc.GetSkill(r.Context(), id)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": err.Error(), "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, err.Error())
 			return
 		}
 		httputil.WriteOK(w, s)
@@ -310,7 +310,7 @@ func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 		data, _ := h.svc.UsageDaily(r.Context(), days)
 		httputil.WriteOK(w, data)
 	default:
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 	}
 }
 
@@ -329,7 +329,7 @@ func (h *Handler) handleCustomer(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if req.Content == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "content required", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "content required")
 			return
 		}
 		_ = h.svc.SendSessionReply(r.Context(), sessionID, getAdminID(r), req.Content)
@@ -344,7 +344,7 @@ func (h *Handler) handleCustomer(w http.ResponseWriter, r *http.Request) {
 		sessions, _ := h.svc.ListPendingSessions(r.Context())
 		httputil.WriteOK(w, sessions)
 	default:
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 	}
 }
 
@@ -370,11 +370,11 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	// POST /api/v1/ai/summary/generate — 生成摘要（work 编排调用，写入 MinIO）
 	if path == "generate" {
 		if r.Method != "POST" {
-			httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed"})
+			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		if h.summarySvc == nil {
-			httputil.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"code": 503, "message": "summary service not configured"})
+			httputil.WriteError(w, http.StatusServiceUnavailable, "summary service not configured")
 			return
 		}
 		var req struct {
@@ -382,11 +382,11 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 			VideoID      int64 `json:"video_id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.VideoID <= 0 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "video_id required"})
+			httputil.WriteError(w, http.StatusBadRequest, "video_id required")
 			return
 		}
 		if err := h.summarySvc.GenerateSummary(r.Context(), req.ManuscriptID, req.VideoID); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error()})
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
@@ -401,7 +401,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 		}
 		videoID, _ := strconv.ParseInt(strings.TrimPrefix(path, "check/"), 10, 64)
 		if videoID == 0 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid video id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid video id")
 			return
 		}
 		has, err := h.summarySvc.CheckSummary(r.Context(), videoID)
@@ -416,7 +416,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(path, "stream/") {
 		videoID, _ := strconv.ParseInt(strings.TrimPrefix(path, "stream/"), 10, 64)
 		if videoID == 0 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid video id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid video id")
 			return
 		}
 		h.handleSummaryStream(w, r, videoID)
@@ -425,7 +425,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 
 	videoID, _ := strconv.ParseInt(path, 10, 64)
 	if videoID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid video id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid video id")
 		return
 	}
 	if h.summarySvc == nil {
@@ -434,7 +434,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	summary, err := h.summarySvc.GetSummary(r.Context(), videoID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	httputil.WriteOK(w, map[string]string{"summary": summary})
@@ -444,7 +444,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleSummaryStream(w http.ResponseWriter, r *http.Request, videoID int64) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "streaming unsupported", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "streaming unsupported")
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -521,7 +521,7 @@ func (h *Handler) handleSummaryStream(w http.ResponseWriter, r *http.Request, vi
 
 func (h *Handler) handleCustomerDefaults(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// FINDING-024 修复：创建默认配置是管理操作。
@@ -534,7 +534,7 @@ func (h *Handler) handleCustomerDefaults(w http.ResponseWriter, r *http.Request)
 
 func (h *Handler) handleConfigTest(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// FINDING-024 修复：连接测试是管理操作。
@@ -550,7 +550,7 @@ func (h *Handler) handleConfigTest(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleAssistantSend(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -566,16 +566,16 @@ func (h *Handler) handleAssistantSend(w http.ResponseWriter, r *http.Request) {
 	// adminID 来自 X-Admin-Id（IdentityMiddleware 重建）；未认证时返回 401。
 	adminID := getAdminID(r)
 	if adminID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	if h.assistant == nil {
-		httputil.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"code": 503, "message": "admin assistant not configured", "data": nil})
+		httputil.WriteError(w, http.StatusServiceUnavailable, "admin assistant not configured")
 		return
 	}
 	reply, err := h.assistant.Chat(r.Context(), adminID, msg)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadGateway, map[string]any{"code": 502, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusBadGateway, err.Error())
 		return
 	}
 	httputil.WriteOK(w, map[string]any{
@@ -586,7 +586,7 @@ func (h *Handler) handleAssistantSend(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRouteTest(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -602,7 +602,7 @@ func (h *Handler) handleRouteTest(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRouteSkills(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {

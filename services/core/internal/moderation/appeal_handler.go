@@ -110,7 +110,7 @@ func (h *Handler) handleAppealList(w http.ResponseWriter, r *http.Request) {
 		  WHERE a.user_id = $1`+statusFilter+` ORDER BY a.id DESC LIMIT $`+strconv.Itoa(len(args)+1)+` OFFSET $`+strconv.Itoa(len(args)+2),
 		append(args, size, offset)...)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]interface{}{"code": 500, "message": "database error", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "database error")
 		return
 	}
 	defer rows.Close()
@@ -181,7 +181,7 @@ func (h *Handler) handleAppealByID(w http.ResponseWriter, r *http.Request) {
 	idStr = strings.Trim(idStr, "/")
 	id, _ := strconv.ParseInt(idStr, 10, 64)
 	if id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid appeal id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid appeal id")
 		return
 	}
 	var manuscriptID int64
@@ -196,7 +196,7 @@ func (h *Handler) handleAppealByID(w http.ResponseWriter, r *http.Request) {
 		  WHERE a.id = $1 AND a.user_id = $2`, id, uid).
 		Scan(&manuscriptID, &title, &manuscriptStatus, &coverUrl, &reason, &description, &status, &adminRemark, &createdAt, &processedAt)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]interface{}{"code": 404, "message": "appeal not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "appeal not found")
 		return
 	}
 	detail := map[string]interface{}{

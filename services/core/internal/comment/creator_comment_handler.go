@@ -30,12 +30,12 @@ func (h *CreatorCommentHTTPHandler) Register(mux *http.ServeMux) {
 
 func (h *CreatorCommentHTTPHandler) handleList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	page, size := httputil.ParsePageParams(r)
@@ -54,7 +54,7 @@ func (h *CreatorCommentHTTPHandler) handleList(w http.ResponseWriter, r *http.Re
 
 	comments, err := h.repo.ListCommentsByCreator(r.Context(), userID, manuscriptID, page, size, sortParam, commentType)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	var replies []*Reply
@@ -258,14 +258,14 @@ func toNullInt64(v int64) sql.NullInt64 {
 func (h *CreatorCommentHTTPHandler) handleByPath(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/creator/comments/")
 	parts := strings.Split(path, "/")
 	commentID, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid comment id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid comment id")
 		return
 	}
 
@@ -273,18 +273,18 @@ func (h *CreatorCommentHTTPHandler) handleByPath(w http.ResponseWriter, r *http.
 	case "DELETE":
 		n, err := h.repo.DeleteCommentByCreator(r.Context(), commentID, userID)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "删除失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "删除失败")
 			return
 		}
 		if n == 0 {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "评论不存在或无权删除", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "评论不存在或无权删除")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case "POST":
 		content := r.URL.Query().Get("content")
 		if content == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "回复内容不能为空", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "回复内容不能为空")
 			return
 		}
 		var replyToUserID int64
@@ -294,46 +294,46 @@ func (h *CreatorCommentHTTPHandler) handleByPath(w http.ResponseWriter, r *http.
 		// 先校验评论是否存在且属于当前创作者稿件
 		exists, _ := h.repo.IsCommentOwnedByCreator(r.Context(), commentID, userID)
 		if !exists {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "评论不存在或无权回复", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "评论不存在或无权回复")
 			return
 		}
 		rep, err := h.repo.CreateReply(r.Context(), &Reply{
 			CommentID: commentID, UserID: userID, ReplyToUserID: toNullInt64(replyToUserID), Content: content,
 		})
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "回复失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "回复失败")
 			return
 		}
 		_ = h.repo.IncrementReplyCount(r.Context(), commentID)
 		user.AwardExperience(r.Context(), h.db, userID, 2)
 		httputil.WriteOK(w, map[string]any{"id": rep, "commentId": commentID, "content": content, "userId": userID})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (h *CreatorCommentHTTPHandler) handleDeleteReply(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "DELETE" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	replyID, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/v1/creator/comments/reply/"), 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid reply id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid reply id")
 		return
 	}
 	n, err := h.repo.DeleteReplyByCreator(r.Context(), replyID, userID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "删除失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "删除失败")
 		return
 	}
 	if n == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "回复不存在或无权删除", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "回复不存在或无权删除")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})

@@ -27,7 +27,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
@@ -37,12 +37,12 @@ func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewDecoder(r.Body).Decode(&req)
 	if req.Title == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "title required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "title required")
 		return
 	}
 	t, err := h.svc.Create(r.Context(), userID, req.Title, req.Content)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	httputil.WriteOK(w, t)
@@ -68,7 +68,7 @@ func (h *Handler) handleTicketByID(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET":
 		t, err := h.svc.GetByID(r.Context(), id)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "not found")
 			return
 		}
 		httputil.WriteOK(w, t)
@@ -88,7 +88,7 @@ func (h *Handler) handleTicketByID(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleCustomerSession(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// FINDING-031 修复：建工单需认证身份；body `userId` 不可信（此前可伪造成任意用户/投毒）。
@@ -110,12 +110,12 @@ func (h *Handler) handleCustomerSession(w http.ResponseWriter, r *http.Request) 
 	// 认证身份优先，忽略 body 中伪造的 userId（IDOR 防护）。
 	req.UserID = httputil.GetUserIDFromHeader(r)
 	if req.UserID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	t, err := h.svc.Create(r.Context(), req.UserID, req.Title, req.Content)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	httputil.WriteOK(w, map[string]any{
@@ -125,7 +125,7 @@ func (h *Handler) handleCustomerSession(w http.ResponseWriter, r *http.Request) 
 
 func (h *Handler) handleSessionProcess(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "PUT" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// FINDING-031 修复：处理工单（伪造 admin 回复）是管理操作，需 admin。
@@ -141,7 +141,7 @@ func (h *Handler) handleSessionProcess(w http.ResponseWriter, r *http.Request) {
 		`UPDATE support_tickets SET admin_reply = $2, status = 'processed', processed_at = NOW() WHERE session_id = $1`,
 		sessionID, req.AdminReply)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})

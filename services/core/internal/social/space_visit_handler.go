@@ -35,11 +35,11 @@ func (h *FollowHandler) handleSpaceVisit(w http.ResponseWriter, r *http.Request)
 		HostUserID int64 `json:"host_user_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.HostUserID <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid host user id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid host user id")
 		return
 	}
 	if !h.userExists(r.Context(), req.HostUserID) {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "用户不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "用户不存在")
 		return
 	}
 	visitorID := h.getUserID(r)

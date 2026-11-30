@@ -172,7 +172,7 @@ func (h *SocialHandler) handleDynamicCommentLike(w http.ResponseWriter, r *http.
 
 func (h *SocialHandler) handleDynamicAll(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	page, limit := httputil.ParsePageParams(r)
@@ -226,7 +226,7 @@ func (h *SocialHandler) handleDynamicShare(w http.ResponseWriter, r *http.Reques
 	if r.Method == "POST" && id > 0 {
 		userID := h.getUserID(r)
 		if userID == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		_ = h.dynamicSvc.ShareDynamic(r.Context(), id, userID)
@@ -254,7 +254,7 @@ func (h *SocialHandler) handleDynamic(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(parts) == 1 && parts[0] == "publish" && r.Method == "POST":
 		if userID == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		content := r.URL.Query().Get("content")
@@ -262,7 +262,7 @@ func (h *SocialHandler) handleDynamic(w http.ResponseWriter, r *http.Request) {
 		refID, _ := strconv.ParseInt(r.URL.Query().Get("ref_manuscript_id"), 10, 64)
 		d, err := h.dynamicSvc.Publish(r.Context(), userID, content, int32(dynType), "", refID)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "发布失败", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "发布失败")
 			return
 		}
 		user.AwardExperience(r.Context(), h.db, userID, 5)
@@ -284,7 +284,7 @@ func (h *SocialHandler) handleDynamic(w http.ResponseWriter, r *http.Request) {
 		page, limit := httputil.ParsePageParams(r)
 		list, err := h.dynamicSvc.ListByUser(r.Context(), uid, page, limit)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "database error", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "database error")
 			return
 		}
 		httputil.WriteOK(w, h.enrichDynamics(r.Context(), userID, list))
@@ -305,7 +305,7 @@ func (h *SocialHandler) handleDynamic(w http.ResponseWriter, r *http.Request) {
 		replyID, _ := strconv.ParseInt(r.URL.Query().Get("reply_user_id"), 10, 64)
 		dc, err := h.dynamicSvc.AddComment(r.Context(), dynamicID, userID, content, parentID, replyID)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "评论失败", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "评论失败")
 			return
 		}
 		httputil.WriteOK(w, dc)
@@ -488,7 +488,7 @@ func (h *SocialHandler) handleShare(w http.ResponseWriter, r *http.Request) {
 func (h *SocialHandler) handleWatchHistory(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/watch-history/")

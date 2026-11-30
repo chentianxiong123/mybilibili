@@ -59,11 +59,11 @@ func (h *GenericInteractionHandler) handleLike(w http.ResponseWriter, r *http.Re
 		TargetID   int64  `json:"targetId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid request"})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	if req.TargetType == "" || req.TargetID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "targetType and targetId required"})
+		httputil.WriteError(w, http.StatusBadRequest, "targetType and targetId required")
 		return
 	}
 	switch r.Method {
@@ -80,7 +80,7 @@ func (h *GenericInteractionHandler) handleLike(w http.ResponseWriter, r *http.Re
 		}
 		httputil.WriteOK(w, map[string]interface{}{"status": "unliked"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"code": 405, "message": "method not allowed"})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -92,7 +92,7 @@ func (h *GenericInteractionHandler) handleStatus(w http.ResponseWriter, r *http.
 	targetType := r.URL.Query().Get("targetType")
 	targetID, _ := strconv.ParseInt(r.URL.Query().Get("targetId"), 10, 64)
 	if targetType == "" || targetID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "targetType and targetId required"})
+		httputil.WriteError(w, http.StatusBadRequest, "targetType and targetId required")
 		return
 	}
 	liked, _ := h.repo.HasInteraction(r.Context(), uid, targetType, "like", targetID)
@@ -109,7 +109,7 @@ func (h *GenericInteractionHandler) handleBatchStatus(w http.ResponseWriter, r *
 		TargetIDs  []int64 `json:"targetIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid request"})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	result := make(map[int64]bool)
@@ -124,7 +124,7 @@ func (h *GenericInteractionHandler) handleCount(w http.ResponseWriter, r *http.R
 	targetType := r.URL.Query().Get("targetType")
 	targetID, _ := strconv.ParseInt(r.URL.Query().Get("targetId"), 10, 64)
 	if targetType == "" || targetID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "targetType and targetId required"})
+		httputil.WriteError(w, http.StatusBadRequest, "targetType and targetId required")
 		return
 	}
 	count, _ := h.repo.CountInteraction(r.Context(), targetType, "like", targetID)
@@ -137,7 +137,7 @@ func (h *GenericInteractionHandler) handleBatchCount(w http.ResponseWriter, r *h
 		TargetIDs  []int64 `json:"targetIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]interface{}{"code": 400, "message": "invalid request"})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	result := make(map[int64]int32)

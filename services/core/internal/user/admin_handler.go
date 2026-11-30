@@ -39,14 +39,14 @@ func NewUserAdminHandler(db *sql.DB, auditor AuditRecorder, perm PermChecker, jw
 func (h *UserAdminHandler) requirePerm(perm string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if h.perm == nil {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "权限校验未配置", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "权限校验未配置")
 			return
 		}
 		if _, ok := h.perm.CheckPermission(r, perm); !ok {
 			if httputil.GetAdminIDFromHeader(r) == 0 {
-				httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+				httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			} else {
-				httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+				httputil.WriteError(w, http.StatusForbidden, "forbidden")
 			}
 			return
 		}
@@ -71,7 +71,7 @@ func (h *UserAdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 	if len(parts) >= 1 {
 		id, err := strconv.ParseInt(parts[0], 10, 64)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid user id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid user id")
 			return
 		}
 		if len(parts) == 1 {
@@ -84,7 +84,7 @@ func (h *UserAdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 				h.withPerm(w, r, "user:manage", func() { h.handleUpdate(w, r, id) })
 				return
 			}
-			httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		if len(parts) == 2 {
@@ -96,25 +96,25 @@ func (h *UserAdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 				h.withPerm(w, r, "user:manage", func() { h.handlePassword(w, r, id) })
 				return
 			default:
-				httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+				httputil.WriteError(w, http.StatusNotFound, "not found")
 				return
 			}
 		}
 	}
-	httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+	httputil.WriteError(w, http.StatusNotFound, "not found")
 }
 
 // withPerm 鉴权后执行 next。
 func (h *UserAdminHandler) withPerm(w http.ResponseWriter, r *http.Request, perm string, next func()) {
 	if h.perm == nil {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "权限校验未配置", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "权限校验未配置")
 		return
 	}
 	if _, ok := h.perm.CheckPermission(r, perm); !ok {
 		if httputil.GetAdminIDFromHeader(r) == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		} else {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "forbidden")
 		}
 		return
 	}
@@ -138,7 +138,7 @@ func (h *UserAdminHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		 (SELECT COUNT(*) FROM manuscripts WHERE user_id = u.id)
 		 FROM users u ORDER BY id DESC LIMIT $1 OFFSET $2`, size, offset)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -191,9 +191,9 @@ func (h *UserAdminHandler) handleGet(w http.ResponseWriter, r *http.Request, id 
 			&followerCount, &followingCount, &manuscriptCount)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "user not found", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "user not found")
 		} else {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "数据库错误", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "数据库错误")
 		}
 		return
 	}
@@ -210,7 +210,7 @@ func (h *UserAdminHandler) handleGet(w http.ResponseWriter, r *http.Request, id 
 func (h *UserAdminHandler) handleUpdate(w http.ResponseWriter, r *http.Request, id int64) {
 	var body map[string]interface{}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	for k, v := range body {
@@ -221,7 +221,7 @@ func (h *UserAdminHandler) handleUpdate(w http.ResponseWriter, r *http.Request, 
 				_ = h.db.QueryRowContext(r.Context(),
 					`SELECT COUNT(*) FROM users WHERE nickname = $1 AND id != $2`, s, id).Scan(&exists)
 				if exists > 0 {
-					httputil.WriteJSON(w, http.StatusConflict, map[string]any{"code": 409, "message": "昵称已存在", "data": nil})
+					httputil.WriteError(w, http.StatusConflict, "昵称已存在")
 					return
 				}
 				_, _ = h.db.ExecContext(r.Context(),
@@ -244,24 +244,24 @@ func (h *UserAdminHandler) handleUpdate(w http.ResponseWriter, r *http.Request, 
 
 func (h *UserAdminHandler) handleStatus(w http.ResponseWriter, r *http.Request, id int64) {
 	if r.Method != "PUT" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
 		Status int32 `json:"status"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	res, err := h.db.ExecContext(r.Context(),
 		`UPDATE users SET status=$1, updated_at=NOW() WHERE id=$2`, body.Status, id)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "user not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "user not found")
 		return
 	}
 	if h.auditor != nil {
@@ -272,29 +272,29 @@ func (h *UserAdminHandler) handleStatus(w http.ResponseWriter, r *http.Request, 
 
 func (h *UserAdminHandler) handlePassword(w http.ResponseWriter, r *http.Request, id int64) {
 	if r.Method != "PUT" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
 		NewPassword string `json:"newPassword"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if body.NewPassword == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "newPassword required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "newPassword required")
 		return
 	}
 	hash := sha256hex(body.NewPassword)
 	res, err := h.db.ExecContext(r.Context(),
 		`UPDATE users SET password=$1, updated_at=NOW() WHERE id=$2`, hash, id)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "user not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "user not found")
 		return
 	}
 	if h.auditor != nil {

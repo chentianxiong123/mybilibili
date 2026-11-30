@@ -32,7 +32,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 func (h *Handler) handleOverview(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -40,7 +40,7 @@ func (h *Handler) handleOverview(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -51,7 +51,7 @@ func (h *Handler) handleOverview(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleTrend(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -59,7 +59,7 @@ func (h *Handler) handleTrend(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -70,7 +70,7 @@ func (h *Handler) handleTrend(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleRanking(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	sortBy := r.URL.Query().Get("sortBy")
@@ -79,7 +79,7 @@ func (h *Handler) handleRanking(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -90,7 +90,7 @@ func (h *Handler) handleRanking(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleLatestComments(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -98,7 +98,7 @@ func (h *Handler) handleLatestComments(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -109,7 +109,7 @@ func (h *Handler) handleLatestComments(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleFansTrend(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -117,7 +117,7 @@ func (h *Handler) handleFansTrend(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -128,7 +128,7 @@ func (h *Handler) handleFansTrend(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleFansRanking(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	typ := r.URL.Query().Get("type")
@@ -137,7 +137,7 @@ func (h *Handler) handleFansRanking(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -148,7 +148,7 @@ func (h *Handler) handleFansRanking(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleManuscriptTrend(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -156,7 +156,7 @@ func (h *Handler) handleManuscriptTrend(w http.ResponseWriter, r *http.Request) 
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -168,14 +168,14 @@ func (h *Handler) handleManuscriptTrend(w http.ResponseWriter, r *http.Request) 
 func (h *Handler) handleFansByManuscript(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	data, err := h.svc.FansByManuscript(r.Context(), userID)
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -188,7 +188,7 @@ func (h *Handler) handleFansByManuscript(w http.ResponseWriter, r *http.Request)
 func (h *Handler) handleManuscriptInsights(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -196,7 +196,7 @@ func (h *Handler) handleManuscriptInsights(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -208,14 +208,14 @@ func (h *Handler) handleManuscriptInsights(w http.ResponseWriter, r *http.Reques
 func (h *Handler) handleAccountDiagnosis(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	data, err := h.svc.AccountDiagnosis(r.Context(), userID)
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 
@@ -227,7 +227,7 @@ func (h *Handler) handleAccountDiagnosis(w http.ResponseWriter, r *http.Request)
 func (h *Handler) handleIncome(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -238,7 +238,7 @@ func (h *Handler) handleIncome(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 
 		return
 

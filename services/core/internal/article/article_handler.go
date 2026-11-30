@@ -155,7 +155,7 @@ func scanArticleRow(rows interface{ Scan(...any) error }, withContent, withRevie
 func (h *Handler) handleDrafts(w http.ResponseWriter, r *http.Request) {
 	uid := httputil.GetUserIDFromHeader(r)
 	if uid == 0 {
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"code": 200, "message": "ok", "data": []any{}})
+		httputil.WriteOK(w, []any{})
 		return
 	}
 	kw := strings.TrimSpace(r.URL.Query().Get("keyword"))
@@ -164,7 +164,7 @@ func (h *Handler) handleDrafts(w http.ResponseWriter, r *http.Request) {
 		 WHERE a.user_id = $1 AND a.status = 0 AND ($2 = '' OR a.title ILIKE '%'||$2||'%')
 		 ORDER BY a.updated_at DESC`, uid, kw)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -176,7 +176,7 @@ func (h *Handler) handleDrafts(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleMine(w http.ResponseWriter, r *http.Request) {
 	uid := httputil.GetUserIDFromHeader(r)
 	if uid == 0 {
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"code": 200, "message": "ok", "data": []any{}})
+		httputil.WriteOK(w, []any{})
 		return
 	}
 	status := r.URL.Query().Get("status")
@@ -192,7 +192,7 @@ func (h *Handler) handleMine(w http.ResponseWriter, r *http.Request) {
 		 FROM articles a LEFT JOIN users u ON u.id = a.user_id
 		 WHERE a.user_id = $1 AND `+clause+` ORDER BY a.updated_at DESC`, args...)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -204,7 +204,7 @@ func (h *Handler) handleUserArticles(w http.ResponseWriter, r *http.Request) {
 	uidStr := strings.TrimPrefix(r.URL.Path, "/api/v1/article/user/")
 	uid, err := strconv.ParseInt(strings.Trim(uidStr, "/"), 10, 64)
 	if err != nil || uid <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid uid", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid uid")
 		return
 	}
 	viewer := httputil.GetUserIDFromHeader(r)
@@ -216,7 +216,7 @@ func (h *Handler) handleUserArticles(w http.ResponseWriter, r *http.Request) {
 		 ORDER BY a.publish_time DESC NULLS LAST, a.id DESC LIMIT $3 OFFSET $4`,
 		uid, viewer, size, (page-1)*size)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -232,7 +232,7 @@ func (h *Handler) handleFeed(w http.ResponseWriter, r *http.Request) {
 		 ORDER BY a.publish_time DESC NULLS LAST, a.id DESC LIMIT $1 OFFSET $2`,
 		size, (page-1)*size)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -284,7 +284,7 @@ type saveReq struct {
 // POST /api/v1/article/save — 新建/更新草稿，或发布专栏
 func (h *Handler) handleSave(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -293,17 +293,17 @@ func (h *Handler) handleSave(w http.ResponseWriter, r *http.Request) {
 	}
 	var req saveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	title := strings.TrimSpace(req.Title)
 	text := htmlToText(req.Content)
 	if req.Publish && title == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "标题不能为空", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "标题不能为空")
 		return
 	}
 	if req.Publish && text == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "正文不能为空", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "正文不能为空")
 		return
 	}
 	visibility := 1
@@ -336,11 +336,11 @@ func (h *Handler) handleSave(w http.ResponseWriter, r *http.Request) {
 		// 校验归属
 		var owner int64
 		if err := h.db.QueryRowContext(r.Context(), `SELECT user_id FROM articles WHERE id = $1`, req.ID).Scan(&owner); err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "专栏不存在")
 			return
 		}
 		if owner != uid {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "无权操作", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "无权操作")
 			return
 		}
 		setPublish := ""
@@ -358,7 +358,7 @@ func (h *Handler) handleSave(w http.ResponseWriter, r *http.Request) {
 			title, req.Content, summary, req.CoverURL, req.Topics, req.CollectionName,
 			visibility, commentEnabled, featured, isOriginal, aiDecl, wordCount, req.ID, uid)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "保存失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "保存失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"id": req.ID, "published": req.Publish})
@@ -382,7 +382,7 @@ func (h *Handler) handleSave(w http.ResponseWriter, r *http.Request) {
 		uid, title, req.Content, summary, req.CoverURL, req.Topics, req.CollectionName,
 		status, visibility, commentEnabled, featured, isOriginal, aiDecl, wordCount, reviewStatus, publishTime).Scan(&id)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "创建失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "创建失败")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"id": id, "published": req.Publish})
@@ -399,13 +399,13 @@ func boolInt(b bool) int {
 func (h *Handler) handleByID(w http.ResponseWriter, r *http.Request) {
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/article/"), "/")
 	if rest == "" {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	parts := strings.Split(rest, "/")
 	id, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil || id <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -447,12 +447,12 @@ func (h *Handler) handleByID(w http.ResponseWriter, r *http.Request) {
 			 FROM articles a LEFT JOIN users u ON u.id = a.user_id WHERE a.id = $1`, id)
 		a, err := scanArticleRow(row, true, true)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "专栏不存在")
 			return
 		}
 		isOwner := viewer != 0 && viewer == a.UserID
 		if !isOwner && (a.Status != 1 || a.Visibility != 1 || a.ReviewStatus != 1) {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在或无权查看", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "专栏不存在或无权查看")
 			return
 		}
 		if !isOwner {
@@ -477,23 +477,23 @@ func (h *Handler) handleByID(w http.ResponseWriter, r *http.Request) {
 		res, err := h.db.ExecContext(r.Context(),
 			`UPDATE articles SET status = -1, updated_at = NOW() WHERE id = $1 AND user_id = $2`, id, uid)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "删除失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "删除失败")
 			return
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在或无权操作", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "专栏不存在或无权操作")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 // toggleInteraction 切换点赞/收藏（target_type='article'），并维护 articles 计数列。
 func (h *Handler) toggleInteraction(w http.ResponseWriter, r *http.Request, id int64, itype, counterCol string) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -528,7 +528,7 @@ func (h *Handler) toggleInteraction(w http.ResponseWriter, r *http.Request, id i
 // addCoin 投币（单用户每篇最多 2 枚）。
 func (h *Handler) addCoin(w http.ResponseWriter, r *http.Request, id int64) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -582,7 +582,7 @@ func (h *Handler) getInteraction(w http.ResponseWriter, r *http.Request, id int6
 	if err := h.db.QueryRowContext(r.Context(),
 		`SELECT like_count, favorite_count, coin_count, comment_count, share_count FROM articles WHERE id=$1`, id).
 		Scan(&like, &fav, &coin, &comment, &share); err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "专栏不存在")
 		return
 	}
 	out["like_count"] = like
@@ -636,7 +636,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			 WHERE c.article_id=$1 AND c.status=0 AND c.parent_id IS NULL
 			 ORDER BY c.created_at DESC LIMIT $2 OFFSET $3`, id, size, (page-1)*size)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 			return
 		}
 		roots := []commentNode{}
@@ -720,26 +720,26 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			ReplyToUserID int64  `json:"reply_to_user_id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		content := strings.TrimSpace(body.Content)
 		if content == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "评论内容不能为空", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "评论内容不能为空")
 			return
 		}
 		if len([]rune(content)) > 1000 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "评论过长", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "评论过长")
 			return
 		}
 		var enabled int
 		if err := h.db.QueryRowContext(r.Context(),
 			`SELECT comment_enabled FROM articles WHERE id=$1 AND status=1`, id).Scan(&enabled); err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "专栏不存在")
 			return
 		}
 		if enabled == 0 {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "该专栏已关闭评论", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "该专栏已关闭评论")
 			return
 		}
 		var parentID any
@@ -748,7 +748,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			var owner int64
 			if err := h.db.QueryRowContext(r.Context(),
 				`SELECT user_id FROM article_comments WHERE id=$1 AND article_id=$2 AND status=0`, body.ParentID, id).Scan(&owner); err != nil {
-				httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "回复的评论不存在", "data": nil})
+				httputil.WriteError(w, http.StatusBadRequest, "回复的评论不存在")
 				return
 			}
 			parentID = body.ParentID
@@ -771,7 +771,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			 VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at`,
 			id, uid, parentID, replyToArg, content).Scan(&newID, &created)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "评论失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "评论失败")
 			return
 		}
 		_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET comment_count = comment_count + 1 WHERE id=$1`, id)
@@ -793,7 +793,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 		})
 
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -804,14 +804,14 @@ func (h *Handler) handleCommentSub(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(rest, "/")
 	cid, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil || cid <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	// 评论点赞
 	if len(parts) >= 2 && parts[1] == "like" {
 		if r.Method != http.MethodPost {
-			httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		uid, ok := httputil.RequireUser(w, r)
@@ -838,7 +838,7 @@ func (h *Handler) handleCommentSub(w http.ResponseWriter, r *http.Request) {
 
 	// 删除评论
 	if r.Method != http.MethodDelete && r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -848,11 +848,11 @@ func (h *Handler) handleCommentSub(w http.ResponseWriter, r *http.Request) {
 	var owner, articleID int64
 	if err := h.db.QueryRowContext(r.Context(),
 		`SELECT user_id, article_id FROM article_comments WHERE id=$1`, cid).Scan(&owner, &articleID); err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "评论不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "评论不存在")
 		return
 	}
 	if owner != uid {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "无权删除", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "无权删除")
 		return
 	}
 	_, _ = h.db.ExecContext(r.Context(), `UPDATE article_comments SET status=1, updated_at=NOW() WHERE id=$1`, cid)
@@ -879,7 +879,7 @@ func (h *Handler) handleFolders(w http.ResponseWriter, r *http.Request) {
 			        EXISTS(SELECT 1 FROM favorite_folder_articles y WHERE y.folder_id=f.id AND y.article_id=$2) AS checked
 			 FROM favorite_folders f WHERE f.user_id=$1 ORDER BY f.created_at ASC`, uid, articleID)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 			return
 		}
 		defer rows.Close()
@@ -904,31 +904,31 @@ func (h *Handler) handleFolders(w http.ResponseWriter, r *http.Request) {
 			Name string `json:"name"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "请输入收藏夹名称", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "请输入收藏夹名称")
 			return
 		}
 		name := strings.TrimSpace(req.Name)
 		if len([]rune(name)) > 20 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "名称最多20个字", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "名称最多20个字")
 			return
 		}
 		var id int64
 		err := h.db.QueryRowContext(r.Context(),
 			`INSERT INTO favorite_folders (user_id, name, visible) VALUES ($1,$2,1) RETURNING id`, uid, name).Scan(&id)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "创建失败（可能已存在同名收藏夹）", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "创建失败（可能已存在同名收藏夹）")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"id": id, "name": name, "visible": 1, "count": 0, "checked": false})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 // POST /api/v1/article/{id}/collect {adds:[fid], removes:[fid]} — 收藏到指定收藏夹
 func (h *Handler) collectFolders(w http.ResponseWriter, r *http.Request, id int64) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	uid, ok := httputil.RequireUser(w, r)
@@ -940,12 +940,12 @@ func (h *Handler) collectFolders(w http.ResponseWriter, r *http.Request, id int6
 		Removes []int64 `json:"removes"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	var status int
 	if err := h.db.QueryRowContext(r.Context(), `SELECT status FROM articles WHERE id=$1`, id).Scan(&status); err != nil || status != 1 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "专栏不存在", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "专栏不存在")
 		return
 	}
 	for _, fid := range body.Adds {

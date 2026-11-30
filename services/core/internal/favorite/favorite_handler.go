@@ -41,7 +41,7 @@ func (h *FavoriteHandler) handleFavorites(w http.ResponseWriter, r *http.Request
 			}
 		}
 		if targetUID == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		// 查看他人空间时只展示公开收藏夹；本人/自己空间可看到全部
@@ -51,12 +51,12 @@ func (h *FavoriteHandler) handleFavorites(w http.ResponseWriter, r *http.Request
 	case "POST":
 		userID := httputil.GetUserIDFromHeader(r)
 		if userID == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		h.createFolder(w, r, userID)
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -83,7 +83,7 @@ func (h *FavoriteHandler) listFolders(w http.ResponseWriter, r *http.Request, us
 		   AND ($2::boolean = false OR f.visible = 1)
 		 ORDER BY f.created_at DESC`, userID, visibleOnly)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 		return
 	}
 	defer rows.Close()
@@ -119,11 +119,11 @@ func (h *FavoriteHandler) createFolder(w http.ResponseWriter, r *http.Request, u
 		Visible *int   `json:"visible"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if strings.TrimSpace(req.Name) == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "name required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "name required")
 		return
 	}
 	visible := 1
@@ -135,7 +135,7 @@ func (h *FavoriteHandler) createFolder(w http.ResponseWriter, r *http.Request, u
 		`INSERT INTO favorite_folders (user_id, name, visible) VALUES ($1, $2, $3) RETURNING id`,
 		userID, req.Name, visible).Scan(&id)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "创建失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "创建失败")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"id": id, "name": req.Name, "visible": visible})
@@ -145,7 +145,7 @@ func (h *FavoriteHandler) createFolder(w http.ResponseWriter, r *http.Request, u
 func (h *FavoriteHandler) handleByID(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/favorites/")
 	if path == "" {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
@@ -163,12 +163,12 @@ func (h *FavoriteHandler) handleByID(w http.ResponseWriter, r *http.Request) {
 
 	id, err := strconv.ParseInt(path, 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
@@ -180,7 +180,7 @@ func (h *FavoriteHandler) handleByID(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if strings.TrimSpace(req.Name) == "" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "name required", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "name required")
 			return
 		}
 		if req.Visible != nil && (*req.Visible == 0 || *req.Visible == 1) {
@@ -188,7 +188,7 @@ func (h *FavoriteHandler) handleByID(w http.ResponseWriter, r *http.Request) {
 				`UPDATE favorite_folders SET name = $1, visible = $3, updated_at = NOW() WHERE id = $2 AND user_id = $4`,
 				req.Name, id, *req.Visible, userID)
 			if err != nil {
-				httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+				httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 				return
 			}
 		} else {
@@ -196,7 +196,7 @@ func (h *FavoriteHandler) handleByID(w http.ResponseWriter, r *http.Request) {
 				`UPDATE favorite_folders SET name = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3`,
 				req.Name, id, userID)
 			if err != nil {
-				httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+				httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 				return
 			}
 		}
@@ -205,12 +205,12 @@ func (h *FavoriteHandler) handleByID(w http.ResponseWriter, r *http.Request) {
 		_, err := h.db.ExecContext(r.Context(),
 			`DELETE FROM favorite_folders WHERE id = $1 AND user_id = $2`, id, userID)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "删除失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "删除失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -219,17 +219,17 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 	// path = "{folderId}/manuscripts" 或 "{folderId}/manuscripts/{manuscriptId}"
 	parts := strings.Split(path, "/")
 	if len(parts) < 2 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	folderID, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid folder id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid folder id")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
@@ -239,7 +239,7 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 		`SELECT COUNT(*) FROM favorite_folders WHERE id = $1 AND user_id = $2`,
 		folderID, userID).Scan(&cnt)
 	if cnt == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "收藏夹不存在或无权操作", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "收藏夹不存在或无权操作")
 		return
 	}
 
@@ -247,7 +247,7 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 	if r.Method == http.MethodDelete && len(parts) >= 3 {
 		msID, err := strconv.ParseInt(parts[2], 10, 64)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid manuscript id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 			return
 		}
 		_, _ = h.db.ExecContext(r.Context(),
@@ -258,7 +258,7 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 	}
 
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
@@ -267,7 +267,7 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 	}
 	json.NewDecoder(r.Body).Decode(&req)
 	if req.ManuscriptID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "manuscript_id required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "manuscript_id required")
 		return
 	}
 	_, err = h.db.ExecContext(r.Context(),
@@ -275,7 +275,7 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 		 VALUES ($1, $2) ON CONFLICT (folder_id, manuscript_id) DO NOTHING`,
 		folderID, req.ManuscriptID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "添加失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "添加失败")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
@@ -285,12 +285,12 @@ func (h *FavoriteHandler) handleFolderManuscripts(w http.ResponseWriter, r *http
 func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Request, path string) {
 	parts := strings.Split(path, "/")
 	if len(parts) < 2 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	folderID, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid folder id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid folder id")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
@@ -302,20 +302,20 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 		`SELECT user_id, COALESCE(visible, 1) FROM favorite_folders WHERE id = $1`,
 		folderID).Scan(&folderUserID, &visible)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "收藏夹不存在或无权操作", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "收藏夹不存在或无权操作")
 		return
 	}
 	isOwner := userID != 0 && userID == folderUserID
 	if !isOwner && visible != 1 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "收藏夹不存在或无权操作", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "收藏夹不存在或无权操作")
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodPut {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if r.Method == http.MethodPut && !isOwner {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "无权操作", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "无权操作")
 		return
 	}
 
@@ -348,7 +348,7 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 			 ORDER BY %s
 			 LIMIT $2 OFFSET $3`, orderBy), folderID, size, offset)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "查询失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "查询失败")
 			return
 		}
 		defer rows.Close()
@@ -446,13 +446,13 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 		json.NewDecoder(r.Body).Decode(&req)
 		tx, err := h.db.BeginTx(r.Context(), nil)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "事务开启失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "事务开启失败")
 			return
 		}
 		defer tx.Rollback() //nolint:errcheck // 提交成功后会 return,回滚必失败
 		_, err = tx.ExecContext(r.Context(), `DELETE FROM favorite_folder_videos WHERE folder_id = $1`, folderID)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 			return
 		}
 		for _, msID := range req.ManuscriptIDs {
@@ -460,18 +460,18 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 				`INSERT INTO favorite_folder_videos (folder_id, manuscript_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
 				folderID, msID)
 			if err != nil {
-				httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "更新失败", "data": nil})
+				httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
 				return
 			}
 		}
 		if err := tx.Commit(); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "提交失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "提交失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -492,7 +492,7 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 func (h *FavoriteHandler) handleCheck(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	// 兼容 manuscript_id / manuscriptId / vid 三种参数名
@@ -505,7 +505,7 @@ func (h *FavoriteHandler) handleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	msID, _ := strconv.ParseInt(msIDStr, 10, 64)
 	if msID == 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "manuscript_id required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "manuscript_id required")
 		return
 	}
 	var cnt int
@@ -532,7 +532,7 @@ func (h *FavoriteHandler) handleCheck(w http.ResponseWriter, r *http.Request) {
 func (h *FavoriteHandler) handleFlatList(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	page, size := httputil.ParsePageParams(r)
@@ -582,7 +582,7 @@ func (h *FavoriteHandler) handleManuscriptFolders(w http.ResponseWriter, r *http
 	msIDStr := strings.TrimPrefix(r.URL.Path, "/api/v1/favorites/manuscript/")
 	msID, err := strconv.ParseInt(msIDStr, 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid manuscript id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)

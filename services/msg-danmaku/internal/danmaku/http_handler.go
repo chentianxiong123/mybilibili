@@ -34,12 +34,12 @@ func (h *HTTPHandler) Register(mux *http.ServeMux) {
 
 func (h *HTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	var req struct {
@@ -51,16 +51,16 @@ func (h *HTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) {
 		Mode         int32   `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if req.VideoID <= 0 || strings.TrimSpace(req.Content) == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "video_id and content required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "video_id and content required")
 		return
 	}
 	event, err := h.svc.Send(r.Context(), req.VideoID, req.ManuscriptID, userID, req.Content, req.Time, req.Color, req.Mode)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "发送弹幕失败", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "发送弹幕失败")
 		return
 	}
 	// FINDING-039 修复：svc.Send 内部已 Broadcast（danmaku_service.go:39），
@@ -87,7 +87,7 @@ func (h *HTTPHandler) handleListByVideo(w http.ResponseWriter, r *http.Request) 
 func (h *HTTPHandler) handleBatchCount(w http.ResponseWriter, r *http.Request) {
 	idsStr := r.URL.Query().Get("ids")
 	if idsStr == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "ids required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "ids required")
 		return
 	}
 	parts := strings.Split(idsStr, ",")
@@ -107,7 +107,7 @@ func (h *HTTPHandler) handleTrend(w http.ResponseWriter, r *http.Request) {
 	startDate := r.URL.Query().Get("start_date")
 	endDate := r.URL.Query().Get("end_date")
 	if idsStr == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "ids required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "ids required")
 		return
 	}
 	parts := strings.Split(idsStr, ",")
@@ -126,34 +126,34 @@ func (h *HTTPHandler) handleByPath(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/danmaku/")
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	id, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 	if r.Method == http.MethodDelete {
 		userID := httputil.GetUserIDFromHeader(r)
 		if userID == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		if err := h.svc.Delete(r.Context(), id, userID); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "删除失败", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "删除失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 		return
 	}
-	httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+	httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 }
 
 func (h *HTTPHandler) handleCreatorList(w http.ResponseWriter, r *http.Request) {
 	userID := httputil.GetUserIDFromHeader(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	videoIDStr := r.URL.Query().Get("video_id")
@@ -175,17 +175,17 @@ func (h *HTTPHandler) handleCreatorByPath(w http.ResponseWriter, r *http.Request
 	if r.Method == http.MethodDelete {
 		userID := httputil.GetUserIDFromHeader(r)
 		if userID == 0 {
-			httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		if err := h.svc.CreatorDelete(r.Context(), id, userID); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "删除失败", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "删除失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 		return
 	}
-	httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+	httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 }
 
 func (h *HTTPHandler) handleSSE(w http.ResponseWriter, r *http.Request) {

@@ -37,7 +37,7 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 	if len(parts) >= 2 {
 		id, err := strconv.ParseInt(parts[1], 10, 64)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid room id", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid room id")
 			return
 		}
 		switch {
@@ -49,7 +49,7 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+	httputil.WriteError(w, http.StatusNotFound, "not found")
 }
 
 func (h *AdminHandler) handleRooms(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +90,7 @@ func (h *AdminHandler) handleRoomByID(w http.ResponseWriter, r *http.Request, id
 		`SELECT id, user_id, room_name, status, viewer_count, created_at
 		 FROM live_rooms WHERE id = $1`, id).Scan(&rid, &uid, &title, &st, &vc, &t)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "room not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "room not found")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{
@@ -105,7 +105,7 @@ func (h *AdminHandler) handleRoomStatus(w http.ResponseWriter, r *http.Request, 
 	json.NewDecoder(r.Body).Decode(&req)
 	if _, err := h.db.ExecContext(r.Context(),
 		`UPDATE live_rooms SET status = $1, updated_at = NOW() WHERE id = $2`, req.Status, id); err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	httputil.WriteOK(w, map[string]string{"status": "ok"})

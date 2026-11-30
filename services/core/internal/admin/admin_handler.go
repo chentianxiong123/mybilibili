@@ -64,7 +64,7 @@ func (h *Handler) CheckPermission(r *http.Request, permission string) (int64, bo
 func (h *Handler) requirePerm(perm string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := h.requirePermission(r, perm); !ok {
-			httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+			httputil.WriteError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 		next(w, r)
@@ -104,7 +104,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func (h *Handler) handleStorageMigrate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -119,7 +119,7 @@ func (h *Handler) handleStorageMigrate(w http.ResponseWriter, r *http.Request) {
 		`UPDATE videos SET source_video_url = replace(source_video_url, $1, $2)
 		 WHERE source_video_url LIKE '%' || $1 || '%'`, req.From, req.To)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{
@@ -129,7 +129,7 @@ func (h *Handler) handleStorageMigrate(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleOperationTasks(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	page, size := httputil.ParsePageParams(r)
@@ -165,7 +165,7 @@ func (h *Handler) handleOperationTasks(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleOperationTaskByID(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/v1/admin/operation-tasks/"), 10, 64)
@@ -179,7 +179,7 @@ func (h *Handler) handleOperationTaskByID(w http.ResponseWriter, r *http.Request
 	var errMsg string
 	var created, updated string
 	if err := row.Scan(&tid, &key, &typ, &name, &targetType, &targetID, &status, &progress, &errMsg, &created, &updated); err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	httputil.WriteOK(w, map[string]any{
@@ -191,7 +191,7 @@ func (h *Handler) handleOperationTaskByID(w http.ResponseWriter, r *http.Request
 
 func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -204,7 +204,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	json.NewDecoder(r.Body).Decode(&req)
 	admin, err := h.svc.Login(r.Context(), req.Username, req.Password)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "账号或密码错误", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "账号或密码错误")
 		return
 	}
 	ip := r.Header.Get("X-Forwarded-For")
@@ -216,7 +216,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		admin.ID, ip, r.UserAgent())
 	token, err := h.jwt.GenerateAdmin(admin.ID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "token生成失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "token生成失败")
 		return
 	}
 	// 管理员刷新令牌带 admin_refresh 用途标记，见 GenerateAdminRefresh 注释
@@ -257,7 +257,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 // @Router       /admin/token/refresh [post]
 func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -275,23 +275,23 @@ func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 	claims, err := h.jwt.Parse(refreshToken)
 	if err != nil || claims == nil || !claims.IsAdminRefresh() {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "invalid or expired refresh token", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "invalid or expired refresh token")
 		return
 	}
 	// 一次性消费：同一张刷新令牌被并发重放时只有一个成功
 	if !auth.ConsumeRefreshOnce(r.Context(), h.jwt, refreshToken) {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "refresh token already used", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "refresh token already used")
 		return
 	}
 	admin, err := h.svc.repo.GetAdminByID(r.Context(), claims.UserId)
 	if err != nil || admin == nil {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "account is disabled", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "account is disabled")
 		return
 	}
 
 	token, err := h.jwt.GenerateAdmin(admin.ID)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "token生成失败", "data": nil})
+		httputil.WriteError(w, http.StatusInternalServerError, "token生成失败")
 		return
 	}
 	newRefresh, _ := h.jwt.GenerateAdminRefresh(admin.ID)
@@ -327,7 +327,7 @@ func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 // @Router       /admin/logout [post]
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	// 同用户登出：进吊销名单，被复制走的后台令牌立即失效
@@ -338,7 +338,7 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -349,7 +349,7 @@ func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewDecoder(r.Body).Decode(&req)
 	if err := h.svc.CreateAdmin(r.Context(), req.Username, req.Password, req.Level); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": err.Error(), "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), req.Username, "admin", "CREATE_ADMIN", "admin_users", req.Username, 0, "创建管理员", "")
@@ -358,7 +358,7 @@ func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleListAdmins(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requirePermission(r, "admin:manage"); !ok {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 	list, _ := h.svc.ListAdmins(r.Context())
@@ -367,7 +367,7 @@ func (h *Handler) handleListAdmins(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRoles(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requirePermission(r, "role:manage"); !ok {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 	switch r.Method {
@@ -415,12 +415,12 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 		code := parts[2]
 		tpl, ok := roleTemplates()[code]
 		if !ok {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "岗位模板不存在", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "岗位模板不存在")
 			return
 		}
 		permMap, err := h.svc.GetPermissionIDsByCodes(r.Context(), tpl.PermissionCodes)
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
 		missing := []string{}
@@ -430,7 +430,7 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(missing) > 0 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "权限码不存在: " + strings.Join(missing, ", "), "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "权限码不存在: " + strings.Join(missing, ", "))
 			return
 		}
 		ids := []int64{}
@@ -438,7 +438,7 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, permMap[c])
 		}
 		if err := h.svc.SetRolePermissions(r.Context(), id, ids); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
 		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板 "+code, "")
@@ -531,13 +531,13 @@ func (h *Handler) handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleAuditLogByID(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/v1/admin/audit-logs/"), 10, 64)
 	l, err := h.svc.GetAuditLogByID(r.Context(), id)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "audit log not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "audit log not found")
 		return
 	}
 	httputil.WriteOK(w, l)
@@ -545,7 +545,7 @@ func (h *Handler) handleAuditLogByID(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleUserLoginLogs(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	userID, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/v1/admin/login-logs/user/"), 10, 64)
@@ -650,7 +650,7 @@ func (h *Handler) handleSecuritySettings(w http.ResponseWriter, r *http.Request)
 	case "PUT":
 		var incoming map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&incoming); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		// 读-合并-写：前端只提交它认识的那几个字段，直接覆盖会把 password_policy 之类抹掉
@@ -662,12 +662,12 @@ func (h *Handler) handleSecuritySettings(w http.ResponseWriter, r *http.Request)
 			 ON CONFLICT (config_key) DO UPDATE SET config_value=$1, updated_at=NOW(), updated_by=$2`,
 			string(raw), httputil.GetAdminIDFromHeader(r))
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -768,7 +768,7 @@ func (h *Handler) handleTranscodeConfig(w http.ResponseWriter, r *http.Request) 
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if req.Encoder != "auto" && req.Encoder != "vaapi" && req.Encoder != "x264" {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid encoder, must be auto|vaapi|x264", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid encoder, must be auto|vaapi|x264")
 			return
 		}
 		_, err := h.svc.repo.db.ExecContext(r.Context(),
@@ -777,12 +777,12 @@ func (h *Handler) handleTranscodeConfig(w http.ResponseWriter, r *http.Request) 
 			 ON CONFLICT (config_key) DO UPDATE SET config_value=$1, updated_at=NOW(), updated_by=$2`,
 			req.Encoder, httputil.GetAdminIDFromHeader(r))
 		if err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]any{"status": "ok", "encoder": req.Encoder})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -795,24 +795,24 @@ func (h *Handler) detectVAAPI() bool {
 // handleAdminByID 分派 /api/v1/admin/{id} 及子路径
 func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requirePermission(r, "admin:manage"); !ok {
-		httputil.WriteJSON(w, http.StatusForbidden, map[string]any{"code": 403, "message": "forbidden", "data": nil})
+		httputil.WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/admin/")
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 || parts[0] == "" {
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	// 跳过已知的有独立 handler 的子路径
 	switch parts[0] {
 	case "roles", "permissions", "login", "register", "list", "login-logs", "audit-logs", "storage", "operation-tasks", "security-settings", "transcode-config":
-		httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+		httputil.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 	id, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid admin id", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid admin id")
 		return
 	}
 	if len(parts) == 1 {
@@ -820,7 +820,7 @@ func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 		case "GET":
 			admin, err := h.svc.repo.GetAdminByID(r.Context(), id)
 			if err != nil {
-				httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "admin not found", "data": nil})
+				httputil.WriteError(w, http.StatusNotFound, "admin not found")
 				return
 			}
 			httputil.WriteOK(w, admin)
@@ -832,7 +832,7 @@ func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 			}
 			httputil.WriteOK(w, map[string]string{"status": "ok"})
 		default:
-			httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		}
 		return
 	}
@@ -850,11 +850,11 @@ func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 			_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "admin", "SET_ADMIN_ROLES", "admin_user_roles", strconv.FormatInt(id, 10), 0, "设置管理员角色", "")
 			httputil.WriteOK(w, map[string]string{"status": "ok"})
 		default:
-			httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		}
 		return
 	}
-	httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "data": nil})
+	httputil.WriteError(w, http.StatusNotFound, "not found")
 }
 
 func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
@@ -868,22 +868,22 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 	case "POST":
 		var t ScheduledTask
 		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		if err := h.svc.CreateScheduledTask(r.Context(), &t); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
 		httputil.WriteOK(w, t)
 	case "PUT":
 		var t ScheduledTask
 		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 			return
 		}
 		if err := h.svc.UpdateScheduledTask(r.Context(), &t); err != nil {
-			httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"code": 500, "message": "操作失败", "data": nil})
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
@@ -893,19 +893,19 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 		}{}
 		json.NewDecoder(r.Body).Decode(&body)
 		if body.ID <= 0 {
-			httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "id required", "data": nil})
+			httputil.WriteError(w, http.StatusBadRequest, "id required")
 			return
 		}
 		_ = h.svc.DeleteScheduledTask(r.Context(), body.ID)
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	default:
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (h *Handler) handleScheduledTaskToggle(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -913,7 +913,7 @@ func (h *Handler) handleScheduledTaskToggle(w http.ResponseWriter, r *http.Reque
 		Enabled int32 `json:"enabled"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	_ = h.svc.ToggleScheduledTask(r.Context(), req.ID, req.Enabled)
@@ -922,19 +922,19 @@ func (h *Handler) handleScheduledTaskToggle(w http.ResponseWriter, r *http.Reque
 
 func (h *Handler) handleScheduledTaskTrigger(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		httputil.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"code": 405, "message": "method not allowed", "data": nil})
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
 		TaskKey string `json:"task_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.TaskKey == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "task_key required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "task_key required")
 		return
 	}
 	if h.scheduler != nil {
 		if err := h.scheduler.TriggerTaskNow(r.Context(), req.TaskKey); err != nil {
-			httputil.WriteJSON(w, http.StatusNotFound, map[string]any{"code": 404, "message": "task not found", "data": nil})
+			httputil.WriteError(w, http.StatusNotFound, "task not found")
 			return
 		}
 	}

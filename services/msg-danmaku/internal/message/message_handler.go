@@ -129,7 +129,7 @@ func (h *MessageHTTPHandler) handleNotificationSSE(w http.ResponseWriter, r *htt
 func (h *MessageHTTPHandler) handleConversations(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	list, _ := h.repo.GetConversations(r.Context(), userID)
@@ -200,7 +200,7 @@ func (h *MessageHTTPHandler) handleConversationByID(w http.ResponseWriter, r *ht
 func (h *MessageHTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	var req struct {
@@ -209,15 +209,15 @@ func (h *MessageHTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) 
 		MsgType    int32  `json:"messageType"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "invalid body", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if req.Content == "" {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "content required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "content required")
 		return
 	}
 	if req.ReceiverID <= 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "receiverId required", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "receiverId required")
 		return
 	}
 	if req.MsgType == 0 {
@@ -225,7 +225,7 @@ func (h *MessageHTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) 
 	}
 	msg, err := h.repo.SendMessage(r.Context(), userID, req.ReceiverID, req.Content, req.MsgType)
 	if err != nil {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "发送失败", "data": nil})
+		httputil.WriteError(w, http.StatusBadRequest, "发送失败")
 		return
 	}
 	h.notif.Send(req.ReceiverID, &NotificationEvent{
@@ -242,7 +242,7 @@ func (h *MessageHTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) 
 func (h *MessageHTTPHandler) handleUnread(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	cnt, _ := h.repo.GetUnreadCount(r.Context(), userID)
@@ -259,7 +259,7 @@ func (h *MessageHTTPHandler) handleUnread(w http.ResponseWriter, r *http.Request
 func (h *MessageHTTPHandler) handleUnreadCounts(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	counts := h.repo.GetUnreadCountsByType(r.Context(), userID)
@@ -284,7 +284,7 @@ func (h *MessageHTTPHandler) handleConversationUnread(w http.ResponseWriter, r *
 func (h *MessageHTTPHandler) handleReplies(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	rows, _ := h.repo.db.QueryContext(r.Context(),
@@ -330,7 +330,7 @@ func (h *MessageHTTPHandler) handleReplies(w http.ResponseWriter, r *http.Reques
 func (h *MessageHTTPHandler) handleAt(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	rows, _ := h.repo.db.QueryContext(r.Context(),
@@ -383,7 +383,7 @@ func (h *MessageHTTPHandler) handleAt(w http.ResponseWriter, r *http.Request) {
 func (h *MessageHTTPHandler) handleLikes(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	rows, _ := h.repo.db.QueryContext(r.Context(),
@@ -475,7 +475,7 @@ func extractCommentText(s, open string) string {
 func (h *MessageHTTPHandler) handleSystem(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 	if userID == 0 {
-		httputil.WriteJSON(w, http.StatusUnauthorized, map[string]any{"code": 401, "message": "unauthorized", "data": nil})
+		httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	rows, _ := h.repo.db.QueryContext(r.Context(),
