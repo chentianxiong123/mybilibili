@@ -12,6 +12,9 @@ kind: Kustomization
 resources:
   - ../../base
   - ../../traefik
+  # 监控栈（Prometheus + 告警规则 + exporters）：必须显式聚合，
+  # 否则 monitoring/ 下的清单不会随 apply -k 部署。
+  - ../../monitoring
 
 patches: []
 
