@@ -9,10 +9,11 @@ import (
 
 	"database/sql"
 
-	"google.golang.org/protobuf/encoding/protojson"
 	"mybilibili/pkg/errors"
 	"mybilibili/pkg/httputil"
 	pb "mybilibili/pkg/pb"
+
+	"google.golang.org/protobuf/encoding/protojson"
 
 	"mybilibili/core/internal/user"
 )

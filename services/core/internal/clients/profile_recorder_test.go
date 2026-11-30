@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -168,5 +169,20 @@ func TestRecordWatch_EmptyTags(t *testing.T) {
 		arr, ok := tags.([]interface{})
 		assert.True(t, ok)
 		assert.Empty(t, arr)
+	}
+}
+
+// 回归：SEARCH_SERVICE_ADDR 是 k8s Service DNS（无 scheme）时必须补 http://，
+// 否则 http.NewRequest 得到 "search:8084/api/..." 并静默失败。
+func TestHTTPProfileRecorder_NormalizesScheme(t *testing.T) {
+	t.Setenv("SEARCH_SERVICE_ADDR", "search:8084")
+	r := NewHTTPProfileRecorder()
+	if !strings.HasPrefix(r.baseURL, "http://") {
+		t.Fatalf("无 scheme 地址应补 http://, got %q", r.baseURL)
+	}
+	t.Setenv("SEARCH_SERVICE_ADDR", "https://search:8084")
+	r = NewHTTPProfileRecorder()
+	if r.baseURL != "https://search:8084" {
+		t.Fatalf("已有 scheme 不应改写, got %q", r.baseURL)
 	}
 }

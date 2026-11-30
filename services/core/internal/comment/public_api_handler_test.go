@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	pb "mybilibili/pkg/pb"
 )
 
 func doReq(h http.Handler, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {

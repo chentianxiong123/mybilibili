@@ -156,9 +156,9 @@ func TestGRPCAuthInterceptor_RejectsRefreshToken(t *testing.T) {
 	require.NoError(t, err)
 
 	for name, tok := range map[string]string{
-		"user refresh":    refresh,
-		"admin refresh":   adminRefresh,
-		"garbage":         "not-a-jwt",
+		"user refresh":  refresh,
+		"admin refresh": adminRefresh,
+		"garbage":       "not-a-jwt",
 	} {
 		t.Run(name, func(t *testing.T) {
 			md := metadata.New(map[string]string{"authorization": "Bearer " + tok})

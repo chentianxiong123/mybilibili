@@ -285,7 +285,15 @@ func (h *Handler) handleRelated(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleForYou(w http.ResponseWriter, r *http.Request) {
-	list, _ := h.svc.HotRecommend(r.Context(), 0, 20)
+	size, _ := strconv.ParseInt(r.URL.Query().Get("size"), 10, 32)
+	if size <= 0 {
+		size = 20
+	}
+	if size > 50 {
+		size = 50
+	}
+	// 未登录用户没有画像，直接走热度回退；匿名访问不应触发画像查询。
+	list, _ := h.svc.ForYou(r.Context(), httputil.GetUserIDFromHeader(r), int32(size))
 	if list == nil {
 		list = []map[string]interface{}{}
 	}

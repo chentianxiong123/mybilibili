@@ -82,6 +82,16 @@ func (s *CommentService) prohibitedWord(content string) string {
 	return s.prohibited.match(content)
 }
 
+// SetRateLimitRedis 注入共享 Redis，让评论/回复限流在多副本间共享计数。
+// 显式注入优先于 limiter 内部的 REDIS_ADDR 惰性探测；keyPrefix 隔离两个桶。
+func (s *CommentService) SetRateLimitRedis(client redisEvaler) {
+	if client == nil {
+		return
+	}
+	s.commentLimiter.SetRedis(client, "comment:rate:comment:")
+	s.replyLimiter.SetRedis(client, "comment:rate:reply:")
+}
+
 func (s *CommentService) SetCacheStore(cs abstraction.CacheStore) {
 	s.cacheStore = cs
 }
@@ -100,7 +110,7 @@ func (s *CommentService) AddComment(ctx context.Context, req *pb.AddCommentReque
 	if req.Content == "" {
 		return nil, errors.ErrInvalidArgument("content required")
 	}
-	if s.commentLimiter.record(req.UserId, time.Now()) {
+	if s.commentLimiter.record(ctx, req.UserId, time.Now()) {
 		return nil, errors.ErrResourceExhausted("too many comments, please slow down")
 	}
 	// 命中违禁词：落库但标为待审核（status=1），跳过后续 AI 审核与计数
@@ -171,7 +181,7 @@ func (s *CommentService) AddReply(ctx context.Context, req *pb.AddReplyRequest) 
 		return nil, errors.ErrInvalidArgument("content required")
 	}
 	// 回复走独立的限流桶，与评论分开计数
-	if s.replyLimiter.record(req.UserId, time.Now()) {
+	if s.replyLimiter.record(ctx, req.UserId, time.Now()) {
 		return nil, errors.ErrResourceExhausted("too many replies, please slow down")
 	}
 

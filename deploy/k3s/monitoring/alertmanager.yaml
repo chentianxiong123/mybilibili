@@ -1,0 +1,168 @@
+# Alertmanager：接收 Prometheus 推送的告警并按 severity 路由。
+# 模板里的 ${...} 用 initContainer(envsubst) 从 alertmanager-secret 渲染到 emptyDir；
+# Secret/单个 key 缺失时走占位默认值，Pod 仍可正常启动（真实发送需按 README 建 Secret）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: mybilibili
+  labels:
+    app: alertmanager
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+      smtp_smarthost: '${SMTP_HOST}:${SMTP_PORT}'
+      smtp_from: '${SMTP_FROM}'
+      smtp_auth_username: '${SMTP_USER}'
+      smtp_auth_password: '${SMTP_PASS}'
+      smtp_require_tls: true
+
+    route:
+      receiver: webhook-fallback
+      group_by: ['alertname', 'namespace']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        # alert-rules.yaml 里每条规则都有 severity 标签，在这里分流：
+        # critical -> webhook 接收人；warning -> email 接收人。
+        - matchers: ['severity="critical"']
+          receiver: critical-webhook
+        - matchers: ['severity="warning"']
+          receiver: warning-email
+
+    inhibit_rules:
+      # 同一告警已有 critical 时压制 warning，避免重复轰炸。
+      - source_matchers: ['severity="critical"']
+        target_matchers: ['severity="warning"']
+        equal: ['alertname', 'instance']
+
+    receivers:
+      - name: webhook-fallback
+        webhook_configs:
+          - url: '${WEBHOOK_URL}'
+            send_resolved: true
+      - name: critical-webhook
+        webhook_configs:
+          - url: '${WEBHOOK_URL}'
+            send_resolved: true
+      - name: warning-email
+        email_configs:
+          - to: '${EMAIL_TO}'
+            send_resolved: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  namespace: mybilibili
+  labels:
+    app: alertmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: alertmanager}
+  template:
+    metadata:
+      labels: {app: alertmanager}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # nginx:alpine 自带 envsubst；把 Secret 值渲染进配置文件。
+        - name: render-config
+          image: nginx:1.27-alpine
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              WEBHOOK_URL="${ALERTMANAGER_WEBHOOK_URL:-https://example.invalid/alertmanager/webhook}"
+              SMTP_HOST="${ALERTMANAGER_SMTP_HOST:-smtp.example.invalid}"
+              SMTP_PORT="${ALERTMANAGER_SMTP_PORT:-587}"
+              SMTP_FROM="${ALERTMANAGER_SMTP_FROM:-alertmanager@example.invalid}"
+              SMTP_USER="${ALERTMANAGER_SMTP_USER:-}"
+              SMTP_PASS="${ALERTMANAGER_SMTP_PASS:-}"
+              EMAIL_TO="${ALERTMANAGER_EMAIL_TO:-ops@example.invalid}"
+              export WEBHOOK_URL SMTP_HOST SMTP_PORT SMTP_FROM SMTP_USER SMTP_PASS EMAIL_TO
+              envsubst '${WEBHOOK_URL} ${SMTP_HOST} ${SMTP_PORT} ${SMTP_FROM} ${SMTP_USER} ${SMTP_PASS} ${EMAIL_TO}' \
+                < /etc/alertmanager-template/alertmanager.yml > /etc/alertmanager/alertmanager.yml
+          env:
+            - name: ALERTMANAGER_WEBHOOK_URL
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: webhook-url, optional: true}}
+            - name: ALERTMANAGER_SMTP_HOST
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: smtp-host, optional: true}}
+            - name: ALERTMANAGER_SMTP_PORT
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: smtp-port, optional: true}}
+            - name: ALERTMANAGER_SMTP_FROM
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: smtp-from, optional: true}}
+            - name: ALERTMANAGER_SMTP_USER
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: smtp-user, optional: true}}
+            - name: ALERTMANAGER_SMTP_PASS
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: smtp-pass, optional: true}}
+            - name: ALERTMANAGER_EMAIL_TO
+              valueFrom: {secretKeyRef: {name: alertmanager-secret, key: email-to, optional: true}}
+          volumeMounts:
+            - {name: config-template, mountPath: /etc/alertmanager-template, readOnly: true}
+            - {name: config, mountPath: /etc/alertmanager}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.27.0
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --web.listen-address=:9093
+            # 单副本，关闭集群对端发现，避免无意义日志/端口占用。
+            - --cluster.listen-address=
+          ports:
+            - {name: web, containerPort: 9093}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: 9093}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: 9093}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/alertmanager, readOnly: true}
+            # silence / notification log 落 emptyDir（重启会丢，TSDB 才做 PVC）。
+            - {name: data, mountPath: /alertmanager}
+      volumes:
+        - name: config-template
+          configMap:
+            name: alertmanager-config
+            items:
+              - {key: alertmanager.yml, path: alertmanager.yml}
+        - name: config
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+  namespace: mybilibili
+  labels:
+    app: alertmanager
+spec:
+  selector: {app: alertmanager}
+  ports:
+    - {name: web, port: 9093, targetPort: 9093}

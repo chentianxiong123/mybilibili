@@ -55,6 +55,8 @@ func (s *InteractionService) SetNotifier(n Notifier) {
 
 func (s *InteractionService) SetProfileRecorder(pr ProfileRecorder) {
 	s.profileRecorder = pr
+	// 同一份 recorder 供 HTTP 观看上报路径（SocialHandler）复用。
+	setWatchRecorder(pr)
 }
 
 func (s *InteractionService) SetEventPublisher(p *EventPublisher) {
@@ -70,9 +72,8 @@ func (s *InteractionService) LikeManuscript(ctx context.Context, req *pb.LikeMan
 		s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_LIKE", "like_count", 1)
 		s.sendLikeNotification(ctx, req.UserId, req.ManuscriptId)
 		if s.profileRecorder != nil && s.db != nil {
-			var catID int64
-			s.db.QueryRowContext(ctx, `SELECT category_id FROM manuscripts WHERE id = $1`, req.ManuscriptId).Scan(&catID)
-			_ = s.profileRecorder.RecordLike(ctx, req.UserId, catID, nil)
+			catID, tags := manuscriptProfileHints(ctx, s.db, req.ManuscriptId)
+			_ = s.profileRecorder.RecordLike(ctx, req.UserId, catID, tags)
 		}
 	}
 	count, _ := s.repo.GetManuscriptCount(ctx, "like_count", req.ManuscriptId)
@@ -118,9 +119,8 @@ func (s *InteractionService) CollectManuscript(ctx context.Context, req *pb.Coll
 		_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "collect_count", 1)
 		s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_COLLECT", "collect_count", 1)
 		if s.profileRecorder != nil && s.db != nil {
-			var catID int64
-			s.db.QueryRowContext(ctx, `SELECT category_id FROM manuscripts WHERE id = $1`, req.ManuscriptId).Scan(&catID)
-			_ = s.profileRecorder.RecordCollect(ctx, req.UserId, catID, nil)
+			catID, tags := manuscriptProfileHints(ctx, s.db, req.ManuscriptId)
+			_ = s.profileRecorder.RecordCollect(ctx, req.UserId, catID, tags)
 		}
 	}
 	return &pb.CollectManuscriptResponse{Collected: true}, nil
@@ -179,13 +179,24 @@ func (s *InteractionService) CheckFollow(ctx context.Context, req *pb.CheckFollo
 	return &pb.CheckFollowResponse{Following: following}, nil
 }
 
+// clampCount32 把计数钳制到 int32 范围，避免溢出（gosec G115）。
+func clampCount32(v int64) int32 {
+	if v > 2147483647 {
+		return 2147483647
+	}
+	if v < -2147483648 {
+		return -2147483648
+	}
+	return int32(v)
+}
+
 func (s *InteractionService) GetFollowCount(ctx context.Context, req *pb.GetFollowCountRequest) (*pb.GetFollowCountResponse, error) {
 	var following, followers int32
 	if s.followSvc != nil {
 		f, _ := s.followSvc.FollowingCount(ctx, req.UserId)
 		fol, _ := s.followSvc.FollowerCount(ctx, req.UserId)
-		following = int32(f)   //nolint:gosec // G115: 粉丝计数不可能超 int32
-		followers = int32(fol) //nolint:gosec // G115: 同上
+		following = clampCount32(f)
+		followers = clampCount32(fol)
 	}
 	return &pb.GetFollowCountResponse{FollowingCount: following, FollowerCount: followers}, nil
 }
@@ -202,6 +213,12 @@ func (s *InteractionService) GetCollectedManuscripts(ctx context.Context, req *p
 
 func (s *InteractionService) AddWatchHistory(ctx context.Context, req *pb.AddWatchHistoryRequest) (*pb.AddWatchHistoryResponse, error) {
 	_ = s.repo.UpsertWatchHistory(ctx, req.UserId, req.ManuscriptId, req.ProgressSeconds)
+	// 观看行为是画像最主要的来源：在 social 层（而非 manuscript 包的 view_count+1
+	// 路径）记录，避免与稿件服务的并发改动冲突。进度秒数作为观看时长上报。
+	if s.profileRecorder != nil && s.db != nil {
+		catID, tags := manuscriptProfileHints(ctx, s.db, req.ManuscriptId)
+		_ = s.profileRecorder.RecordWatch(ctx, req.UserId, catID, tags, int64(req.ProgressSeconds))
+	}
 	return &pb.AddWatchHistoryResponse{}, nil
 }
 

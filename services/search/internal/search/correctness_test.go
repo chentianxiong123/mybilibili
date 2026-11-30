@@ -43,8 +43,9 @@ func TestCorrectness_HotDelete_MalformedBody_Returns200(t *testing.T) {
 func TestCorrectness_Related_NegativeSizeReachesSQL(t *testing.T) {
 	h, mock := newTestHandler(t)
 	// FINDING-037 修复：size 钳制到 [1,50]，负 size 不再达 SQL（LIMIT 10 默认）。
+	// 相关推荐现在按源稿件 ID 召回，参数顺序为 (manuscriptID, size)。
 	mock.ExpectQuery(`SELECT m.id, m.title`).
-		WithArgs(int64(10), int64(0)). // size 钳制为 10
+		WithArgs(int64(42), int32(10)). // size 钳制为 10
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "title", "description", "cover_url", "user_id", "category_id",
 			"view_count", "like_count", "comment_count", "danmaku_count",

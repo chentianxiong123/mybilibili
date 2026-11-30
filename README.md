@@ -145,7 +145,9 @@ bash scripts/test.sh backend      # 逐 Go 模块 go test
 - `pg-entrypoint.sh` / `pg-entrypoint.yaml`：PG 主从初始化与 pg_hba 授权
 - `kustomization.yaml` + `config/*.env`：配置集中管理（common + prod 差异）；凭据一律运维手工创建 Secret，不在仓库内
 
-生产用 `kubectl apply -k deploy/k3s/overlays/prod`（含 Traefik CRD）；Secret 创建步骤见 `deploy/k3s/README.md`。
+- `observability/`：独立可观测性栈——Loki + Promtail（日志检索，7d 保留）+ Tempo（链路追踪，7d 保留）。详见 `deploy/k3s/observability/README.md`（LogQL 查询示例、Tempo 接入、日志/trace 关联）。
+
+**部署顺序**：必须先 `kubectl apply -k deploy/k3s/observability` 创建 Tempo/Loki Service，再执行 `kubectl apply -k deploy/k3s/overlays/prod`（含 Traefik CRD）；`base/config/prod.env` 中的 `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4317` + `OTEL_EXPORTER_OTLP_INSECURE=true` + `OTEL_SAMPLE_RATE=0.1` 依赖该 Service，Service 缺失时 tracing 会持续重连（服务本身仍能启动）。Secret 创建步骤见 `deploy/k3s/README.md`。
 
 开发环境用 `dev/docker-compose.yml` 一键起 17 个容器（见上文「本地开发」）。
 

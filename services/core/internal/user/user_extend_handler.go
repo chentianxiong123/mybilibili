@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
@@ -94,10 +95,16 @@ func (h *UserExtendHandler) handleLogin(w http.ResponseWriter, r *http.Request) 
 		Username string `json:"username"`
 		Password string `json:"password"`
 		// 见 addTokens：默认不把凭证回进响应体
-		IncludeTokens bool `json:"includeTokens"`
+		IncludeTokens bool   `json:"includeTokens"`
+		CaptchaID     string `json:"captchaId"`
+		CaptchaAnswer string `json:"captchaAnswer"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", 400)
+		return
+	}
+	if captchaRequired() && !h.consumeCaptcha(r.Context(), req.CaptchaID, req.CaptchaAnswer) {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid captcha")
 		return
 	}
 	resp, err := h.svc.Login(r.Context(), &pb.LoginRequest{Username: req.Username, Password: req.Password})
@@ -152,10 +159,16 @@ func (h *UserExtendHandler) handleRegister(w http.ResponseWriter, r *http.Reques
 		Nickname string `json:"nickname"`
 		Email    string `json:"email"`
 
-		IncludeTokens bool `json:"includeTokens"`
+		IncludeTokens bool   `json:"includeTokens"`
+		CaptchaID     string `json:"captchaId"`
+		CaptchaAnswer string `json:"captchaAnswer"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", 400)
+		return
+	}
+	if captchaRequired() && !h.consumeCaptcha(r.Context(), req.CaptchaID, req.CaptchaAnswer) {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid captcha")
 		return
 	}
 	resp, err := h.svc.Register(r.Context(), &pb.RegisterRequest{
@@ -287,7 +300,7 @@ func (h *UserExtendHandler) handleEmailVerify(w http.ResponseWriter, r *http.Req
 		w.Write([]byte(`{"status":"failed","message":"invalid or expired code"}`))
 		return
 	}
-	_, _ = h.svc.repo.db.ExecContext(r.Context(), `UPDATE verification_codes SET used = 1 WHERE id = $1`, id)
+	_ = h.svc.repo.MarkEmailCodeUsed(r.Context(), id)
 	w.Write([]byte(`{"status":"verified"}`))
 }
 
@@ -1061,7 +1074,7 @@ func (h *UserExtendHandler) handleCaptcha(w http.ResponseWriter, r *http.Request
 			httputil.WriteOK(w, false)
 			return
 		}
-		_, _ = h.svc.repo.db.ExecContext(r.Context(), `UPDATE verification_codes SET used = 1 WHERE id = $1`, id)
+		_ = h.svc.repo.MarkEmailCodeUsed(r.Context(), id)
 		httputil.WriteOK(w, true)
 	}
 }
@@ -1105,4 +1118,30 @@ func secureRandomInt(n int) int {
 		return 0
 	}
 	return int(v.Int64())
+}
+
+// captchaRequired 生产默认强制校验图形验证码；仅 dev/test 显式设 CAPTCHA_DISABLED=true 才关闭。
+// 绝不因"没配置"就关闭——否则又回到"配置页上有、后端不执行"的摆设状态。
+func captchaRequired() bool {
+	v := strings.TrimSpace(os.Getenv("CAPTCHA_DISABLED"))
+	return v == "" || (strings.ToLower(v) != "true" && v != "1")
+}
+
+// consumeCaptcha 校验并消费一次性算术验证码。
+// 返回 false 表示缺失/错误/过期/已使用，调用方应拒绝请求。
+func (h *UserExtendHandler) consumeCaptcha(ctx context.Context, captchaID, answer string) bool {
+	if captchaID == "" || answer == "" {
+		return false
+	}
+	var id int64
+	err := h.svc.repo.db.QueryRowContext(ctx,
+		`SELECT id FROM verification_codes
+		 WHERE identifier = $1 AND code_type = 'captcha' AND code_value = $2 AND used = 0
+		  AND expires_at > NOW() ORDER BY expires_at DESC LIMIT 1`,
+		captchaID, answer).Scan(&id)
+	if err != nil {
+		return false
+	}
+	_ = h.svc.repo.MarkEmailCodeUsed(ctx, id)
+	return true
 }

@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import { Refresh, Search, Download } from '@element-plus/icons-vue'
 import { getAuditLogDetail, getAuditLogs } from '@/api/audit'
 
 const loading = ref(false)
@@ -12,6 +12,7 @@ const page = ref(1)
 const size = ref(10)
 const detailVisible = ref(false)
 const currentDetail = ref(null)
+const exporting = ref(false)
 
 const searchForm = reactive({
   operatorKeyword: '',
@@ -19,8 +20,24 @@ const searchForm = reactive({
   action: '',
   result: null,
   targetKeyword: '',
+  timeRange: '',
   startTime: '',
   endTime: ''
+})
+
+// 后端 /admin/audit-logs/list 接受 snake_case 参数；不要直接展开 camelCase 的 searchForm。
+const buildQuery = (extra = {}) => ({
+  page: page.value,
+  size: size.value,
+  operator_keyword: searchForm.operatorKeyword,
+  module: searchForm.module,
+  action: searchForm.action,
+  result: searchForm.result,
+  target_keyword: searchForm.targetKeyword,
+  time_range: searchForm.timeRange,
+  start_time: searchForm.startTime,
+  end_time: searchForm.endTime,
+  ...extra
 })
 
 const moduleOptions = [
@@ -32,6 +49,13 @@ const moduleOptions = [
   { label: '任务', value: 'task' },
   { label: '存储', value: 'storage' },
   { label: '推荐', value: 'recommend' }
+]
+
+const timeRangeOptions = [
+  { label: '最近 1 小时', value: '1h' },
+  { label: '最近 24 小时', value: '24h' },
+  { label: '最近 7 天', value: '7d' },
+  { label: '最近 30 天', value: '30d' }
 ]
 
 const actionLabels = {
@@ -92,11 +116,7 @@ const normalizeAuditLog = (d) => ({
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await getAuditLogs({
-      page: page.value,
-      size: size.value,
-      ...searchForm
-    })
+    const res = await getAuditLogs(buildQuery())
     if (res.code === 200) {
       const list = res.data?.list || []
       tableData.value = list.map(normalizeAuditLog)
@@ -122,6 +142,7 @@ const handleReset = () => {
   searchForm.action = ''
   searchForm.result = null
   searchForm.targetKeyword = ''
+  searchForm.timeRange = ''
   searchForm.startTime = ''
   searchForm.endTime = ''
   page.value = 1
@@ -166,6 +187,52 @@ const formatAction = (action) => actionLabels[action] || action || '-'
 const resultType = (result) => result === 1 ? 'success' : 'danger'
 const resultText = (result) => result === 1 ? '成功' : '失败'
 
+const csvCell = (value) => `"${(value == null ? '' : String(value)).replace(/"/g, '""')}"`
+const buildCsv = (rows) => {
+  const headers = ['ID', '操作者ID', '操作者', '角色', '模块', '动作', '对象类型', '对象ID',
+    '请求方法', '请求URI', 'IP', 'User-Agent', '结果', '结果说明', '详情', '时间']
+  const keys = ['id', 'operatorId', 'operatorName', 'operatorRole', 'module', 'action',
+    'targetType', 'targetId', 'requestMethod', 'requestUri', 'clientIp', 'userAgent',
+    'result', 'message', 'detail', 'createdAt']
+  const lines = [headers.map(csvCell).join(',')]
+  for (const row of rows) lines.push(keys.map((key) => csvCell(row[key])).join(','))
+  return '\uFEFF' + lines.join('\r\n')
+}
+
+// 导出沿用当前筛选条件，分页拉全量后由前端拼 CSV（无需后端导出接口）。
+const handleExport = async () => {
+  exporting.value = true
+  try {
+    const all = []
+    const batchSize = 200
+    let p = 1
+    for (;;) {
+      const res = await getAuditLogs(buildQuery({ page: p, size: batchSize }))
+      if (res.code !== 200) throw new Error(res.message || '导出审计日志失败')
+      const list = res.data?.list || []
+      all.push(...list.map(normalizeAuditLog))
+      const total = res.data?.total ?? list.length
+      if (list.length < batchSize || all.length >= total) break
+      p += 1
+    }
+    const blob = new Blob([buildCsv(all)], { type: 'text/csv;charset=utf-8' })
+    if (typeof URL.createObjectURL !== 'function') throw new Error('当前环境不支持文件下载')
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    ElMessage.success(`已导出 ${all.length} 条审计日志`)
+  } catch (err) {
+    ElMessage.error(err?.message || '导出审计日志失败')
+  } finally {
+    exporting.value = false
+  }
+}
+
 loadData()
 </script>
 
@@ -173,7 +240,10 @@ loadData()
   <div class="audit-logs-page">
     <div class="page-header">
       <h2>审计日志</h2>
-      <el-button :icon="Refresh" :loading="loading" @click="loadData">刷新</el-button>
+      <div>
+        <el-button :icon="Download" :loading="exporting" @click="handleExport">导出 CSV</el-button>
+        <el-button :icon="Refresh" :loading="loading" @click="loadData">刷新</el-button>
+      </div>
     </div>
 
     <div class="search-bar">
@@ -187,6 +257,9 @@ loadData()
         <el-option label="失败" :value="0" />
       </el-select>
       <el-input v-model="searchForm.targetKeyword" placeholder="对象类型/ID" clearable class="search-item" />
+      <el-select v-model="searchForm.timeRange" placeholder="时间范围" clearable class="search-item">
+        <el-option v-for="item in timeRangeOptions" :key="item.value" :label="item.label" :value="item.value" />
+      </el-select>
       <el-date-picker v-model="searchForm.startTime" type="datetime" placeholder="开始时间" value-format="YYYY-MM-DD HH:mm:ss" class="date-item" />
       <el-date-picker v-model="searchForm.endTime" type="datetime" placeholder="结束时间" value-format="YYYY-MM-DD HH:mm:ss" class="date-item" />
       <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>

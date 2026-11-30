@@ -98,3 +98,24 @@ func TestSecurity_PasswordUsesBcrypt(t *testing.T) {
 		t.Fatal("错误密码不应通过")
 	}
 }
+
+// 攻击回归 4：生产默认必须强制图形验证码，无验证码直接调登录接口要被拒绝。
+func TestSecurity_LoginRequiresCaptchaInProduction(t *testing.T) {
+	t.Setenv("CAPTCHA_DISABLED", "false") // 模拟生产（未显式关闭）
+	if !captchaRequired() {
+		t.Fatal("生产环境默认应强制验证码")
+	}
+	h, mock := securityTestHandler(t)
+	// 无 captchaId → 直接拒绝，不应触达任何登录/DB 写
+	w := securityRequest(h, http.MethodPost, "/api/v1/user/login",
+		`{"username":"victim","password":"pwd"}`, nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("无验证码登录应被拒, got %d body=%s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "captcha") {
+		t.Fatalf("应提示验证码错误, body=%s", w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("拒绝路径不应触达数据库: %v", err)
+	}
+}

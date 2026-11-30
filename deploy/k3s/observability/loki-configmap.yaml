@@ -1,0 +1,68 @@
+# Loki 3.5 单节点配置：TSDB 索引 + filesystem 对象存储，compactor 执行 7d 保留。
+# 参考：https://grafana.com/docs/loki/latest/configure/examples/configuration-examples/
+#       https://grafana.com/docs/loki/latest/operations/storage/retention/
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-config
+  labels:
+    app: loki
+data:
+  loki.yaml: |
+    auth_enabled: false
+
+    server:
+      http_listen_port: 3100
+
+    common:
+      instance_addr: 127.0.0.1
+      path_prefix: /loki
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules
+
+    schema_config:
+      configs:
+        - from: 2020-10-24
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+
+    storage_config:
+      tsdb_shipper:
+        active_index_directory: /loki/tsdb-index
+        cache_location: /loki/tsdb-cache
+        cache_ttl: 24h
+
+    compactor:
+      working_directory: /loki/compactor
+      compaction_interval: 10m
+      retention_enabled: true
+      retention_delete_delay: 2h
+      retention_delete_worker_count: 50
+      # filesystem 对象存储下删除请求也落在 filesystem（PVC 上）。
+      delete_request_store: filesystem
+
+    limits_config:
+      retention_period: 168h            # 7d，与日志保留目标一致
+      ingestion_rate_mb: 16
+      ingestion_burst_size_mb: 32
+      reject_old_samples: true
+      reject_old_samples_max_age: 30m
+
+    query_range:
+      results_cache:
+        cache:
+          embedded_cache:
+            enabled: true
+            max_size_mb: 100
+
+    # 单节点 filesystem 不是 HA 方案：PVC 丢失即日志丢失，见目录 README。

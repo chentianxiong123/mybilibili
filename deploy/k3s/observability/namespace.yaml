@@ -1,0 +1,8 @@
+# 与 base/namespace.yaml 保持同名同标签：本目录独立 apply 时无需先执行 base。
+# 重复 apply 是幂等的，不会覆盖 Namespace 上的其它注解/标签。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mybilibili
+  labels:
+    app.kubernetes.io/part-of: mybilibili

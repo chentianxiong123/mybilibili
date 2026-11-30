@@ -297,16 +297,16 @@ func TestApply_ReconfiguresBothLimiters(t *testing.T) {
 		CacheRefreshIntervalSeconds: 45,
 	})
 
-	assert.False(t, svc.commentLimiter.record(1, now))
-	assert.False(t, svc.commentLimiter.record(1, now))
+	assert.False(t, svc.commentLimiter.record(context.Background(), 1, now))
+	assert.False(t, svc.commentLimiter.record(context.Background(), 1, now))
 	// 第 3 次超限（上限 2）
-	assert.True(t, svc.commentLimiter.record(1, now))
+	assert.True(t, svc.commentLimiter.record(context.Background(), 1, now))
 
 	// 回复桶独立，上限 5
 	for i := 0; i < 5; i++ {
-		assert.False(t, svc.replyLimiter.record(1, now), i)
+		assert.False(t, svc.replyLimiter.record(context.Background(), 1, now), i)
 	}
-	assert.True(t, svc.replyLimiter.record(1, now))
+	assert.True(t, svc.replyLimiter.record(context.Background(), 1, now))
 }
 
 func TestApply_UpdatesCacheTTL(t *testing.T) {
@@ -322,20 +322,20 @@ func TestCommentRateLimiter_NoLeakOnExpiredEntries(t *testing.T) {
 	l := newCommentRateLimiter(time.Minute, 5)
 	now := time.Now()
 
-	require.False(t, l.record(1, now))
+	require.False(t, l.record(context.Background(), 1, now))
 	l.mu.Lock()
 	assert.Len(t, l.counts, 1)
 	l.mu.Unlock()
 
 	// 窗口过后再访问，应清掉
-	assert.Equal(t, 5, l.remaining(1, now.Add(2*time.Minute)))
+	assert.Equal(t, 5, l.remaining(context.Background(), 1, now.Add(2*time.Minute)))
 	l.mu.Lock()
 	assert.Empty(t, l.counts)
 	l.mu.Unlock()
 
 	// record 路径同样清理：2 分钟后再记一次，旧记录应被丢弃而不是累加
-	require.False(t, l.record(2, now))
-	require.False(t, l.record(2, now.Add(2*time.Minute)))
+	require.False(t, l.record(context.Background(), 2, now))
+	require.False(t, l.record(context.Background(), 2, now.Add(2*time.Minute)))
 	l.mu.Lock()
 	assert.Len(t, l.counts[2], 1, "过期记录应被丢弃，只保留新记录")
 	l.mu.Unlock()

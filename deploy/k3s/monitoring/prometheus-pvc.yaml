@@ -1,0 +1,15 @@
+# Prometheus TSDB 持久化：k3s 默认 local-path provisioner（如集群用其他 SC 请改这里）。
+# 7d 保留期由 prometheus-deployment.yaml 的 --storage.tsdb.retention.time=7d 控制。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-data
+  namespace: mybilibili
+  labels:
+    app: prometheus
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

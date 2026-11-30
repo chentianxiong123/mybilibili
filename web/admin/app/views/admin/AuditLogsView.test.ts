@@ -11,6 +11,7 @@ vi.mock('element-plus', () => ({ ElMessage: messageMocks }))
 vi.mock('@element-plus/icons-vue', () => ({
   Refresh: { template: '<i />' },
   Search: { template: '<i />' },
+  Download: { template: '<i />' },
 }))
 
 const emptySearch = () => ({
@@ -19,8 +20,22 @@ const emptySearch = () => ({
   action: '',
   result: null,
   targetKeyword: '',
+  timeRange: '',
   startTime: '',
   endTime: '',
+})
+
+const emptyQuery = () => ({
+  page: 1,
+  size: 10,
+  operator_keyword: '',
+  module: '',
+  action: '',
+  result: null,
+  target_keyword: '',
+  time_range: '',
+  start_time: '',
+  end_time: '',
 })
 
 const makeWrapper = () =>
@@ -50,6 +65,7 @@ const makeWrapper = () =>
         'el-descriptions': { template: '<div><slot /></div>' },
         'el-descriptions-item': { template: '<div><slot /></div>' },
         'el-dialog': { template: '<div class="el-dialog-stub"><slot /></div>' },
+        'el-drawer': { template: '<div class="el-drawer-stub"><slot /></div>' },
       },
     },
   })
@@ -68,7 +84,7 @@ describe('AuditLogsView.vue', () => {
     makeWrapper()
     await flushPromises()
     expect(apis.getAuditLogs).toHaveBeenCalledTimes(1)
-    expect(apis.getAuditLogs).toHaveBeenCalledWith({ page: 1, size: 10, ...emptySearch() })
+    expect(apis.getAuditLogs).toHaveBeenCalledWith(emptyQuery())
   })
 
   it('snake_case 字段归一化', async () => {
@@ -170,6 +186,7 @@ describe('AuditLogsView.vue', () => {
       action: 'admin_login',
       result: 1,
       targetKeyword: 'admin',
+      timeRange: '7d',
       startTime: '2026-01-01 00:00:00',
       endTime: '2026-01-31 23:59:59',
     })
@@ -179,13 +196,14 @@ describe('AuditLogsView.vue', () => {
     expect(apis.getAuditLogs).toHaveBeenLastCalledWith({
       page: 1,
       size: 10,
-      operatorKeyword: 'root',
+      operator_keyword: 'root',
       module: 'auth',
       action: 'admin_login',
       result: 1,
-      targetKeyword: 'admin',
-      startTime: '2026-01-01 00:00:00',
-      endTime: '2026-01-31 23:59:59',
+      target_keyword: 'admin',
+      time_range: '7d',
+      start_time: '2026-01-01 00:00:00',
+      end_time: '2026-01-31 23:59:59',
     })
   })
 
@@ -193,7 +211,7 @@ describe('AuditLogsView.vue', () => {
     const w = makeWrapper()
     await flushPromises()
     w.vm.page = 3
-    Object.assign(w.vm.searchForm, { operatorKeyword: 'a', module: 'b', action: 'c', result: 1, targetKeyword: 'd', startTime: 'e', endTime: 'f' })
+    Object.assign(w.vm.searchForm, { operatorKeyword: 'a', module: 'b', action: 'c', result: 1, targetKeyword: 'd', timeRange: '24h', startTime: 'e', endTime: 'f' })
     w.vm.handleReset()
     await flushPromises()
     expect(w.vm.searchForm).toEqual(emptySearch())
@@ -271,5 +289,42 @@ describe('AuditLogsView.vue', () => {
     expect(w.vm.resultType(0)).toBe('danger')
     expect(w.vm.resultText(1)).toBe('成功')
     expect(w.vm.resultText(0)).toBe('失败')
+  })
+
+  it('buildCsv：带 BOM、表头与引号转义', () => {
+    const w = makeWrapper()
+    const csv = w.vm.buildCsv([{ id: 1, operatorName: 'a,"b"', detail: 'line1\nline2', result: 0 }])
+    expect(csv.startsWith('\uFEFF')).toBe(true)
+    expect(csv).toContain('"ID","操作者ID","操作者"')
+    expect(csv).toContain('"a,""b"""')
+    expect(csv).toContain('"line1\nline2"')
+  })
+
+  it('handleExport：按当前筛选分批拉全量，导出后复位 loading', async () => {
+    const w = makeWrapper()
+    await flushPromises()
+    apis.getAuditLogs.mockReset()
+    apis.getAuditLogs.mockResolvedValue({
+      code: 200,
+      data: { list: [{ id: 3, operator_name: 'root', action: 'DELETE_ROLE', result: 0 }], total: 1 },
+    })
+    const createObjectURL = vi.fn(() => 'blob:mock')
+    const revokeObjectURL = vi.fn()
+    ;(URL as any).createObjectURL = createObjectURL
+    ;(URL as any).revokeObjectURL = revokeObjectURL
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    w.vm.searchForm.module = 'role'
+    await w.vm.handleExport()
+    await flushPromises()
+
+    expect(apis.getAuditLogs).toHaveBeenCalledWith(expect.objectContaining({
+      module: 'role', page: 1, size: 200,
+    }))
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+    expect(messageMocks.success).toHaveBeenCalledWith('已导出 1 条审计日志')
+    expect(w.vm.exporting).toBe(false)
+    clickSpy.mockRestore()
   })
 })

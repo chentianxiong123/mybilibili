@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { profileApi } from '@/api/profile'
 import { categoryApi } from '@/api/client'
 
@@ -15,14 +15,38 @@ const props = defineProps({
 })
 
 const loading = ref(true)
-const profile = ref(null)
-const categoryNames = ref({})
+const profile = ref<any>(null)
+const categoryNames = ref<Record<string, string>>({})
 
-const numberValue = (value) => Number(value || 0)
+const numberValue = (value: unknown): number => Number(value || 0) || 0
+
+/** 后端画像权重是 map[string]int；兼容数值字符串与缺失字段。 */
+const numberMap = (value: unknown): Record<string, number> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const result: Record<string, number> = {}
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    result[key] = numberValue(raw)
+  }
+  return result
+}
+
+/** 老画像没有权重 map，按去重列表顺序给 1，保证仍能展示真实字段。 */
+const listWeights = (list: unknown): Record<string, number> => {
+  if (!Array.isArray(list)) return {}
+  const result: Record<string, number> = {}
+  for (const item of list) {
+    const key = String(item)
+    if (key && key !== 'null' && key !== 'undefined') result[key] = (result[key] || 0) + 1
+  }
+  return result
+}
 
 const topCategories = computed(() => {
-  if (!profile.value?.categoryWeights) return []
-  return Object.entries(profile.value.categoryWeights)
+  const weights = numberMap(profile.value?.category_weights)
+  const source = Object.keys(weights).length
+    ? weights
+    : listWeights(profile.value?.favorite_categories)
+  return Object.entries(source)
     .map(([id, weight]) => ({
       id,
       name: categoryNames.value[String(id)] || `分区 ${id}`,
@@ -33,8 +57,9 @@ const topCategories = computed(() => {
 })
 
 const topTags = computed(() => {
-  if (!profile.value?.tagWeights) return []
-  return Object.entries(profile.value.tagWeights)
+  const weights = numberMap(profile.value?.tag_weights)
+  const source = Object.keys(weights).length ? weights : listWeights(profile.value?.tags)
+  return Object.entries(source)
     .map(([name, weight]) => ({ name, weight: numberValue(weight) }))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 24)
@@ -43,60 +68,29 @@ const topTags = computed(() => {
 const maxTagWeight = computed(() => topTags.value[0]?.weight || 1)
 const maxCategoryWeight = computed(() => topCategories.value[0]?.weight || 1)
 
-const activeHoursData = computed(() => {
-  const source = profile.value?.activeHours || {}
-  return Array.from({ length: 24 }, (_, hour) => ({
-    hour,
-    label: `${String(hour).padStart(2, '0')}:00`,
-    count: numberValue(source[String(hour)])
-  }))
-})
-
-const maxHourCount = computed(() => Math.max(...activeHoursData.value.map(item => item.count), 1))
-
-const peakHours = computed(() => {
-  return activeHoursData.value
-    .filter(item => item.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3)
-})
-
-const durationLabel = computed(() => {
-  const map = {
-    short: '短视频',
-    medium: '中等时长',
-    long: '长视频'
-  }
-  return map[profile.value?.preferredDuration] || '暂无数据'
-})
-
-const durationRange = computed(() => {
-  const map = {
-    short: '< 5 分钟',
-    medium: '5-20 分钟',
-    long: '> 20 分钟'
-  }
-  return map[profile.value?.preferredDuration] || '--'
-})
-
-const totalActions = computed(() => {
-  return numberValue(profile.value?.totalWatchCount)
-    + numberValue(profile.value?.totalLikeCount)
-    + numberValue(profile.value?.totalCollectCount)
-})
+const watchCount = computed(() => numberValue(profile.value?.watch_count))
+const likeCount = computed(() => numberValue(profile.value?.like_count))
+const collectCount = computed(() => numberValue(profile.value?.collect_count))
+const totalActions = computed(() => watchCount.value + likeCount.value + collectCount.value)
 
 const stats = computed(() => [
-  { label: '观看', value: numberValue(profile.value?.totalWatchCount), unit: '次' },
-  { label: '点赞', value: numberValue(profile.value?.totalLikeCount), unit: '次' },
-  { label: '收藏', value: numberValue(profile.value?.totalCollectCount), unit: '次' },
+  { label: '观看', value: watchCount.value, unit: '次' },
+  { label: '点赞', value: likeCount.value, unit: '次' },
+  { label: '收藏', value: collectCount.value, unit: '次' },
   { label: '累计行为', value: totalActions.value, unit: '次' }
 ])
 
+const updatedLabel = computed(() => {
+  const raw = profile.value?.updated_at
+  if (!raw) return '暂无数据'
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return '暂无数据'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+})
+
 const hasProfileData = computed(() => {
-  return topCategories.value.length > 0
-    || topTags.value.length > 0
-    || activeHoursData.value.some(item => item.count > 0)
-    || totalActions.value > 0
+  return topCategories.value.length > 0 || topTags.value.length > 0 || totalActions.value > 0
 })
 
 const loadCategoryNames = async () => {
@@ -104,7 +98,7 @@ const loadCategoryNames = async () => {
     const res = await categoryApi.getCategoryList()
     const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : [])
     if (list.length) {
-      categoryNames.value = list.reduce((map, item) => {
+      categoryNames.value = list.reduce<Record<string, string>>((map, item) => {
         map[String(item.id)] = item.name
         return map
       }, {})
@@ -123,7 +117,7 @@ const fetchProfile = async () => {
 
   loading.value = true
   try {
-    const res = await profileApi.getProfile(props.userId)
+    const res = await profileApi.getProfile(props.userId as number)
     profile.value = res.code === 200 ? res.data : null
   } catch (error) {
     console.error('获取画像失败:', error)
@@ -152,9 +146,9 @@ watch(
         </p>
       </div>
       <div class="duration-card">
-        <span class="duration-label">时长偏好</span>
-        <strong>{{ durationLabel }}</strong>
-        <span>{{ durationRange }}</span>
+        <span class="duration-label">最近更新</span>
+        <strong>{{ updatedLabel }}</strong>
+        <span>权重随时间衰减</span>
       </div>
     </div>
 
@@ -174,54 +168,28 @@ watch(
         </div>
       </div>
 
-      <div class="insight-grid">
-        <section class="section">
-          <div class="section-head">
-            <h3>分区偏好</h3>
-            <span>Top {{ topCategories.length }}</span>
-          </div>
-          <div class="category-bars">
-            <div v-for="item in topCategories" :key="item.id" class="bar-item">
-              <div class="bar-meta">
-                <span class="bar-label">{{ item.name }}</span>
-                <span class="bar-value">{{ item.weight.toFixed(1) }}</span>
-              </div>
-              <div class="bar-track">
-                <div class="bar-fill" :style="{ width: `${item.weight / maxCategoryWeight * 100}%` }"></div>
-              </div>
+      <section class="section">
+        <div class="section-head">
+          <h3>分区偏好</h3>
+          <span>Top {{ topCategories.length }} · 按行为权重排序</span>
+        </div>
+        <div class="category-bars">
+          <div v-for="item in topCategories" :key="item.id" class="bar-item">
+            <div class="bar-meta">
+              <span class="bar-label">{{ item.name }}</span>
+              <span class="bar-value">{{ item.weight }}</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" :style="{ width: `${item.weight / maxCategoryWeight * 100}%` }"></div>
             </div>
           </div>
-        </section>
-
-        <section class="section">
-          <div class="section-head">
-            <h3>观看时段</h3>
-            <span v-if="peakHours.length">高峰 {{ peakHours.map(item => item.label).join(' / ') }}</span>
-          </div>
-          <div class="hours-chart">
-            <div
-              v-for="item in activeHoursData"
-              :key="item.hour"
-              class="hour-cell"
-              :title="`${item.label} ${item.count}次`"
-            >
-              <div
-                class="hour-fill"
-                :style="{
-                  height: `${Math.max(item.count / maxHourCount * 100, item.count ? 8 : 0)}%`,
-                  opacity: 0.25 + item.count / maxHourCount * 0.75
-                }"
-              ></div>
-              <span v-if="item.hour % 6 === 0">{{ item.hour }}</span>
-            </div>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section class="section tag-section">
         <div class="section-head">
           <h3>兴趣标签</h3>
-          <span>按权重排序</span>
+          <span>按行为权重排序</span>
         </div>
         <div class="tag-cloud">
           <span
@@ -234,7 +202,7 @@ watch(
             }"
           >
             {{ item.name }}
-            <em>{{ item.weight.toFixed(1) }}</em>
+            <em>×{{ item.weight }}</em>
           </span>
         </div>
       </section>
@@ -280,7 +248,7 @@ watch(
 }
 
 .duration-card strong {
-  font-size: 18px;
+  font-size: 16px;
   color: #18191c;
 }
 
@@ -323,12 +291,6 @@ watch(
   margin-top: 6px;
   font-size: 12px;
   color: #61666d;
-}
-
-.insight-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 18px;
 }
 
 .section {
@@ -395,39 +357,6 @@ watch(
   transition: width 0.4s ease;
 }
 
-.hours-chart {
-  display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  align-items: end;
-  height: 168px;
-  gap: 3px;
-  padding-top: 10px;
-  border-bottom: 1px solid #e3e5e7;
-}
-
-.hour-cell {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 5px;
-}
-
-.hour-fill {
-  width: 100%;
-  min-height: 0;
-  background: #00a1d6;
-  border-radius: 3px 3px 0 0;
-  transition: height 0.35s ease;
-}
-
-.hour-cell span {
-  height: 14px;
-  font-size: 10px;
-  color: #9499a0;
-}
-
 .tag-section {
   margin-top: 18px;
 }
@@ -458,8 +387,4 @@ watch(
   font-size: 11px;
   color: #9499a0;
 }
-
-
-
-
 </style>

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 
 	"mybilibili/pkg/auth"
 )
@@ -27,6 +28,12 @@ func NewHTTPProfileRecorder() *HTTPProfileRecorder {
 	addr := os.Getenv("SEARCH_SERVICE_ADDR")
 	if addr == "" {
 		addr = "http://127.0.0.1:8084"
+	}
+	// 配置里是 k8s Service DNS（search:8084），无 scheme 时 http.NewRequest
+	// 会拼成 "search:8084/api/..." 并报 unsupported protocol scheme。
+	// 统一补 http:// —— 集群内明文，不对外暴露。
+	if !strings.Contains(addr, "://") {
+		addr = "http://" + addr
 	}
 	return &HTTPProfileRecorder{
 		baseURL: addr,

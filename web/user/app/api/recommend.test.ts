@@ -53,39 +53,39 @@ describe('recommend api', () => {
     expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/for-you?size=15')
   })
 
-  it('getBehaviorBasedRecommendations', async () => {
+  it('getBehaviorBasedRecommendations 已废弃：转发到真实 for-you 路由', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await recommendApi.getBehaviorBasedRecommendations(20)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/behavior?size=20')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/for-you?size=20')
   })
 
-  it('getCollaborativeRecommendations', async () => {
+  it('getCollaborativeRecommendations 已废弃：转发到真实 for-you 路由', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await recommendApi.getCollaborativeRecommendations(8)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/collaborative?size=8')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/for-you?size=8')
   })
 
-  it('getContentBasedRecommendations', async () => {
+  it('getContentBasedRecommendations 已废弃：转发到真实 related 路由', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await recommendApi.getContentBasedRecommendations(7, 6)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/content/7?size=6')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/related/7?size=6')
   })
 
-  it('getGuessYouLike 默认 size=12', async () => {
+  it('getGuessYouLike 已废弃：转发到真实 for-you 路由', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await recommendApi.getGuessYouLike()
-    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/guess-you-like?size=12')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/for-you?size=12')
   })
 
-  it('getRealtimeHot', async () => {
+  it('getRealtimeHot 已废弃：转发到真实 hot 路由', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await recommendApi.getRealtimeHot(5)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/realtime-hot?size=5')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/hot?size=5')
   })
 
-  it('getCategoryHot', async () => {
+  it('getCategoryHot 已废弃：转发到真实 hot 路由', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await recommendApi.getCategoryHot(7)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/category-hot?size=7')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/recommend/hot?size=7')
   })
 })

@@ -1,12 +1,12 @@
 package admin
 
 import (
-	"fmt"
 	"bytes"
 	"crypto/sha256"
 	"database/sql"
 	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,6 +67,18 @@ func expectPermQuery(mock sqlmock.Sqlmock, adminID int64, codes []string) {
 	mock.ExpectQuery(`SELECT DISTINCT p.code`).WithArgs(adminID).WillReturnRows(permRows(codes...))
 }
 
+// expectAuditWith 期望一次完整的审计写入：非 0 操作者先查用户名/角色，再 INSERT。
+func expectAuditWith(mock sqlmock.Sqlmock, adminID int64, name, role string) *sqlmock.ExpectedExec {
+	if adminID > 0 {
+		mock.ExpectQuery(`SELECT COALESCE\(a.username`).WithArgs(adminID).
+			WillReturnRows(sqlmock.NewRows([]string{"operator_name", "operator_role"}).AddRow(name, role))
+	}
+	return mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+}
+
+func expectAudit(mock sqlmock.Sqlmock) *sqlmock.ExpectedExec {
+	return expectAuditWith(mock, 1, "root", "超级管理员")
+}
 
 // ==================== handleLogin ====================
 
@@ -386,7 +398,7 @@ func TestHandleRegister_200(t *testing.T) {
 	expectPermQuery(mock, 1, []string{"admin:manage"})
 	mock.ExpectQuery(`INSERT INTO admin_users`).WithArgs("newadmin", sha256Hex("pass123"), int32(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(10))
-	mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAudit(mock)
 
 	rec := doReq(t, mux, "POST", "/api/v1/admin/register",
 		map[string]interface{}{"username": "newadmin", "password": "pass123", "level": 1},
@@ -537,7 +549,7 @@ func TestHandleRolesByID_PUT_200(t *testing.T) {
 	expectPermQuery(mock, 1, []string{"role:manage"})
 	mock.ExpectExec(`UPDATE roles SET name`).WithArgs("editor2", "编辑2", int64(5)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAudit(mock)
 
 	rec := doReq(t, mux, "PUT", "/api/v1/admin/roles/5",
 		map[string]string{"name": "editor2", "description": "编辑2"},
@@ -555,7 +567,7 @@ func TestHandleRolesByID_DELETE_200(t *testing.T) {
 	expectPermQuery(mock, 1, []string{"role:manage"})
 	mock.ExpectExec(`DELETE FROM roles WHERE id`).WithArgs(int64(5)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAudit(mock)
 
 	rec := doReq(t, mux, "DELETE", "/api/v1/admin/roles/5", nil,
 		map[string]string{"X-Admin-Id": "1"})
@@ -594,7 +606,7 @@ func TestHandleRolesByID_Permissions_PUT(t *testing.T) {
 	mock.ExpectExec(`INSERT INTO role_permissions`).WithArgs(int64(5), int64(2)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAudit(mock)
 
 	rec := doReq(t, mux, "PUT", "/api/v1/admin/roles/5/permissions",
 		map[string]interface{}{"permission_ids": []int64{1, 2}},
@@ -637,7 +649,7 @@ func TestHandleRolesByID_Template_PUT(t *testing.T) {
 		mock.ExpectExec(`INSERT INTO role_permissions`).WillReturnResult(sqlmock.NewResult(0, 1))
 	}
 	mock.ExpectCommit()
-	mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAudit(mock)
 
 	rec := doReq(t, mux, "PUT", "/api/v1/admin/roles/5/template/platform-operation", nil,
 		map[string]string{"X-Admin-Id": "1"})
@@ -1181,7 +1193,7 @@ func TestHandleAdminByID_Roles_PUT(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`INSERT INTO admin_user_roles`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	mock.ExpectExec(`INSERT INTO audit_logs`).WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAudit(mock)
 
 	rec := doReq(t, mux, "PUT", "/api/v1/admin/5/roles",
 		map[string]interface{}{"role_ids": []int64{1}},

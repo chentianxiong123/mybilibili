@@ -429,7 +429,7 @@ func TestCommentRateLimiter_RemainingClampsAtZero(t *testing.T) {
 	l.mu.Lock()
 	l.counts[1] = []time.Time{now, now, now}
 	l.mu.Unlock()
-	assert.Equal(t, 0, l.remaining(1, now))
+	assert.Equal(t, 0, l.remaining(context.Background(), 1, now))
 }
 
 // ==================== creator handler 分支 ====================

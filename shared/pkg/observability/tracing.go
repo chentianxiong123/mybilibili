@@ -31,12 +31,15 @@ type tracingConfig struct {
 // parseTracingConfig 解析采样与导出安全配置：
 //   - 采样率：优先 OTEL_SAMPLE_RATE（0..1），其次 OTEL_TRACES_SAMPLER_ARG
 //     （兼容官方 env 名，仅解析 "traceidratio" / 纯数字），默认 dev=1.0，其他=0.1；
-//   - 明文传输：默认 secure；仅显式 OTEL_EXPORTER_OTLP_INSECURE=true（大小写不敏感）
-//     才使用 insecure 明文通道，避免生产 trace 数据裸奔。
+//   - endpoint：兼容 http(s)://host:port 写法（生产 env 用的是完整 URL），
+//     剥掉 scheme/path 传给只接受 host:port 的 WithEndpoint；
+//   - 明文传输：默认 secure；显式 OTEL_EXPORTER_OTLP_INSECURE=true（大小写不敏感）
+//     或 http:// scheme（未被显式 false 覆盖）才使用 insecure 明文通道，避免生产 trace 数据裸奔。
 func parseTracingConfig() tracingConfig {
+	endpoint, schemeInsecure := endpointFromEnv()
 	cfg := tracingConfig{
-		endpoint: strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")),
-		insecure: strings.EqualFold(strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_INSECURE")), "true"),
+		endpoint: endpoint,
+		insecure: explicitInsecure(schemeInsecure),
 	}
 
 	rate := 0.1
@@ -49,6 +52,43 @@ func parseTracingConfig() tracingConfig {
 
 	cfg.sampler = sdktrace.ParentBased(sdktrace.TraceIDRatioBased(clampRate(rate)))
 	return cfg
+}
+
+// endpointFromEnv 取 OTLP endpoint 并归一成 WithEndpoint 需要的 host:port。
+// 官方 TRACES_ENDPOINT 优先于通用变量；http:// scheme 同时隐含明文传输。
+func endpointFromEnv() (string, bool) {
+	raw := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"))
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	}
+	lower := strings.ToLower(raw)
+	switch {
+	case strings.HasPrefix(lower, "http://"):
+		return trimEndpointPath(raw[len("http://"):]), true
+	case strings.HasPrefix(lower, "https://"):
+		return trimEndpointPath(raw[len("https://"):]), false
+	default:
+		return trimEndpointPath(raw), false
+	}
+}
+
+// trimEndpointPath 去掉 URL 可能携带的 /v1/traces 路径或查询串。
+func trimEndpointPath(s string) string {
+	if i := strings.IndexAny(s, "/?"); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// explicitInsecure：显式 INSECURE 环境变量（TRACES_* 优先）压过 scheme 推断；
+// 都没设置时才按 http:// scheme 推断为明文，保持默认 secure-first。
+func explicitInsecure(schemeInsecure bool) bool {
+	for _, key := range []string{"OTEL_EXPORTER_OTLP_TRACES_INSECURE", "OTEL_EXPORTER_OTLP_INSECURE"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return strings.EqualFold(v, "true")
+		}
+	}
+	return schemeInsecure
 }
 
 // first samplerArg 依次读取自定义与官方采样率变量，返回首个有效值。

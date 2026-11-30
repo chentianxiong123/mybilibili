@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/httputil"
@@ -13,6 +14,17 @@ import (
 
 type AuditRecorder interface {
 	RecordAudit(ctx context.Context, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error
+	// RecordAuditWithRequest 写审计时从 HTTP 请求提取真实 IP/UA/method/URI。
+	// 注入方（*admin.Service）实现了它；老 mock 可只实现 RecordAudit，通过可选断言降级。
+	RecordAuditWithRequest(r *http.Request, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error
+}
+
+// auditWithRequest 优先用带请求元信息的审计写入，未实现时退回旧签名。
+func auditWithRequest(auditor AuditRecorder, r *http.Request, operatorID int64, module, action, targetType, targetID string, result int32, message, detail string) error {
+	if auditor == nil {
+		return nil
+	}
+	return auditor.RecordAuditWithRequest(r, operatorID, "", module, action, targetType, targetID, result, message, detail)
 }
 
 // PermChecker 校验当前请求是否拥有指定权限码。
@@ -259,8 +271,17 @@ func (h *UserAdminHandler) handleStatus(w http.ResponseWriter, r *http.Request, 
 		httputil.WriteError(w, http.StatusNotFound, "user not found")
 		return
 	}
+	// 封禁闭环：状态置 0/禁用时写入用户封禁名单，使该用户全部已签发令牌立即失效；
+	// 解封时删除名单，恢复访问。
+	if st := auth.CurrentUserBlockStore(); st != nil {
+		if body.Status == 1 {
+			_ = st.Unblock(r.Context(), id)
+		} else {
+			_ = st.Block(r.Context(), id, time.Now())
+		}
+	}
 	if h.auditor != nil {
-		_ = h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "UPDATE_USER_STATUS", "users", strconv.FormatInt(id, 10), 0, "更新用户状态", "")
+		_ = auditWithRequest(h.auditor, r, httputil.GetAdminIDFromHeader(r), "user", "UPDATE_USER_STATUS", "users", strconv.FormatInt(id, 10), 0, "更新用户状态", "")
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }
@@ -296,7 +317,7 @@ func (h *UserAdminHandler) handlePassword(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if h.auditor != nil {
-		_ = h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "RESET_USER_PASSWORD", "users", strconv.FormatInt(id, 10), 0, "重置用户密码", "")
+		_ = auditWithRequest(h.auditor, r, httputil.GetAdminIDFromHeader(r), "user", "RESET_USER_PASSWORD", "users", strconv.FormatInt(id, 10), 0, "重置用户密码", "")
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }

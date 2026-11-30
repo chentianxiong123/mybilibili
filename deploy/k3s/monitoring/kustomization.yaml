@@ -8,4 +8,9 @@ resources:
   - prometheus-config.yaml
   - alert-rules.yaml
   - prometheus-deployment.yaml
+  - prometheus-pvc.yaml
+  - alertmanager.yaml
+  - grafana.yaml
+  - grafana-dashboards.yaml
+  - work-service.yaml
   - exporters.yaml

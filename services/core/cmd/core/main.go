@@ -247,6 +247,8 @@ func main() {
 	userSvc.SetCacheStore(cacheStore)
 	manuscriptSvc.SetCacheStore(cacheStore)
 	commentSvc.SetCacheStore(cacheStore)
+	// 评论/回复限流走共享 Redis，多副本共用同一份滑动窗口计数。
+	commentSvc.SetRateLimitRedis(healthRedis)
 
 	eventPublisher := events.NewEventPublisher(mq)
 
@@ -393,7 +395,8 @@ func main() {
 		videoProcessAdminH,
 		articleH, articleAdminH,
 		creatorH,
-		social.NewSearchHistoryHandler(cacheStore, auth.NewJWT(jwtSecret)))
+		social.NewSearchHistoryHandler(cacheStore, auth.NewJWT(jwtSecret)),
+		admin.NewIPBlacklistHandler(adminSvc, auth.NewJWT(jwtSecret)))
 
 	lis, err := net.Listen("tcp", grpcAddr)
 	if err != nil {

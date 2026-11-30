@@ -305,3 +305,12 @@ func RequireJWTSecret() string {
 	}
 	return DefaultSecret
 }
+
+// IssuedAtTime 返回令牌签发时间；存量令牌无 iat 时返回零值。
+// 零值早于任何封禁时间，因此封禁后旧令牌会被 UserBlockStore 拒绝——正是期望行为。
+func (c *Claims) IssuedAtTime() time.Time {
+	if c == nil || c.IssuedAt == nil {
+		return time.Time{}
+	}
+	return c.IssuedAt.Time
+}

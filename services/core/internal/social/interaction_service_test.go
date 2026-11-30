@@ -21,6 +21,8 @@ func newInteractionSvc(t *testing.T) (*InteractionService, sqlmock.Sqlmock) {
 	t.Cleanup(func() { db.Close() })
 	svc := NewInteractionService(NewInteractionRepository(db))
 	svc.SetDB(db)
+	// SetProfileRecorder 会同时注册 HTTP 观看路径共享的 recorder，测试结束清理。
+	t.Cleanup(func() { setWatchRecorder(nil) })
 	return svc, mock
 }
 
@@ -51,22 +53,34 @@ type fakeProfileRecorder struct {
 	collects int
 	watches  int
 	lastCat  int64
+	lastTags []string
+	lastSecs int64
 }
 
 func (f *fakeProfileRecorder) RecordWatch(ctx context.Context, userID, categoryID int64, tags []string, duration int64) error {
 	f.watches++
 	f.lastCat = categoryID
+	f.lastTags = tags
+	f.lastSecs = duration
 	return nil
 }
 func (f *fakeProfileRecorder) RecordLike(ctx context.Context, userID, categoryID int64, tags []string) error {
 	f.likes++
 	f.lastCat = categoryID
+	f.lastTags = tags
 	return nil
 }
 func (f *fakeProfileRecorder) RecordCollect(ctx context.Context, userID, categoryID int64, tags []string) error {
 	f.collects++
 	f.lastCat = categoryID
+	f.lastTags = tags
 	return nil
+}
+
+// profileHintRows 是 manuscriptProfileHints 的 SQL 返回行：category_id / 分类名 / 标题 / 已有标签CSV。
+func profileHintRows(catID int64, category, title, tags string) *sqlmock.Rows {
+	return sqlmock.NewRows([]string{"category_id", "category_name", "title", "tag_csv"}).
+		AddRow(catID, category, title, tags)
 }
 
 type fakeNotifier struct {
@@ -97,8 +111,9 @@ func TestInteractionService_LikeManuscript_WithRecorderAndNotifier(t *testing.T)
 	mock.ExpectExec(`INSERT INTO manuscript_daily_metrics`).WillReturnResult(sqlmock.NewResult(0, 1))
 	// sendLikeNotification 路径：查稿件作者（先于 profileRecorder）
 	mock.ExpectQuery(`SELECT user_id.*FROM manuscripts`).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"user_id", "title"}).AddRow(100, "测试视频"))
-	// profileRecorder 路径：后查分类
-	mock.ExpectQuery(`SELECT category_id FROM manuscripts`).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"category_id"}).AddRow(2))
+	// profileRecorder 路径：后查分类 / 分类名 / 标题 / 已有标签
+	mock.ExpectQuery(`SELECT COALESCE\(m.category_id, 0\)`).
+		WithArgs(int64(9)).WillReturnRows(profileHintRows(2, "科技", "Go语言入门", "go,编程"))
 	mock.ExpectQuery(`SELECT like_count FROM manuscripts`).
 		WithArgs(int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"like_count"}).AddRow(8))

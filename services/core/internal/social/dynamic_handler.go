@@ -558,6 +558,12 @@ func (h *SocialHandler) handleWatchHistory(w http.ResponseWriter, r *http.Reques
 			`INSERT INTO watch_history (user_id, manuscript_id, progress_seconds, client_type) VALUES ($1,$2,$3,$4)
 			 ON CONFLICT (user_id, manuscript_id) DO UPDATE SET progress_seconds=$3, client_type=$4, watched_at=NOW()`,
 			userID, manuscriptID, progress, clientType)
+		// 这是前端视频页真正调用的观看上报路径：同步补记用户画像。
+		// recorder 为 nil（未注入/测试）时完全跳过，不影响历史写入。
+		if recorder := getWatchRecorder(); recorder != nil && manuscriptID > 0 && h.db != nil {
+			catID, tags := manuscriptProfileHints(r.Context(), h.db, manuscriptID)
+			_ = recorder.RecordWatch(r.Context(), userID, catID, tags, int64(progress))
+		}
 		w.Write([]byte(`{"status":"ok"}`))
 
 	case "DELETE":

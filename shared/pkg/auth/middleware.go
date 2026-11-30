@@ -38,11 +38,25 @@ func IdentityMiddleware(j *JWT) func(http.Handler) http.Handler {
 			r.Header.Del("X-Admin-Id")
 			r.Header.Del("X-User-Role")
 
+			// 1a) IP 黑名单：在任何凭证校验之前拦。取 IP 只信 RemoteAddr，
+			// 只有 TRUSTED_PROXIES 命中直连 peer 时才采信 XFF（见 ClientIPFromRequest）。
+			if IsIPBlocked(r.Context(), ClientIPFromRequest(r)) {
+				writeJSONError(w, http.StatusForbidden, "ip address is blocked")
+				return
+			}
+
 			// 2) 只在验签通过时按 claims 重建身份；无凭证/凭证无效 → 身份为空
 			if j != nil {
 				if tok, source := TokenFromRequestWithSource(r); tok != "" {
 					if claims, err := j.Parse(tok); err == nil && claims != nil && claims.IsAccess() &&
 						!isRevoked(r.Context(), claims) {
+						// 2a-0) 用户封禁：按 uid 校验，覆盖该用户全部已签发令牌。
+						// 不查 DB（跨服务无法直连），由封禁端点写入 UserBlockStore。
+						if claims.UserId > 0 && IsUserBlocked(r.Context(), claims.UserId, claims.IssuedAtTime()) {
+							writeJSONError(w, http.StatusForbidden, "account is disabled")
+							return
+						}
+
 						// 2a) 浏览器会话的跨站写操作：凭证本身没问题，但请求不该被允许
 						if source == SourceCookie && unsafeMethod(r.Method) && !CheckSameOrigin(r) {
 							writeJSONError(w, http.StatusForbidden, "cross-site request rejected")

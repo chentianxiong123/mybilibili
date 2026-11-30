@@ -1,0 +1,18 @@
+# 可观测性栈独立资源清单：kubectl apply -k deploy/k3s/observability
+# 说明见本目录 README.md。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mybilibili
+
+resources:
+  # Namespace 与 base 中的同名资源一致，保证本目录可独立 apply（先建命名空间）。
+  - namespace.yaml
+  # 日志：Loki（单节点 TSDB + filesystem，7d 保留）+ Promtail（DaemonSet）。
+  - loki-configmap.yaml
+  - loki-deployment.yaml
+  - promtail-rbac.yaml
+  - promtail-configmap.yaml
+  - promtail-daemonset.yaml
+  # 链路追踪：Tempo（单节点 local storage，OTLP gRPC/HTTP）。
+  - tempo-configmap.yaml
+  - tempo-deployment.yaml

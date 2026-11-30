@@ -98,7 +98,7 @@ func TestAddComment_RateLimited(t *testing.T) {
 	ctx := context.Background()
 
 	for i := 0; i < 20; i++ {
-		svc.commentLimiter.record(1, time.Now())
+		svc.commentLimiter.record(context.Background(), 1, time.Now())
 	}
 	_, err := svc.AddComment(ctx, &pb.AddCommentRequest{UserId: 1, ManuscriptId: 9, Content: "x"})
 	assert.Error(t, err)
@@ -112,7 +112,7 @@ func TestAddComment_ReplyLimitIsIndependent(t *testing.T) {
 	now := time.Now()
 
 	for i := 0; i < 20; i++ {
-		svc.replyLimiter.record(1, time.Now())
+		svc.replyLimiter.record(context.Background(), 1, time.Now())
 	}
 
 	// 回复桶满了，但评论桶是空的，评论应该照发
@@ -137,7 +137,7 @@ func TestAddReply_RateLimited(t *testing.T) {
 	ctx := context.Background()
 
 	for i := 0; i < 20; i++ {
-		svc.replyLimiter.record(1, time.Now())
+		svc.replyLimiter.record(context.Background(), 1, time.Now())
 	}
 	_, err := svc.AddReply(ctx, &pb.AddReplyRequest{UserId: 1, CommentId: 3, Content: "x"})
 	require.Error(t, err)

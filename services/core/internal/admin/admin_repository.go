@@ -5,6 +5,9 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lib/pq"
@@ -53,6 +56,17 @@ type AuditLog struct {
 	Message       string    `json:"message"`
 	Detail        string    `json:"detail"`
 	CreatedAt     time.Time `json:"created_at"`
+}
+
+// AuditFilter 审计日志列表过滤条件。所有值都只用于参数化查询，绝不拼接进 SQL。
+type AuditFilter struct {
+	Operator  string // 操作者 ID 或用户名关键字
+	Module    string
+	Action    string
+	Result    *int32 // nil 表示不过滤
+	Target    string // 对象类型 / ID 关键字
+	StartTime string // RFC3339 或 PostgreSQL 可解析的时间字符串
+	EndTime   string
 }
 
 type OperationTask struct {
@@ -321,15 +335,118 @@ func (r *Repository) CreateAuditLog(ctx context.Context, log *AuditLog) error {
 	return err
 }
 
-// RecordAudit 便捷审计方法（对齐旧版 AuditLogService.record）。
-func (s *Service) RecordAudit(ctx context.Context, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error {
-	return s.repo.CreateAuditLog(ctx, &AuditLog{
-		OperatorID: operatorID, OperatorName: operatorName, Module: module, Action: action,
-		TargetType: targetType, TargetID: targetID, Result: result, Message: message, Detail: detail,
+// GetAdminIdentity 取操作者的用户名与角色名，用于审计日志的 operator_name / operator_role。
+// 查询失败时返回空串，由调用方回退；审计写入本身不应因身份查询失败而中断。
+func (r *Repository) GetAdminIdentity(ctx context.Context, adminID int64) (string, string, error) {
+	if adminID <= 0 {
+		return "", "", nil
+	}
+	var name, role string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(a.username,''), COALESCE(string_agg(r.name, ',') FILTER (WHERE r.name IS NOT NULL), '')
+		 FROM admin_users a
+		 LEFT JOIN admin_user_roles aur ON aur.admin_user_id = a.id
+		 LEFT JOIN roles r ON r.id = aur.role_id
+		 WHERE a.id = $1 GROUP BY a.id, a.username`, adminID).Scan(&name, &role)
+	return name, role, err
+}
+
+// RecordAuditWithRequest 写一条带请求上下文（IP / UA / method / URI）的审计日志。
+// result: 1=成功，0=失败。detail 用于记录请求参数等业务上下文（建议 JSON 文本）。
+// operatorID > 0 时会查库补全 operator_name / operator_role；显式传入的
+// operatorName 优先（例如登录时尚未建立身份上下文的情况）。
+func (s *Service) RecordAuditWithRequest(r *http.Request, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error {
+	if r == nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		return s.RecordAuditLegacy(ctx, operatorID, operatorName, module, action, targetType, targetID, result, message, detail) //nolint:contextcheck // 无入站请求可继承，显式派生
+	}
+	meta := auditMetaFromRequest(r)
+	name, role, _ := s.repo.GetAdminIdentity(r.Context(), operatorID)
+	if operatorName != "" {
+		name = operatorName
+	}
+	return s.repo.CreateAuditLog(r.Context(), &AuditLog{
+		OperatorID: operatorID, OperatorName: name, OperatorRole: role,
+		Module: module, Action: action, TargetType: targetType, TargetID: targetID,
+		RequestMethod: meta.RequestMethod, RequestURI: meta.RequestURI,
+		ClientIP: meta.ClientIP, UserAgent: meta.UserAgent,
+		Result: result, Message: message, Detail: detail,
 	})
 }
 
+// RecordAuditLegacy 保留旧签名（无请求上下文），供 user 包等存量调用点使用。
+// 新代码请使用 RecordAuditWithRequest。
+func (s *Service) RecordAuditLegacy(ctx context.Context, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error {
+	return s.RecordAudit(ctx, operatorID, operatorName, module, action, targetType, targetID, result, message, detail)
+}
+
+// RecordAudit 旧签名保持不变：user.AuditRecorder 依赖它，改签名会破坏 user 包编译。
+// 新代码请使用 RecordAuditWithRequest。
+func (s *Service) RecordAudit(ctx context.Context, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error {
+	// 旧签名没有请求上下文：请求相关列留空，但必须传满 14 个参数，
+	// 否则 INSERT 语句因参数个数不符直接失败（历史 bug）。
+	name, role, _ := s.repo.GetAdminIdentity(ctx, operatorID)
+	if operatorName == "" {
+		operatorName = name
+	}
+	return s.repo.CreateAuditLog(ctx, &AuditLog{
+		OperatorID: operatorID, OperatorName: operatorName, OperatorRole: role,
+		Module: module, Action: action, TargetType: targetType, TargetID: targetID,
+		Result: result, Message: message, Detail: detail,
+	})
+}
+
+// auditWhere 构造审计日志的 WHERE 条件与参数；条件中的占位符序号全部由参数下标生成。
+func auditWhere(f AuditFilter) (string, []any) {
+	conds := []string{"1=1"}
+	args := []any{}
+	// addMulti 只格式化固定的条件模板，用户值一律走 args（参数化查询）。
+	addMulti := func(template string, values ...any) {
+		base := len(args)
+		indexes := make([]any, len(values))
+		for i := range values {
+			args = append(args, values[i])
+			indexes[i] = base + i + 1
+		}
+		conds = append(conds, fmt.Sprintf(template, indexes...))
+	}
+	if f.Operator != "" {
+		kw := "%" + f.Operator + "%"
+		if id, err := strconv.ParseInt(f.Operator, 10, 64); err == nil && id > 0 {
+			addMulti(` AND (operator_id = $%d OR operator_name ILIKE $%d)`, id, kw)
+		} else {
+			addMulti(` AND (operator_name ILIKE $%d OR CAST(operator_id AS TEXT) LIKE $%d)`, kw, kw)
+		}
+	}
+	if f.Module != "" {
+		addMulti(` AND module = $%d`, f.Module)
+	}
+	if f.Action != "" {
+		addMulti(` AND action = $%d`, f.Action)
+	}
+	if f.Result != nil {
+		addMulti(` AND result = $%d`, *f.Result)
+	}
+	if f.Target != "" {
+		kw := "%" + f.Target + "%"
+		addMulti(` AND (target_type ILIKE $%d OR target_id ILIKE $%d)`, kw, kw)
+	}
+	if f.StartTime != "" {
+		addMulti(` AND created_at >= $%d`, f.StartTime)
+	}
+	if f.EndTime != "" {
+		addMulti(` AND created_at <= $%d`, f.EndTime)
+	}
+	return strings.Join(conds, ""), args
+}
+
 func (r *Repository) ListAuditLogs(ctx context.Context, page, size int32) ([]*AuditLog, error) {
+	return r.ListAuditLogsFiltered(ctx, page, size, AuditFilter{})
+}
+
+// ListAuditLogsFiltered 按过滤条件分页查询审计日志。
+func (r *Repository) ListAuditLogsFiltered(ctx context.Context, page, size int32, f AuditFilter) ([]*AuditLog, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -337,10 +454,14 @@ func (r *Repository) ListAuditLogs(ctx context.Context, page, size int32) ([]*Au
 		page = 1_000_000
 	} // FINDING-012: 防 int32 溢出
 	offset := (page - 1) * size
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, operator_id, operator_name, operator_role, module, action, target_type, target_id,
+	where, args := auditWhere(f)
+	args = append(args, size, offset)
+	limitIdx, offsetIdx := len(args)-1, len(args)
+	query := `SELECT id, operator_id, operator_name, operator_role, module, action, target_type, target_id,
 		        request_method, request_uri, client_ip, user_agent, result, message, detail, created_at
-		 FROM audit_logs ORDER BY created_at DESC LIMIT $1 OFFSET $2`, size, offset)
+		 FROM audit_logs WHERE ` + where +
+		fmt.Sprintf(` ORDER BY created_at DESC LIMIT $%d OFFSET $%d`, limitIdx, offsetIdx)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -354,6 +475,14 @@ func (r *Repository) ListAuditLogs(ctx context.Context, page, size int32) ([]*Au
 		list = append(list, l)
 	}
 	return list, nil
+}
+
+// CountAuditLogs 按同样的过滤条件统计总数（用于分页 total）。
+func (r *Repository) CountAuditLogs(ctx context.Context, f AuditFilter) (int64, error) {
+	where, args := auditWhere(f)
+	var total int64
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_logs WHERE `+where, args...).Scan(&total)
+	return total, err
 }
 
 func (r *Repository) GetAuditLogByID(ctx context.Context, id int64) (*AuditLog, error) {
@@ -561,6 +690,14 @@ func (s *Service) ListAuditLogs(ctx context.Context, page, size int32) ([]*Audit
 	return s.repo.ListAuditLogs(ctx, page, size)
 }
 
+func (s *Service) ListAuditLogsFiltered(ctx context.Context, page, size int32, f AuditFilter) ([]*AuditLog, error) {
+	return s.repo.ListAuditLogsFiltered(ctx, page, size, f)
+}
+
+func (s *Service) CountAuditLogs(ctx context.Context, f AuditFilter) (int64, error) {
+	return s.repo.CountAuditLogs(ctx, f)
+}
+
 func (s *Service) GetAuditLogByID(ctx context.Context, id int64) (*AuditLog, error) {
 	return s.repo.GetAuditLogByID(ctx, id)
 }
@@ -686,4 +823,24 @@ func (s *Service) DeleteScheduledTask(ctx context.Context, id int64) error {
 
 func (s *Service) UpdateScheduledTaskRun(ctx context.Context, taskKey, result, message string, nextRunAt *time.Time) error {
 	return s.repo.UpdateScheduledTaskRun(ctx, taskKey, result, message, nextRunAt)
+}
+
+// UpsertIPBlacklist 封禁/更新一个 IP（幂等）。
+func (s *Repository) UpsertIPBlacklist(ctx context.Context, ip, reason string, expiresAt any, operatorID int64) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO ip_blacklist (ip, reason, created_at, expires_at, operator_id)
+		 VALUES ($1, $2, NOW(), $3, $4)
+		 ON CONFLICT (ip) DO UPDATE SET reason = EXCLUDED.reason,
+		     expires_at = EXCLUDED.expires_at, operator_id = EXCLUDED.operator_id`,
+		ip, reason, expiresAt, operatorID)
+	return err
+}
+
+// DeleteIPBlacklist 解封一个 IP。
+func (s *Repository) DeleteIPBlacklist(ctx context.Context, ip string) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM ip_blacklist WHERE ip = $1`, ip)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }

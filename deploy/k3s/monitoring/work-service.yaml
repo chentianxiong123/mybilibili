@@ -1,0 +1,13 @@
+# work 在 base 中没有 Service：metrics 暴露在 admin 端口 8090（匿名可抓）。
+# selector 与 base/backend.yaml 的 work Deployment pod labels（app: work）对齐。
+apiVersion: v1
+kind: Service
+metadata:
+  name: work
+  namespace: mybilibili
+  labels:
+    app: work
+spec:
+  selector: {app: work}
+  ports:
+    - {name: admin, port: 8090, targetPort: 8090}

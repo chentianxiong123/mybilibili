@@ -115,6 +115,11 @@ func (f *fakeAuditor) RecordAudit(ctx context.Context, operatorID int64, operato
 	return nil
 }
 
+func (f *fakeAuditor) RecordAuditWithRequest(r *http.Request, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) error {
+	f.calls++
+	return nil
+}
+
 func newUserAdminHandler(t *testing.T, perm PermChecker, auditor AuditRecorder) (*UserAdminHandler, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))

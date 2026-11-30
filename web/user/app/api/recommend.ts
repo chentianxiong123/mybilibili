@@ -2,13 +2,16 @@ import api from './client'
 
 /**
  * 推荐相关API
+ *
+ * 后端实际存在的路由只有：/recommend/related/{id}、/recommend/for-you、/recommend/hot。
+ * 下面的 *Deprecated 别名保留是为了兼容旧调用方，统一转发到真实路由；
+ * 新代码请直接调用 getRelatedVideos / getRecommendedVideos / getHotVideos。
  */
 export const recommendApi = {
   /**
    * 获取相关视频推荐
-   * @param {number} videoId - 视频ID
+   * @param {number} videoId - 稿件ID
    * @param {number} size - 返回数量，默认8
-   * @returns {Promise} 相关视频列表
    */
   getRelatedVideos: (videoId, size = 8) => {
     return api.get(`/recommend/related/${videoId}?size=${size}`)
@@ -18,7 +21,6 @@ export const recommendApi = {
    * 获取热门视频
    * @param {number} categoryId - 分类ID，不传则获取全站热门
    * @param {number} size - 返回数量，默认10
-   * @returns {Promise} 热门视频列表
    */
   getHotVideos: (categoryId, size = 10) => {
     let url = `/recommend/hot?size=${size}`
@@ -29,68 +31,30 @@ export const recommendApi = {
   },
 
   /**
-   * 获取个性化推荐视频
+   * 获取个性化推荐视频（后端按用户画像做 category/tag 召回）
    * @param {number} size - 返回数量，默认10
-   * @returns {Promise} 个性化推荐视频列表
    */
   getRecommendedVideos: (size = 10) => {
     return api.get(`/recommend/for-you?size=${size}`)
   },
 
-  /**
-   * 获取基于用户行为的推荐
-   * @param {number} size - 返回数量，默认10
-   * @returns {Promise} 推荐视频列表
-   */
-  getBehaviorBasedRecommendations: (size = 10) => {
-    return api.get(`/recommend/behavior?size=${size}`)
-  },
+  /** @deprecated 后端无 /recommend/behavior，改用 getRecommendedVideos（for-you 已消费画像）。 */
+  getBehaviorBasedRecommendations: (size = 10) => recommendApi.getRecommendedVideos(size),
 
-  /**
-   * 获取协同过滤推荐
-   * @param {number} size - 返回数量，默认10
-   * @returns {Promise} 推荐视频列表
-   */
-  getCollaborativeRecommendations: (size = 10) => {
-    return api.get(`/recommend/collaborative?size=${size}`)
-  },
+  /** @deprecated 后端无 /recommend/collaborative（未实现协同过滤），改用 getRecommendedVideos。 */
+  getCollaborativeRecommendations: (size = 10) => recommendApi.getRecommendedVideos(size),
 
-  /**
-   * 获取内容相似推荐
-   * @param {number} videoId - 视频ID
-   * @param {number} size - 返回数量，默认8
-   * @returns {Promise} 相似内容视频列表
-   */
-  getContentBasedRecommendations: (videoId, size = 8) => {
-    return api.get(`/recommend/content/${videoId}?size=${size}`)
-  },
+  /** @deprecated 后端无 /recommend/content/{id}，改用 getRelatedVideos（related 已按分类/标签召回）。 */
+  getContentBasedRecommendations: (videoId, size = 8) => recommendApi.getRelatedVideos(videoId, size),
 
-  /**
-   * 获取猜你喜欢
-   * @param {number} size - 返回数量，默认12
-   * @returns {Promise} 猜你喜欢视频列表
-   */
-  getGuessYouLike: (size = 12) => {
-    return api.get(`/recommend/guess-you-like?size=${size}`)
-  },
+  /** @deprecated 后端无 /recommend/guess-you-like，改用 getRecommendedVideos。 */
+  getGuessYouLike: (size = 12) => recommendApi.getRecommendedVideos(size),
 
-  /**
-   * 获取实时热门
-   * @param {number} size - 返回数量，默认10
-   * @returns {Promise} 实时热门视频列表
-   */
-  getRealtimeHot: (size = 10) => {
-    return api.get(`/recommend/realtime-hot?size=${size}`)
-  },
+  /** @deprecated 后端无 /recommend/realtime-hot，改用 getHotVideos。 */
+  getRealtimeHot: (size = 10) => recommendApi.getHotVideos(null, size),
 
-  /**
-   * 获取分类热门
-   * @param {number} size - 每个分类返回数量，默认5
-   * @returns {Promise} 各分类热门视频
-   */
-  getCategoryHot: (size = 5) => {
-    return api.get(`/recommend/category-hot?size=${size}`)
-  }
+  /** @deprecated 后端无 /recommend/category-hot，改用 getHotVideos(categoryId)。 */
+  getCategoryHot: (size = 5) => recommendApi.getHotVideos(null, size)
 }
 
 export default recommendApi

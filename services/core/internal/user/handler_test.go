@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,11 @@ func userRow(uid int64, username, password, nickname string, status int32) *sqlm
 		0, 0, 0,
 		status, 0, 0, time.Now(), time.Now(),
 	)
+}
+
+func TestMain(m *testing.M) {
+	_ = os.Setenv("CAPTCHA_DISABLED", "true")
+	os.Exit(m.Run())
 }
 
 func TestHandleRegister_200(t *testing.T) {

@@ -50,7 +50,9 @@ spec:
           configMap:
             name: prometheus-rules
         - name: data
-          emptyDir: {}
+          # TSDB 落 PVC（prometheus-pvc.yaml），避免 Pod 重启丢历史数据；
+          # retention 仍由 --storage.tsdb.retention.time=7d 控制。
+          persistentVolumeClaim: {claimName: prometheus-data}
 ---
 apiVersion: v1
 kind: Service

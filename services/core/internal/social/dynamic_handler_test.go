@@ -21,6 +21,9 @@ func newMockSocialHandler(t *testing.T) (*SocialHandler, sqlmock.Sqlmock) {
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp), sqlmock.ValueConverterOption(argConverter{}))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
+	// 全局共享的画像 recorder 由 InteractionService 注入；handler 测试默认不启用。
+	setWatchRecorder(nil)
+	t.Cleanup(func() { setWatchRecorder(nil) })
 
 	followSvc := NewFollowService(NewFollowRepository(db))
 	dynamicSvc := NewDynamicService(NewDynamicRepository(db))

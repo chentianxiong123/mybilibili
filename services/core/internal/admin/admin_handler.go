@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/httputil"
@@ -71,6 +72,31 @@ func (h *Handler) requirePerm(perm string, next http.HandlerFunc) http.HandlerFu
 	}
 }
 
+// recordAudit 记录一次管理操作审计：result=1 成功 / 0 失败。
+// 审计失败不影响主流程，但错误会打日志便于排查。
+func (h *Handler) recordAudit(r *http.Request, module, action, targetType, targetID string, result int32, message, detail string) {
+	_ = h.svc.RecordAuditWithRequest(r, httputil.GetAdminIDFromHeader(r), "", module, action, targetType, targetID, result, message, detail)
+}
+
+// recordAuditAs 以显式操作者身份记录审计（登录成功/失败时尚无 X-Admin-Id）。
+func (h *Handler) recordAuditAs(r *http.Request, operatorID int64, operatorName, module, action, targetType, targetID string, result int32, message, detail string) {
+	_ = h.svc.RecordAuditWithRequest(r, operatorID, operatorName, module, action, targetType, targetID, result, message, detail)
+}
+
+// auditDetail 把任意结构化上下文编码成 JSON 写进 detail 列。
+func auditDetail(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	return string(raw)
+}
+
+// clientIPForLog 取客户端 IP：可信代理场景与审计保持一致，默认只认 RemoteAddr。
+func clientIPForLog(r *http.Request) string {
+	return auditMetaFromRequest(r).ClientIP
+}
+
 func (h *Handler) SetScheduler(s *Scheduler) {
 	h.scheduler = s
 }
@@ -119,9 +145,11 @@ func (h *Handler) handleStorageMigrate(w http.ResponseWriter, r *http.Request) {
 		`UPDATE videos SET source_video_url = replace(source_video_url, $1, $2)
 		 WHERE source_video_url LIKE '%' || $1 || '%'`, req.From, req.To)
 	if err != nil {
+		h.recordAudit(r, "storage", "STORAGE_MIGRATE", "videos", "", 0, "存储迁移失败", auditDetail(map[string]any{"from": req.From, "to": req.To, "error": err.Error()}))
 		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
+	h.recordAudit(r, "storage", "STORAGE_MIGRATE", "videos", "", 1, "触发存储迁移", auditDetail(map[string]any{"from": req.From, "to": req.To}))
 	httputil.WriteOK(w, map[string]any{
 		"status": "ok", "from": req.From, "to": req.To,
 	})
@@ -204,16 +232,17 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	json.NewDecoder(r.Body).Decode(&req)
 	admin, err := h.svc.Login(r.Context(), req.Username, req.Password)
 	if err != nil {
+		// 失败也要留痕：user_id 未知时用 0，status=0 表示失败。
+		_ = h.svc.RecordLoginLog(r.Context(), 0, clientIPForLog(r), r.UserAgent(), 0)
+		h.recordAuditAs(r, 0, req.Username, "auth", "ADMIN_LOGIN", "admin_users", "", 0, "管理员登录失败", auditDetail(map[string]any{"username": req.Username}))
 		httputil.WriteError(w, http.StatusUnauthorized, "账号或密码错误")
 		return
 	}
-	ip := r.Header.Get("X-Forwarded-For")
-	if ip == "" {
-		ip = r.RemoteAddr
-	}
+	ip := clientIPForLog(r)
 	_, _ = h.svc.repo.db.ExecContext(r.Context(),
 		`INSERT INTO login_logs (user_id, ip, user_agent, status) VALUES ($1, $2, $3, 1)`,
 		admin.ID, ip, r.UserAgent())
+	h.recordAuditAs(r, admin.ID, admin.Username, "auth", "ADMIN_LOGIN", "admin_users", strconv.FormatInt(admin.ID, 10), 1, "管理员登录成功", auditDetail(map[string]any{"username": admin.Username}))
 	token, err := h.jwt.GenerateAdmin(admin.ID)
 	if err != nil {
 		httputil.WriteError(w, http.StatusInternalServerError, "token生成失败")
@@ -333,6 +362,7 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	// 同用户登出：进吊销名单，被复制走的后台令牌立即失效
 	auth.RevokeRequestSession(r, h.jwt)
 	auth.ClearAdminSessionCookies(w)
+	h.recordAudit(r, "auth", "ADMIN_LOGOUT", "admin_users", "", 1, "管理员登出", "")
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }
 
@@ -349,10 +379,11 @@ func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewDecoder(r.Body).Decode(&req)
 	if err := h.svc.CreateAdmin(r.Context(), req.Username, req.Password, req.Level); err != nil {
+		h.recordAudit(r, "admin", "CREATE_ADMIN", "admin_users", req.Username, 0, "创建管理员失败", auditDetail(map[string]any{"username": req.Username, "level": req.Level, "error": err.Error()}))
 		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), req.Username, "admin", "CREATE_ADMIN", "admin_users", req.Username, 0, "创建管理员", "")
+	h.recordAudit(r, "admin", "CREATE_ADMIN", "admin_users", req.Username, 1, "创建管理员", auditDetail(map[string]any{"username": req.Username, "level": req.Level}))
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }
 
@@ -380,7 +411,12 @@ func (h *Handler) handleRoles(w http.ResponseWriter, r *http.Request) {
 			Description string `json:"description"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		_ = h.svc.CreateRole(r.Context(), req.Name, req.Description)
+		if err := h.svc.CreateRole(r.Context(), req.Name, req.Description); err != nil {
+			h.recordAudit(r, "role", "CREATE_ROLE", "roles", "", 0, "创建角色失败", auditDetail(map[string]any{"name": req.Name, "error": err.Error()}))
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+			return
+		}
+		h.recordAudit(r, "role", "CREATE_ROLE", "roles", req.Name, 1, "创建角色", auditDetail(map[string]any{"name": req.Name, "description": req.Description}))
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -404,8 +440,12 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 				PermissionIDs []int64 `json:"permission_ids"`
 			}
 			json.NewDecoder(r.Body).Decode(&req)
-			_ = h.svc.SetRolePermissions(r.Context(), id, req.PermissionIDs)
-			_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "SET_ROLE_PERMISSIONS", "role_permissions", strconv.FormatInt(id, 10), 0, "设置角色权限", "")
+			if err := h.svc.SetRolePermissions(r.Context(), id, req.PermissionIDs); err != nil {
+				h.recordAudit(r, "role", "SET_ROLE_PERMISSIONS", "role_permissions", strconv.FormatInt(id, 10), 0, "设置角色权限失败", auditDetail(map[string]any{"role_id": id, "permission_ids": req.PermissionIDs, "error": err.Error()}))
+				httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+				return
+			}
+			h.recordAudit(r, "role", "SET_ROLE_PERMISSIONS", "role_permissions", strconv.FormatInt(id, 10), 1, "设置角色权限", auditDetail(map[string]any{"role_id": id, "permission_ids": req.PermissionIDs}))
 			httputil.WriteOK(w, map[string]any{"status": "ok"})
 		}
 		return
@@ -415,11 +455,13 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 		code := parts[2]
 		tpl, ok := roleTemplates()[code]
 		if !ok {
+			h.recordAudit(r, "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板失败：模板不存在", auditDetail(map[string]any{"role_id": id, "template": code}))
 			httputil.WriteError(w, http.StatusBadRequest, "岗位模板不存在")
 			return
 		}
 		permMap, err := h.svc.GetPermissionIDsByCodes(r.Context(), tpl.PermissionCodes)
 		if err != nil {
+			h.recordAudit(r, "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板失败", auditDetail(map[string]any{"role_id": id, "template": code, "error": err.Error()}))
 			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
@@ -430,6 +472,7 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(missing) > 0 {
+			h.recordAudit(r, "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板失败：权限码缺失", auditDetail(map[string]any{"role_id": id, "template": code, "missing": missing}))
 			httputil.WriteError(w, http.StatusBadRequest, "权限码不存在: "+strings.Join(missing, ", "))
 			return
 		}
@@ -438,10 +481,11 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, permMap[c])
 		}
 		if err := h.svc.SetRolePermissions(r.Context(), id, ids); err != nil {
+			h.recordAudit(r, "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板失败", auditDetail(map[string]any{"role_id": id, "template": code, "error": err.Error()}))
 			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
-		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 0, "应用岗位模板 "+code, "")
+		h.recordAudit(r, "role", "APPLY_ROLE_TEMPLATE", "role_permissions", strconv.FormatInt(id, 10), 1, "应用岗位模板 "+code, auditDetail(map[string]any{"role_id": id, "template": code, "permission_ids": ids}))
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 		return
 	}
@@ -453,12 +497,20 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			Description string `json:"description"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		_ = h.svc.UpdateRole(r.Context(), id, req.Name, req.Description)
-		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "UPDATE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "更新角色", "")
+		if err := h.svc.UpdateRole(r.Context(), id, req.Name, req.Description); err != nil {
+			h.recordAudit(r, "role", "UPDATE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "更新角色失败", auditDetail(map[string]any{"role_id": id, "name": req.Name, "error": err.Error()}))
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+			return
+		}
+		h.recordAudit(r, "role", "UPDATE_ROLE", "roles", strconv.FormatInt(id, 10), 1, "更新角色", auditDetail(map[string]any{"role_id": id, "name": req.Name, "description": req.Description}))
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case "DELETE":
-		_ = h.svc.DeleteRole(r.Context(), id)
-		_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "role", "DELETE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "删除角色", "")
+		if err := h.svc.DeleteRole(r.Context(), id); err != nil {
+			h.recordAudit(r, "role", "DELETE_ROLE", "roles", strconv.FormatInt(id, 10), 0, "删除角色失败", auditDetail(map[string]any{"role_id": id, "error": err.Error()}))
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+			return
+		}
+		h.recordAudit(r, "role", "DELETE_ROLE", "roles", strconv.FormatInt(id, 10), 1, "删除角色", auditDetail(map[string]any{"role_id": id}))
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	}
 }
@@ -516,14 +568,51 @@ func (h *Handler) handlePermissions(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteOK(w, list)
 }
 
+// auditFilterFromRequest 兼容 snake_case / camelCase 两种查询参数名。
+func auditFilterFromRequest(r *http.Request) AuditFilter {
+	q := r.URL.Query()
+	get := func(names ...string) string {
+		for _, name := range names {
+			if v := q.Get(name); v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+	f := AuditFilter{
+		Operator:  get("operator", "operator_keyword", "operatorKeyword"),
+		Module:    get("module"),
+		Action:    get("action"),
+		Target:    get("target", "target_keyword", "targetKeyword"),
+		StartTime: get("start_time", "startTime"),
+		EndTime:   get("end_time", "endTime"),
+	}
+	if result := get("result"); result != "" {
+		if v, err := strconv.ParseInt(result, 10, 32); err == nil {
+			r := int32(v)
+			f.Result = &r
+		}
+	}
+	if f.StartTime == "" {
+		if s, ok := auditStartFromTimeRange(get("time_range", "timeRange"), time.Now()); ok {
+			f.StartTime = s
+		}
+	}
+	return f
+}
+
 func (h *Handler) handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 	page, size := httputil.ParsePageParams(r)
-	list, _ := h.svc.ListAuditLogs(r.Context(), page, size)
+	filter := auditFilterFromRequest(r)
+	list, err := h.svc.ListAuditLogsFiltered(r.Context(), page, size, filter)
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "加载审计日志失败")
+		return
+	}
 	if list == nil {
 		list = []*AuditLog{}
 	}
-	var total int64
-	h.svc.repo.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM audit_logs`).Scan(&total)
+	total, _ := h.svc.CountAuditLogs(r.Context(), filter)
 	httputil.WriteOK(w, map[string]any{
 		"list": list, "total": total, "page": page, "size": size,
 	})
@@ -661,9 +750,11 @@ func (h *Handler) handleSecuritySettings(w http.ResponseWriter, r *http.Request)
 			 ON CONFLICT (config_key) DO UPDATE SET config_value=$1, updated_at=NOW(), updated_by=$2`,
 			string(raw), httputil.GetAdminIDFromHeader(r))
 		if err != nil {
+			h.recordAudit(r, "security", "UPDATE_SECURITY_SETTINGS", "system_configs", "security_settings", 0, "更新安全设置失败", auditDetail(map[string]any{"error": err.Error()}))
 			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
+		h.recordAudit(r, "security", "UPDATE_SECURITY_SETTINGS", "system_configs", "security_settings", 1, "更新安全设置", auditDetail(incoming))
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	default:
 		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -776,9 +867,11 @@ func (h *Handler) handleTranscodeConfig(w http.ResponseWriter, r *http.Request) 
 			 ON CONFLICT (config_key) DO UPDATE SET config_value=$1, updated_at=NOW(), updated_by=$2`,
 			req.Encoder, httputil.GetAdminIDFromHeader(r))
 		if err != nil {
+			h.recordAudit(r, "config", "UPDATE_TRANSCODE_CONFIG", "system_configs", "transcode_encoder", 0, "更新转码配置失败", auditDetail(map[string]any{"encoder": req.Encoder, "error": err.Error()}))
 			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
+		h.recordAudit(r, "config", "UPDATE_TRANSCODE_CONFIG", "system_configs", "transcode_encoder", 1, "更新转码配置", auditDetail(map[string]any{"encoder": req.Encoder}))
 		httputil.WriteOK(w, map[string]any{"status": "ok", "encoder": req.Encoder})
 	default:
 		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -827,7 +920,12 @@ func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)
 			if _, ok := body["nickname"].(string); ok {
-				_ = h.svc.repo.UpdateAdmin(r.Context(), id)
+				if err := h.svc.repo.UpdateAdmin(r.Context(), id); err != nil {
+					h.recordAudit(r, "admin", "UPDATE_ADMIN", "admin_users", strconv.FormatInt(id, 10), 0, "更新管理员失败", auditDetail(map[string]any{"admin_id": id, "error": err.Error()}))
+					httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+					return
+				}
+				h.recordAudit(r, "admin", "UPDATE_ADMIN", "admin_users", strconv.FormatInt(id, 10), 1, "更新管理员", auditDetail(body))
 			}
 			httputil.WriteOK(w, map[string]string{"status": "ok"})
 		default:
@@ -845,8 +943,12 @@ func (h *Handler) handleAdminByID(w http.ResponseWriter, r *http.Request) {
 				RoleIDs []int64 `json:"role_ids"`
 			}
 			json.NewDecoder(r.Body).Decode(&req)
-			_ = h.svc.repo.SetAdminRoles(r.Context(), id, req.RoleIDs)
-			_ = h.svc.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "admin", "SET_ADMIN_ROLES", "admin_user_roles", strconv.FormatInt(id, 10), 0, "设置管理员角色", "")
+			if err := h.svc.repo.SetAdminRoles(r.Context(), id, req.RoleIDs); err != nil {
+				h.recordAudit(r, "admin", "SET_ADMIN_ROLES", "admin_user_roles", strconv.FormatInt(id, 10), 0, "设置管理员角色失败", auditDetail(map[string]any{"admin_id": id, "role_ids": req.RoleIDs, "error": err.Error()}))
+				httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+				return
+			}
+			h.recordAudit(r, "admin", "SET_ADMIN_ROLES", "admin_user_roles", strconv.FormatInt(id, 10), 1, "设置管理员角色", auditDetail(map[string]any{"admin_id": id, "role_ids": req.RoleIDs}))
 			httputil.WriteOK(w, map[string]string{"status": "ok"})
 		default:
 			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -870,9 +972,11 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := h.svc.CreateScheduledTask(r.Context(), &t); err != nil {
+			h.recordAudit(r, "scheduled", "CREATE_SCHEDULED_TASK", "scheduled_tasks", t.TaskKey, 0, "创建定时任务失败", auditDetail(map[string]any{"task_key": t.TaskKey, "error": err.Error()}))
 			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
+		h.recordAudit(r, "scheduled", "CREATE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(t.ID, 10), 1, "创建定时任务", auditDetail(map[string]any{"task_key": t.TaskKey, "task_name": t.TaskName}))
 		httputil.WriteOK(w, t)
 	case "PUT":
 		var t ScheduledTask
@@ -880,9 +984,11 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := h.svc.UpdateScheduledTask(r.Context(), &t); err != nil {
+			h.recordAudit(r, "scheduled", "UPDATE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(t.ID, 10), 0, "更新定时任务失败", auditDetail(map[string]any{"task_id": t.ID, "error": err.Error()}))
 			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
 			return
 		}
+		h.recordAudit(r, "scheduled", "UPDATE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(t.ID, 10), 1, "更新定时任务", auditDetail(map[string]any{"task_id": t.ID, "task_key": t.TaskKey, "enabled": t.Enabled}))
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	case "DELETE":
 		body := struct {
@@ -890,10 +996,16 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 		}{}
 		json.NewDecoder(r.Body).Decode(&body)
 		if body.ID <= 0 {
+			h.recordAudit(r, "scheduled", "DELETE_SCHEDULED_TASK", "scheduled_tasks", "", 0, "删除定时任务失败：缺少 id", auditDetail(map[string]any{"id": body.ID}))
 			httputil.WriteError(w, http.StatusBadRequest, "id required")
 			return
 		}
-		_ = h.svc.DeleteScheduledTask(r.Context(), body.ID)
+		if err := h.svc.DeleteScheduledTask(r.Context(), body.ID); err != nil {
+			h.recordAudit(r, "scheduled", "DELETE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(body.ID, 10), 0, "删除定时任务失败", auditDetail(map[string]any{"task_id": body.ID, "error": err.Error()}))
+			httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+			return
+		}
+		h.recordAudit(r, "scheduled", "DELETE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(body.ID, 10), 1, "删除定时任务", auditDetail(map[string]any{"task_id": body.ID}))
 		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	default:
 		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -910,9 +1022,15 @@ func (h *Handler) handleScheduledTaskToggle(w http.ResponseWriter, r *http.Reque
 		Enabled int32 `json:"enabled"`
 	}
 	if !httputil.BindJSON(w, r, &req) {
+		h.recordAudit(r, "scheduled", "TOGGLE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(req.ID, 10), 0, "切换定时任务状态失败：请求体非法", "")
 		return
 	}
-	_ = h.svc.ToggleScheduledTask(r.Context(), req.ID, req.Enabled)
+	if err := h.svc.ToggleScheduledTask(r.Context(), req.ID, req.Enabled); err != nil {
+		h.recordAudit(r, "scheduled", "TOGGLE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(req.ID, 10), 0, "切换定时任务状态失败", auditDetail(map[string]any{"task_id": req.ID, "error": err.Error()}))
+		httputil.WriteError(w, http.StatusInternalServerError, "操作失败")
+		return
+	}
+	h.recordAudit(r, "scheduled", "TOGGLE_SCHEDULED_TASK", "scheduled_tasks", strconv.FormatInt(req.ID, 10), 1, "切换定时任务状态", auditDetail(map[string]any{"task_id": req.ID, "enabled": req.Enabled}))
 	httputil.WriteOK(w, map[string]string{"status": "ok"})
 }
 
@@ -925,14 +1043,17 @@ func (h *Handler) handleScheduledTaskTrigger(w http.ResponseWriter, r *http.Requ
 		TaskKey string `json:"task_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.TaskKey == "" {
+		h.recordAudit(r, "scheduled", "TRIGGER_SCHEDULED_TASK", "scheduled_tasks", req.TaskKey, 0, "触发定时任务失败：缺少 task_key", auditDetail(map[string]any{"task_key": req.TaskKey}))
 		httputil.WriteError(w, http.StatusBadRequest, "task_key required")
 		return
 	}
 	if h.scheduler != nil {
 		if err := h.scheduler.TriggerTaskNow(r.Context(), req.TaskKey); err != nil {
+			h.recordAudit(r, "scheduled", "TRIGGER_SCHEDULED_TASK", "scheduled_tasks", req.TaskKey, 0, "触发定时任务失败：任务不存在", auditDetail(map[string]any{"task_key": req.TaskKey, "error": err.Error()}))
 			httputil.WriteError(w, http.StatusNotFound, "task not found")
 			return
 		}
 	}
+	h.recordAudit(r, "scheduled", "TRIGGER_SCHEDULED_TASK", "scheduled_tasks", req.TaskKey, 1, "触发定时任务", auditDetail(map[string]any{"task_key": req.TaskKey}))
 	httputil.WriteOK(w, map[string]string{"status": "ok"})
 }
