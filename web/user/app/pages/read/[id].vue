@@ -57,8 +57,8 @@
           </div>
         </div>
 
-        <!-- 正文 -->
-        <div class="opus-module-content" v-html="article.content"></div>
+        <!-- 正文：原文可能含用户注入的 HTML，先转义再只生成固定的 <br> 换行标签 -->
+        <div class="opus-module-content" v-html="safeArticleContent"></div>
 
         <!-- 底部分享 -->
         <div class="opus-module-bottom">
@@ -186,6 +186,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import { articleApi } from '@/api/article'
+import { escapeHtml } from '@/shared/utils/utils'
 import ArticleFavorite from '@/components/site/article/ArticleFavorite.vue'
 
 const route = useRoute()
@@ -217,6 +218,12 @@ let mentionTimer: any = null
 const myUid = computed(() => Number((appStore.user as any)?.uid || 0))
 const myAvatar = computed(() => (appStore.user as any)?.avatar || '')
 const isLogin = computed(() => !!appStore.isLogin)
+
+// 项目未安装 DOMPurify/isomorphic-dompurify，正文一律先转义，
+// 仅把换行还原为固定的 <br> 标签，杜绝 onerror/javascript: 等注入。
+const safeArticleContent = computed(() =>
+  escapeHtml(article.value?.content || '').replace(/\n/g, '<br>')
+)
 
 function parseId(): number {
   const m = String(route.params.id || '').match(/(\d+)/)

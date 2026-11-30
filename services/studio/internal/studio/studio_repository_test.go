@@ -57,10 +57,11 @@ func TestGetTask_Success(t *testing.T) {
 	rows := sqlmock.NewRows([]string{"id", "task_key", "task_name", "status", "progress", "message", "error_message", "created_at", "updated_at"}).
 		AddRow(42, "studio_proj_123_1700000000", "Studio Export", "RUNNING", 50, "processing", "", createdAt, updatedAt)
 
-	mock.ExpectQuery(`SELECT id, task_key, task_name, status, progress, message, error_message, created_at, updated_at`).
+	mock.ExpectQuery(`SELECT id, task_key, task_name, status, progress, message, error_message, created_at, updated_at.*WHERE id = \$1 AND operator_id = \$2`).
+		WithArgs(itoa(42), int64(7)).
 		WillReturnRows(rows)
 
-	task, err := repo.GetTask(ctx, itoa(42))
+	task, err := repo.GetTask(ctx, itoa(42), 7)
 	require.NoError(t, err)
 	require.NotNil(t, task)
 	assert.Equal(t, itoa(42), task.ID)
@@ -78,10 +79,11 @@ func TestGetTask_NotFound(t *testing.T) {
 	repo, mock := newMockRepo(t)
 	ctx := context.Background()
 
-	mock.ExpectQuery(`SELECT id, task_key, task_name, status, progress, message, error_message, created_at, updated_at`).
+	mock.ExpectQuery(`SELECT id, task_key, task_name, status, progress, message, error_message, created_at, updated_at.*WHERE id = \$1 AND operator_id = \$2`).
+		WithArgs("999", int64(7)).
 		WillReturnError(assert.AnError)
 
-	task, err := repo.GetTask(ctx, "999")
+	task, err := repo.GetTask(ctx, "999", 7)
 	assert.Error(t, err)
 	assert.Nil(t, task)
 }
@@ -90,11 +92,13 @@ func TestCancelTask_Success(t *testing.T) {
 	repo, mock := newMockRepo(t)
 	ctx := context.Background()
 
-	mock.ExpectExec(`UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = \$1 AND status = 'PENDING'`).
+	mock.ExpectExec(`UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = \$1 AND operator_id = \$2 AND status = 'PENDING'`).
+		WithArgs(itoa(42), int64(7)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	err := repo.CancelTask(ctx, itoa(42))
+	cancelled, err := repo.CancelTask(ctx, itoa(42), 7)
 	require.NoError(t, err)
+	assert.True(t, cancelled)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -102,11 +106,13 @@ func TestCancelTask_NotFound(t *testing.T) {
 	repo, mock := newMockRepo(t)
 	ctx := context.Background()
 
-	mock.ExpectExec(`UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = \$1 AND status = 'PENDING'`).
+	mock.ExpectExec(`UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = \$1 AND operator_id = \$2 AND status = 'PENDING'`).
+		WithArgs("999", int64(7)).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
-	err := repo.CancelTask(ctx, "999")
+	cancelled, err := repo.CancelTask(ctx, "999", 7)
 	assert.NoError(t, err)
+	assert.False(t, cancelled, "别人的/不存在的任务不得取消")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

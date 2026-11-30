@@ -120,7 +120,7 @@ func TestRegister_Success(t *testing.T) {
 
 	// Create: insert returning id=1
 	mock.ExpectQuery(`INSERT INTO users`).
-		WithArgs(username, sha256Hex(password), nickname, "").
+		WithArgs(username, sqlmock.AnyArg(), nickname, "").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
 
 	// UPDATE status=1
@@ -161,7 +161,7 @@ func TestRegister_DuplicateUsername(t *testing.T) {
 
 	// Create: 模拟 unique 冲突
 	mock.ExpectQuery(`INSERT INTO users`).
-		WithArgs("alice", sha256Hex("p"), "alice", "").
+		WithArgs("alice", sqlmock.AnyArg(), "alice", "").
 		WillReturnError(fmt.Errorf("pq: duplicate key value violates unique constraint"))
 
 	_, err := svc.Register(context.Background(), &pb.RegisterRequest{
@@ -185,7 +185,7 @@ func TestRegister_NicknameFallback(t *testing.T) {
 
 	// Create(user=username=bob, nickname=bob, ...)
 	mock.ExpectQuery(`INSERT INTO users`).
-		WithArgs(username, sha256Hex(password), username, "").
+		WithArgs(username, sqlmock.AnyArg(), username, "").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(2))
 
 	mock.ExpectExec(`UPDATE users SET status=1`).

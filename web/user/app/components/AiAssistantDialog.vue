@@ -3,6 +3,7 @@ import { ref, watch, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Close, Loading, MagicStick } from '@element-plus/icons-vue'
 import { aiSummaryApi } from '@/api/aiSummary.ts'
+import { escapeHtml } from '@/shared/utils/utils'
 
 const props = defineProps({
   visible: {
@@ -147,8 +148,8 @@ const copySummary = () => {
 const formatSummary = (content) => {
   if (!content) return ''
   
-  // 先处理标题，避免标题中的换行被替换
-  let formatted = content
+  // 先转义整段原文，再只生成固定的 h4/div/span/br 白名单标签
+  let formatted = escapeHtml(content)
   
   // 高亮标题（【xxx】格式）
   formatted = formatted.replace(/【([^】]+)】/g, '<h4 class="summary-title">$1</h4>')

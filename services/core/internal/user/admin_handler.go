@@ -2,9 +2,7 @@ package user
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -282,7 +280,11 @@ func (h *UserAdminHandler) handlePassword(w http.ResponseWriter, r *http.Request
 		httputil.WriteError(w, http.StatusBadRequest, "newPassword required")
 		return
 	}
-	hash := sha256hex(body.NewPassword)
+	hash, hashErr := HashPassword(body.NewPassword)
+	if hashErr != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "密码处理失败")
+		return
+	}
 	res, err := h.db.ExecContext(r.Context(),
 		`UPDATE users SET password=$1, updated_at=NOW() WHERE id=$2`, hash, id)
 	if err != nil {
@@ -297,9 +299,4 @@ func (h *UserAdminHandler) handlePassword(w http.ResponseWriter, r *http.Request
 		_ = h.auditor.RecordAudit(r.Context(), httputil.GetAdminIDFromHeader(r), "", "user", "RESET_USER_PASSWORD", "users", strconv.FormatInt(id, 10), 0, "重置用户密码", "")
 	}
 	httputil.WriteOK(w, map[string]any{"status": "ok"})
-}
-
-func sha256hex(s string) string {
-	h := sha256.Sum256([]byte(s))
-	return fmt.Sprintf("%x", h)
 }

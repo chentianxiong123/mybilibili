@@ -71,7 +71,7 @@ func main() {
 
 	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 
-	jwtSecret := config.String("JWT_SECRET", "dev-secret-change-in-production")
+	jwtSecret := auth.RequireJWTSecret()
 
 	grpcAddr := config.String("GRPC_ADDR", ":9090")
 

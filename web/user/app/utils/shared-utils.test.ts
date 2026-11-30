@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  escapeHtml,
   linkify,
   emojiText,
   highlightKeyword,
@@ -14,6 +15,33 @@ import {
   handleLevel,
   generateUUID,
 } from '@/shared/utils/utils'
+
+const XSS_PAYLOAD = '<img src=x onerror=alert(1)>'
+
+// 在 happy-dom 中真正解析结果，检查是否产生了可执行元素/事件属性，
+// 而不是简单搜索 "onerror" 字符串（转义后的纯文本里也会出现该词）。
+function hasExecutableTag(html: string): boolean {
+  const holder = document.createElement('div')
+  holder.innerHTML = html
+  return !!holder.querySelector('img, script, iframe, [onerror], [onclick], [onmouseover]')
+}
+
+describe('escapeHtml', () => {
+  it('escapes & first, then < > " and \'', () => {
+    expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;')
+  })
+
+  it('neutralizes an executable tag', () => {
+    const out = escapeHtml(XSS_PAYLOAD)
+    expect(hasExecutableTag(out)).toBe(false)
+    expect(out).toBe('&lt;img src=x onerror=alert(1)&gt;')
+  })
+
+  it('handles nullish values as empty string', () => {
+    expect(escapeHtml(null as any)).toBe('')
+    expect(escapeHtml(undefined as any)).toBe('')
+  })
+})
 
 describe('linkify', () => {
   it('returns null/undefined as-is', () => {
@@ -38,6 +66,25 @@ describe('linkify', () => {
     expect(result).toContain('https://a.com')
     expect(result).toContain('https://b.com')
   })
+
+  it('escapes stored XSS payloads instead of emitting executable tags', () => {
+    const result = linkify(`hello ${XSS_PAYLOAD} https://example.com`)!
+    expect(hasExecutableTag(result)).toBe(false)
+    expect(result).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(result).toContain('<a href="https://example.com"')
+  })
+
+  it('never turns javascript:/data: schemes into links', () => {
+    const result = linkify('javascript:alert(1) data:text/html,<script></script>')!
+    expect(result).not.toMatch(/<a\b/i)
+    expect(result).not.toMatch(/href="javascript:/i)
+  })
+
+  it('does not let a quote in user text break out of the href attribute', () => {
+    const result = linkify('https://example.com/" onmouseover="alert(1)')!
+    expect(hasExecutableTag(result)).toBe(false)
+    expect(result).not.toMatch(/<img|<script/i)
+  })
 })
 
 describe('highlightKeyword', () => {
@@ -52,6 +99,11 @@ describe('highlightKeyword', () => {
   it('is case-insensitive', () => {
     const result = highlightKeyword('ab', 'xAB')
     expect(result).toContain('<em')
+  })
+
+  it('escapes user text before inserting highlight tags', () => {
+    const result = highlightKeyword('a', XSS_PAYLOAD)
+    expect(hasExecutableTag(result)).toBe(false)
   })
 })
 
@@ -226,5 +278,21 @@ describe('emojiText', () => {
 
   it('returns text without emoji markers unchanged', () => {
     expect(emojiText('hello')).toBe('hello')
+  })
+
+  it('renders whitelisted emoji images only from the local emoji table', () => {
+    const result = emojiText('你好 [微笑]')!
+    expect(result).toContain('class="emotion-items"')
+    expect(result).toContain('/emoji/3.png')
+    expect(result).toContain('你好 ')
+  })
+
+  it('escapes stored XSS payloads and unknown [tags]', () => {
+    const result = emojiText(`[微笑] ${XSS_PAYLOAD} [not-an-emoji]`)!
+    expect(hasExecutableTag(result)).toBe(false)
+    expect(result).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(result).toContain('[not-an-emoji]')
+    // 唯一允许的 img 是我们自己生成的背景图 div，不含 onerror
+    expect(result).toContain('class="img-emoji"')
   })
 })

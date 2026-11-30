@@ -85,7 +85,7 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 		searchSvc:  searchSvc,
 		httpAddr:   config.String("HTTP_ADDR", ":8084"),
 		grpcAddr:   config.String("GRPC_ADDR", ":9084"),
-		jwtSecret:  config.String("JWT_SECRET", "dev-secret-change-in-production"),
+		jwtSecret:  auth.RequireJWTSecret(),
 	}, func() { _ = db.Close(); _ = rdb.Close() }, nil
 }
 

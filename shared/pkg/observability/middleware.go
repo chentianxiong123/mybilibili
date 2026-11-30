@@ -4,7 +4,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
-	"os"
+
+	"mybilibili/pkg/config"
 	"strings"
 	"time"
 
@@ -73,15 +74,23 @@ func Recovery() gin.HandlerFunc {
 		c.Next()
 	}
 }
+
 // CORSMiddleware 处理跨域：默认放行开发常用来源，生产由 ALLOWED_ORIGINS 精确指定。
 //
 // 与 traefik 的 CORS 不冲突：网关已处理时此中间件是幂等的，
 // 未配置网关（dev / 直连容器）时由它兜底。
 func CORSMiddleware() gin.HandlerFunc {
-	allowed := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
+	allowed := parseAllowedOrigins(config.String("ALLOWED_ORIGINS", ""))
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
-		if origin != "" && originAllowed(origin, allowed) {
+		permitted := origin != "" && originAllowed(origin, allowed)
+
+		// 安全：通配符不能与 credentials 共存——否则任意站点可携带 Cookie 跨站读写。
+		// 显式 "*" 只发通配头，不下发 Allow-Credentials。
+		if permitted && originAllowedWildcard(allowed) {
+			c.Header("Access-Control-Allow-Origin", "*")
+			c.Header("Vary", "Origin")
+		} else if permitted {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Vary", "Origin")
 			c.Header("Access-Control-Allow-Credentials", "true")
@@ -89,12 +98,27 @@ func CORSMiddleware() gin.HandlerFunc {
 			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID")
 			c.Header("Access-Control-Max-Age", "86400")
 		}
+
 		if c.Request.Method == http.MethodOptions {
+			// 预检未命中白名单直接拒绝，不给任意来源放行。
+			if !permitted {
+				c.AbortWithStatus(http.StatusForbidden)
+				return
+			}
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}
 		c.Next()
 	}
+}
+
+func originAllowedWildcard(allowed []string) bool {
+	for _, a := range allowed {
+		if a == "*" {
+			return true
+		}
+	}
+	return false
 }
 
 // parseAllowedOrigins 解析逗号分隔的允许来源；未配置时用开发默认。

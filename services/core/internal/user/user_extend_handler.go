@@ -2,7 +2,6 @@ package user
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	stderrors "errors"
@@ -350,11 +349,40 @@ func (h *UserExtendHandler) handleForgotPassword(w http.ResponseWriter, r *http.
 		Code        string `json:"code"`
 		NewPassword string `json:"newPassword"`
 	}
-	json.NewDecoder(r.Body).Decode(&req)
-	hash := sha256.Sum256([]byte(req.NewPassword))
-	_, _ = h.svc.repo.db.ExecContext(r.Context(),
-		`UPDATE users SET password = $1 WHERE email = $2`, fmt.Sprintf("%x", hash), req.Email)
-	w.Write([]byte(`{"status":"ok"}`))
+	if !httputil.BindJSON(w, r, &req) {
+		return
+	}
+	if req.Email == "" || req.Code == "" || req.NewPassword == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "email, code and newPassword required")
+		return
+	}
+
+	// 一次性邮箱验证码：校验未使用且未过期，与重置邮箱绑定。
+	var codeID int64
+	codeID, err := h.svc.repo.FindValidEmailCode(r.Context(), req.Email, req.Code)
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid or expired code")
+		return
+	}
+
+	hash, hashErr := HashPassword(req.NewPassword)
+	if hashErr != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "密码处理失败")
+		return
+	}
+	res, err := h.svc.repo.db.ExecContext(r.Context(),
+		`UPDATE users SET password = $1 WHERE email = $2`, hash, req.Email)
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "reset failed")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httputil.WriteError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	// 验证码用后即焚（无论后续是否成功，均已消费）。
+	_ = h.svc.repo.MarkEmailCodeUsed(r.Context(), codeID)
+	httputil.WriteOK(w, map[string]any{"status": "ok"})
 }
 
 func (h *UserExtendHandler) handlePinnedVideo(w http.ResponseWriter, r *http.Request) {
@@ -626,15 +654,36 @@ func (h *UserExtendHandler) handleMessageSettings(w http.ResponseWriter, r *http
 		}
 		json.NewEncoder(w).Encode(settings)
 	case "PUT":
-		var req map[string]interface{}
-		json.NewDecoder(r.Body).Decode(&req)
-		_, _ = h.svc.repo.db.ExecContext(r.Context(),
-			`INSERT INTO message_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, userID)
-		for k, v := range req {
-			_, _ = h.svc.repo.db.ExecContext(r.Context(),
-				`UPDATE message_settings SET `+k+` = $1, updated_at = NOW() WHERE user_id = $2`, v, userID)
+		uid, ok := httputil.RequireUser(w, r)
+		if !ok {
+			return
 		}
-		w.Write([]byte(`{"status":"ok"}`))
+		var req map[string]interface{}
+		if !httputil.BindJSON(w, r, &req) {
+			return
+		}
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
+			`INSERT INTO message_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, uid)
+		// 列名必须来自白名单，禁止把请求 key 拼进 SQL（SQL 注入）。
+		allowed := map[string]string{
+			"private_message_notification": "private_message_notification",
+			"reply_notification":           "reply_notification",
+			"at_notification":              "at_notification",
+			"like_notification":            "like_notification",
+			"system_notification":          "system_notification",
+		}
+		for k, v := range req {
+			col, ok := allowed[k]
+			if !ok {
+				continue // 未知字段忽略，不进 SQL
+			}
+			if _, err := h.svc.repo.db.ExecContext(r.Context(),
+				fmt.Sprintf(`UPDATE message_settings SET %s = $1, updated_at = NOW() WHERE user_id = $2`, col), v, uid); err != nil {
+				httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
+				return
+			}
+		}
+		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	}
 }
 
@@ -658,15 +707,35 @@ func (h *UserExtendHandler) handleCreatorSettings(w http.ResponseWriter, r *http
 		}
 		json.NewEncoder(w).Encode(s)
 	case "PUT":
-		var req map[string]interface{}
-		json.NewDecoder(r.Body).Decode(&req)
-		_, _ = h.svc.repo.db.ExecContext(r.Context(),
-			`INSERT INTO creator_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, userID)
-		for k, v := range req {
-			_, _ = h.svc.repo.db.ExecContext(r.Context(),
-				`UPDATE creator_settings SET `+k+` = $1, updated_at = NOW() WHERE user_id = $2`, v, userID)
+		uid, ok := httputil.RequireUser(w, r)
+		if !ok {
+			return
 		}
-		w.Write([]byte(`{"status":"ok"}`))
+		var req map[string]interface{}
+		if !httputil.BindJSON(w, r, &req) {
+			return
+		}
+		_, _ = h.svc.repo.db.ExecContext(r.Context(),
+			`INSERT INTO creator_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, uid)
+		allowed := map[string]string{
+			"default_category_id": "default_category_id",
+			"auto_publish":        "auto_publish",
+			"comment_notify":      "comment_notify",
+			"like_notify":         "like_notify",
+			"follow_notify":       "follow_notify",
+		}
+		for k, v := range req {
+			col, ok := allowed[k]
+			if !ok {
+				continue
+			}
+			if _, err := h.svc.repo.db.ExecContext(r.Context(),
+				fmt.Sprintf(`UPDATE creator_settings SET %s = $1, updated_at = NOW() WHERE user_id = $2`, col), v, uid); err != nil {
+				httputil.WriteError(w, http.StatusInternalServerError, "更新失败")
+				return
+			}
+		}
+		httputil.WriteOK(w, map[string]string{"status": "ok"})
 	}
 }
 

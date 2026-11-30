@@ -50,12 +50,14 @@ func (r *Repository) CreateTask(ctx context.Context, userID int64, projectID str
 	return t, nil
 }
 
-func (r *Repository) GetTask(ctx context.Context, taskID string) (*ExportTask, error) {
+// GetTask 只返回归属当前 uid 的任务。operation_tasks 用 operator_id 保存创建者
+// uid（schema 中没有 user_id 列），因此按 operator_id 过滤；查不到一律由上层返回 404。
+func (r *Repository) GetTask(ctx context.Context, taskID string, userID int64) (*ExportTask, error) {
 	t := &ExportTask{}
 	var id int64
 	err := r.db.QueryRowContext(ctx,
 		`SELECT id, task_key, task_name, status, progress, message, error_message, created_at, updated_at
-		 FROM operation_tasks WHERE id = $1`, taskID).Scan(&id, &t.TaskKey, &t.TaskName, &t.Status, &t.Progress, &t.Message, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt)
+		 FROM operation_tasks WHERE id = $1 AND operator_id = $2`, taskID, userID).Scan(&id, &t.TaskKey, &t.TaskName, &t.Status, &t.Progress, &t.Message, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -63,9 +65,20 @@ func (r *Repository) GetTask(ctx context.Context, taskID string) (*ExportTask, e
 	return t, nil
 }
 
-func (r *Repository) CancelTask(ctx context.Context, taskID string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = $1 AND status = 'PENDING'`, taskID)
-	return err
+// CancelTask 同样限定归属当前 uid；返回的 bool 表示是否真的命中并取消了任务，
+// 让上层对"别人的任务 / 不存在的任务"统一返回 404，不泄露存在性。
+func (r *Repository) CancelTask(ctx context.Context, taskID string, userID int64) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = $1 AND operator_id = $2 AND status = 'PENDING'`,
+		taskID, userID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 func itoa(n int64) string {
@@ -92,12 +105,12 @@ func (s *Service) CreateTask(ctx context.Context, userID int64, projectID string
 	return s.repo.CreateTask(ctx, userID, projectID)
 }
 
-func (s *Service) GetTask(ctx context.Context, taskID string) (*ExportTask, error) {
-	return s.repo.GetTask(ctx, taskID)
+func (s *Service) GetTask(ctx context.Context, taskID string, userID int64) (*ExportTask, error) {
+	return s.repo.GetTask(ctx, taskID, userID)
 }
 
-func (s *Service) CancelTask(ctx context.Context, taskID string) error {
-	return s.repo.CancelTask(ctx, taskID)
+func (s *Service) CancelTask(ctx context.Context, taskID string, userID int64) (bool, error) {
+	return s.repo.CancelTask(ctx, taskID, userID)
 }
 
 func (s *Service) UploadAsset(ctx context.Context, userID, taskID int64, assetType, filename string, reader io.Reader) (string, error) {

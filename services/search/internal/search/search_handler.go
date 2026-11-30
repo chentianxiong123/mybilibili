@@ -92,6 +92,11 @@ func (h *Handler) handleHotIncrement(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	// 刷热搜词频是管理操作；该路径不在 AdminPathGuard 的 adminOnlyPrefixes 内，
+	// 必须在此校验管理员身份（X-Admin-Id），否则匿名可随意刷榜。
+	if _, ok := httputil.RequireAdmin(w, r); !ok {
+		return
+	}
 	if err := h.svc.IncrementHotSearch(r.Context(), readKeyword(r)); err != nil {
 		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return

@@ -93,3 +93,26 @@ func (r *Repository) ToPB(u *User) *pb.GetUserResponse {
 		CreatedAt: u.CreatedAt.Format(time.RFC3339),
 	}
 }
+
+// UpdatePasswordByID 更新用户密码（供登录后的存量哈希升级使用）。
+func (r *Repository) UpdatePasswordByID(ctx context.Context, id int64, hash string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE users SET password = $1 WHERE id = $2`, hash, id)
+	return err
+}
+
+// FindValidEmailCode 查找未使用且未过期的邮箱验证码，返回其 ID。
+func (r *Repository) FindValidEmailCode(ctx context.Context, identifier, code string) (int64, error) {
+	var id int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id FROM verification_codes
+		 WHERE identifier = $1 AND code_type = 'email_code' AND code_value = $2 AND used = 0
+		  AND expires_at > NOW() ORDER BY expires_at DESC LIMIT 1`,
+		identifier, code).Scan(&id)
+	return id, err
+}
+
+// MarkEmailCodeUsed 将验证码标记为已使用（一次性）。
+func (r *Repository) MarkEmailCodeUsed(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE verification_codes SET used = 1 WHERE id = $1`, id)
+	return err
+}

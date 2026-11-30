@@ -76,7 +76,7 @@ func TestHandleRegister_200(t *testing.T) {
 		WithArgs("Newbie").
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery(`INSERT INTO users`).
-		WithArgs("newbie", sha256Hex("secret"), "Newbie", "").
+		WithArgs("newbie", sqlmock.AnyArg(), "Newbie", "").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(11))
 	mock.ExpectExec(`UPDATE users SET status=1`).
 		WithArgs(11).
@@ -801,7 +801,15 @@ func TestHandleForgotPassword_200(t *testing.T) {
 	mux := http.NewServeMux()
 	h.Register(mux)
 
+	// 一次性验证码必须先校验通过
+	mock.ExpectQuery(`SELECT id FROM verification_codes`).
+		WithArgs(sqlmock.AnyArg(), "123456").
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(77))
 	mock.ExpectExec(`UPDATE users SET password`).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`UPDATE verification_codes SET used = 1`).
+		WithArgs(int64(77)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	body := map[string]string{"email": "a@b.com", "code": "123456", "newPassword": "newpwd"}

@@ -6,6 +6,7 @@ import LevelBadge from '@/components/LevelBadge.vue'
 import UserFloatCard from '@/components/UserFloatCard.vue'
 import { CircleCheck, CircleClose } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { escapeHtml } from '@/shared/utils/utils'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -77,11 +78,14 @@ const formatDate = dateStr => {
 
 const formatContentWithAtLinks = content => {
   if (!content) return ''
+  // 先转义整段原文，再只针对 @昵称 生成固定的白名单 <a> 标签。
+  // 昵称限定为中日文/字母/数字/下划线，且 href 再经过 encodeURIComponent + escapeHtml，
+  // 用户输入无法进入标签属性或引入脚本。
   const atRegex = /@([\u4e00-\u9fa5a-zA-Z0-9_]+)/g
-  return content.replace(
-    atRegex,
-    '<a href="javascript:void(0)" class="user-link" onclick="window.open(\'/profile/\' + this.textContent.substring(1) + \'/home\', \'_blank\')">@$1</a>'
-  )
+  return escapeHtml(content).replace(atRegex, (_match, name) => {
+    const href = escapeHtml(`/profile/${encodeURIComponent(name)}/home`)
+    return `<a href="${href}" class="user-link" target="_blank" rel="noopener noreferrer">@${escapeHtml(name)}</a>`
+  })
 }
 
 const goToAuthor = authorId => {

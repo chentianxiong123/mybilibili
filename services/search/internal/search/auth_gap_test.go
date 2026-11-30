@@ -30,19 +30,17 @@ func anonRequest(method, path, body string) *http.Request {
 	return req
 }
 
-// FINDING A3: POST /api/v1/search/hot/increment is an unauthenticated mutation.
-// handleHotIncrement (search_handler.go:90-97) has no RequireUser / admin check
-// and the path is not protected by AdminPathGuard (not /admin/, not in the
-// adminOnlyPrefixes list; require_admin.go explicitly leaves it anonymous for
-// the web search page). Any anonymous caller can inflate hot-search scores.
-func TestAuthGap_HotIncrement_AnonymousReachable(t *testing.T) {
-	h, _ := newTestHandler(t) // hotRepo nil => handler no-op but still 200
+// FINDING A3（已修复）：POST /api/v1/search/hot/increment 曾是匿名可写的刷榜入口。
+// handleHotIncrement 现在在方法检查后调用 httputil.RequireAdmin；该路径虽然不在
+// AdminPathGuard 的 adminOnlyPrefixes 内，handler 内也已强制校验 X-Admin-Id。
+func TestAuthGap_HotIncrement_AnonymousRejected(t *testing.T) {
+	h, _ := newTestHandler(t) // hotRepo nil => 通过鉴权后是 no-op，但匿名必须在鉴权处被拦下
 	rr := httptest.NewRecorder()
 
 	realMux(h).ServeHTTP(rr, anonRequest(http.MethodPost, "/api/v1/search/hot/increment", `{"keyword":"golang"}`))
 
-	// A properly enforced auth boundary would 401. Observed 200 => reachable.
-	assert.Equal(t, http.StatusOK, rr.Code, "unauthenticated POST /search/hot/increment must NOT return 200")
+	assert.Equal(t, http.StatusUnauthorized, rr.Code,
+		"匿名 POST /search/hot/increment 必须 401（RequireAdmin），不得刷热搜词频")
 }
 
 // FINDING A4: POST /api/v1/search/hot/clean-expired is an unauthenticated

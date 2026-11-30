@@ -259,12 +259,12 @@ func TestUserAdminHandler_handlePassword(t *testing.T) {
 	w = doRequest(t, muxForUserAdmin(h), "PUT", "/api/v1/user/admin/1/password", map[string]interface{}{"newPassword": ""}, map[string]string{"X-Admin-Id": "1"})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
-	mock.ExpectExec(`UPDATE users SET password=\$1, updated_at=NOW\(\) WHERE id=\$2`).WithArgs(sha256hex("newpass"), int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`UPDATE users SET password=\$1, updated_at=NOW\(\) WHERE id=\$2`).WithArgs(sqlmock.AnyArg(), int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
 	w = doRequest(t, muxForUserAdmin(h), "PUT", "/api/v1/user/admin/1/password", map[string]interface{}{"newPassword": "newpass"}, map[string]string{"X-Admin-Id": "1"})
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, 1, auditor.calls)
 
-	mock.ExpectExec(`UPDATE users SET password=\$1`).WithArgs(sha256hex("x"), int64(1)).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`UPDATE users SET password=\$1`).WithArgs(sqlmock.AnyArg(), int64(1)).WillReturnResult(sqlmock.NewResult(0, 0))
 	w = doRequest(t, muxForUserAdmin(h), "PUT", "/api/v1/user/admin/1/password", map[string]interface{}{"newPassword": "x"}, map[string]string{"X-Admin-Id": "1"})
 	assert.Equal(t, http.StatusNotFound, w.Code)
 

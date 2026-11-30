@@ -3,8 +3,9 @@ package main
 import (
 	"database/sql"
 	"fmt"
-	_ "github.com/lib/pq"
 	"mybilibili/bili-proxy/internal/importer"
+
+	_ "github.com/lib/pq"
 )
 
 func main() {

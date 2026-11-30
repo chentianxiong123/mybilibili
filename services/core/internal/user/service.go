@@ -2,7 +2,6 @@ package user
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	stderrors "errors"
 	"fmt"
@@ -36,10 +35,13 @@ func (s *Service) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Re
 		return nil, errors.ErrInvalidArgument("username and password required")
 	}
 
-	hash := sha256.Sum256([]byte(req.Password))
+	hash, err := HashPassword(req.Password)
+	if err != nil {
+		return nil, errors.ErrInternal("password hashing failed")
+	}
 	user := &User{
 		Username: req.Username,
-		Password: fmt.Sprintf("%x", hash),
+		Password: hash,
 		Nickname: req.Nickname,
 		Email:    req.Email,
 	}
@@ -92,10 +94,16 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 		}
 	}
 
-	hash := sha256.Sum256([]byte(req.Password))
-	if fmt.Sprintf("%x", hash) != user.Password {
+	ok, needUpgrade := VerifyPassword(user.Password, req.Password)
+	if !ok {
 		_ = s.recordLoginFailure(ctx, user.ID)
 		return nil, errors.ErrUnauthenticated("invalid password")
+	}
+	// 存量 sha256 用户：登录成功后静默升级为 bcrypt（失败不影响本次登录）。
+	if needUpgrade {
+		if upgraded, err := HashPassword(req.Password); err == nil {
+			_ = s.repo.UpdatePasswordByID(ctx, user.ID, upgraded)
+		}
 	}
 
 	if s.cacheStore != nil {

@@ -698,8 +698,8 @@ func TestHandleCustomer_Reply(t *testing.T) {
 
 	mux := http.NewServeMux()
 	h.Register(mux)
-	rr := doAI(t, mux, http.MethodPost, "/api/v1/ai/customer/1/reply",
-		`{"content":"您好，请问有什么可以帮助您？"}`)
+	rr := doAIAdmin(t, mux, http.MethodPost, "/api/v1/ai/customer/1/reply",
+		`{"content":"您好，请问有什么可以帮助您？"}`, true)
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
 		Code int                    `json:"code"`
@@ -717,8 +717,8 @@ func TestHandleCustomer_Reply_EmptyContent(t *testing.T) {
 
 	mux := http.NewServeMux()
 	h.Register(mux)
-	rr := doAI(t, mux, http.MethodPost, "/api/v1/ai/customer/1/reply",
-		`{"content":""}`)
+	rr := doAIAdmin(t, mux, http.MethodPost, "/api/v1/ai/customer/1/reply",
+		`{"content":""}`, true)
 	assert.Equal(t, http.StatusBadRequest, rr.Code)
 	var resp map[string]interface{}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -733,7 +733,7 @@ func TestHandleCustomer_Resolve(t *testing.T) {
 
 	mux := http.NewServeMux()
 	h.Register(mux)
-	rr := doAI(t, mux, http.MethodPost, "/api/v1/ai/customer/1/resolve", "")
+	rr := doAIAdmin(t, mux, http.MethodPost, "/api/v1/ai/customer/1/resolve", "", true)
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
 		Code int                    `json:"code"`

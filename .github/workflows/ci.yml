@@ -54,6 +54,8 @@ test:
       run: bash ./scripts/resp-gate.sh
     - name: 配置规范化门禁（cmd 裸 os.Getenv）
       run: bash ./scripts/config-gate.sh
+    - name: 安全门禁（gosec + 攻击载荷回归测试）
+      run: bash ./scripts/security-gate.sh
 
     # ---------- Lint 门禁 ----------
     # 多 module 仓库：根目录无 go.mod，必须逐模块跑（根目录跑会报

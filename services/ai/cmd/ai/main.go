@@ -265,7 +265,7 @@ func main() {
 
 // newJWT 构造验签器。secret 与 core 保持一致，缺失时回退开发默认值。
 func newJWT() *auth.JWT {
-	secret := config.String("JWT_SECRET", "dev-secret-change-in-production")
+	secret := auth.RequireJWTSecret()
 	return auth.NewJWT(secret)
 }
 

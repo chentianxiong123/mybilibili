@@ -324,6 +324,13 @@ func (h *Handler) handleCustomer(w http.ResponseWriter, r *http.Request) {
 		msgs, _ := h.svc.GetSessionMessages(r.Context(), sessionID)
 		httputil.WriteOK(w, msgs)
 	case len(parts) >= 2 && parts[1] == "reply" && r.Method == "POST":
+		// 客服回复是管理操作：getAdminID 只认 X-Admin-Id，为 0 说明匿名/普通用户。
+		// 该路径不在 AdminPathGuard 覆盖范围，必须在此自行校验，否则任何人都能插入回复。
+		adminID := getAdminID(r)
+		if adminID == 0 {
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
 		var req struct {
 			Content string `json:"content"`
 		}
@@ -332,10 +339,16 @@ func (h *Handler) handleCustomer(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteError(w, http.StatusBadRequest, "content required")
 			return
 		}
-		_ = h.svc.SendSessionReply(r.Context(), sessionID, getAdminID(r), req.Content)
+		_ = h.svc.SendSessionReply(r.Context(), sessionID, adminID, req.Content)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "resolve" && r.Method == "POST":
-		_ = h.svc.MarkSessionProcessed(r.Context(), sessionID, getAdminID(r))
+		// 同理：标记会话已处理须管理员，匿名不得写入。
+		adminID := getAdminID(r)
+		if adminID == 0 {
+			httputil.WriteError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		_ = h.svc.MarkSessionProcessed(r.Context(), sessionID, adminID)
 		httputil.WriteOK(w, map[string]any{"status": "ok"})
 	case len(parts) >= 2 && parts[1] == "pending" && parts[0] == "sessions" && len(parts) >= 3 && parts[2] == "count" && r.Method == "GET":
 		cnt, _ := h.svc.CountPendingSessions(r.Context())

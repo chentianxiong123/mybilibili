@@ -114,10 +114,15 @@ func (p *pgJSONB) Query(ctx context.Context, collection string, filter QueryFilt
 	offset := (filter.Page - 1) * filter.PageSize
 	orderBy := "created_at DESC"
 	if filter.Sort != "" {
-		orderBy = fmt.Sprintf("doc_json->>'%s' %s", escapeJSONKey(filter.Sort), filter.Order)
-		if filter.Order == "" {
-			orderBy = fmt.Sprintf("doc_json->>'%s' ASC", escapeJSONKey(filter.Sort))
+		// Order 必须来自白名单，禁止把任意字符串拼进 ORDER BY（SQL 注入）。
+		order := strings.ToUpper(strings.TrimSpace(filter.Order))
+		if order == "" {
+			order = "ASC"
 		}
+		if order != "ASC" && order != "DESC" {
+			return fmt.Errorf("invalid sort order: %q", filter.Order)
+		}
+		orderBy = fmt.Sprintf("doc_json->>'%s' %s", escapeJSONKey(filter.Sort), order)
 	}
 	args = append(args, filter.PageSize, offset)
 	query := fmt.Sprintf(

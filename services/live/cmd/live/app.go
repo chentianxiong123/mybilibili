@@ -54,7 +54,7 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 		linkmicH: linkmicH,
 		adminH:   adminH,
 		httpAddr: config.String("HTTP_ADDR", ":8087"),
-		jwt:      auth.NewJWT(config.String("JWT_SECRET", "dev-secret-change-in-production")),
+		jwt:      auth.NewJWT(auth.RequireJWTSecret()),
 	}, func() { _ = db.Close() }, nil
 }
 

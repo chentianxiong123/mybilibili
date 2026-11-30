@@ -31,40 +31,61 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "method not allowed", 405)
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	userID := httputil.GetUserIDFromHeader(r)
+	// 匿名（GetUserIDFromHeader 返回 0）不得创建任务。
+	userID, ok := httputil.RequireUser(w, r)
+	if !ok {
+		return
+	}
 	var req struct {
 		ProjectID string `json:"projectId"`
 	}
 	json.NewDecoder(r.Body).Decode(&req)
 	if req.ProjectID == "" {
-		http.Error(w, "projectId required", 400)
+		httputil.WriteError(w, http.StatusBadRequest, "projectId required")
 		return
 	}
 	t, err := h.svc.CreateTask(r.Context(), userID, req.ProjectID)
 	if err != nil {
-		http.Error(w, err.Error(), 500)
+		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	json.NewEncoder(w).Encode(t)
+	httputil.WriteOK(w, t)
 }
 
 func (h *Handler) handleTaskByID(w http.ResponseWriter, r *http.Request) {
+	// 读/改任务都必须带身份：uid 用于按归属过滤，查不到统一 404，避免泄露任务是否存在。
+	userID, ok := httputil.RequireUser(w, r)
+	if !ok {
+		return
+	}
 	taskID := strings.TrimPrefix(r.URL.Path, "/api/v1/studio/export-tasks/")
-	switch {
-	case r.Method == "GET":
-		t, err := h.svc.GetTask(r.Context(), taskID)
-		if err != nil {
-			http.Error(w, "not found", 404)
+	if strings.HasSuffix(taskID, "/cancel") {
+		if r.Method != "POST" {
+			httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
-		json.NewEncoder(w).Encode(t)
-	case strings.HasSuffix(r.URL.Path, "/cancel") && r.Method == "POST":
-		_ = h.svc.CancelTask(r.Context(), taskID)
-		w.Write([]byte(`{"status":"ok"}`))
+		taskID = strings.TrimSuffix(taskID, "/cancel")
+		cancelled, err := h.svc.CancelTask(r.Context(), taskID, userID)
+		if err != nil || !cancelled {
+			httputil.WriteError(w, http.StatusNotFound, "not found")
+			return
+		}
+		httputil.WriteOK(w, map[string]any{"status": "ok"})
+		return
 	}
+	if r.Method != "GET" {
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	t, err := h.svc.GetTask(r.Context(), taskID, userID)
+	if err != nil {
+		httputil.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+	httputil.WriteOK(w, t)
 }
 
 func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
@@ -88,5 +109,3 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewEncoder(w).Encode(map[string]interface{}{"status": "uploaded", "url": url})
 }
-
-

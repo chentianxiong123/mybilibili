@@ -66,7 +66,9 @@ func TestHandleCreateExportTask_400_Empty(t *testing.T) {
 	h.Register(mux)
 
 	body := map[string]string{} // 没有 projectId
-	rec := doReq(t, mux, "POST", "/api/v1/studio/export-tasks", body, nil)
+	rec := doReq(t, mux, "POST", "/api/v1/studio/export-tasks", body, map[string]string{
+		"X-User-Id": "10",
+	})
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
@@ -76,8 +78,8 @@ func TestHandleGetExportTask_200(t *testing.T) {
 	h.Register(mux)
 
 	now := time.Now()
-	mock.ExpectQuery(`SELECT.*FROM operation_tasks WHERE id`).
-		WithArgs("5").
+	mock.ExpectQuery(`SELECT.*FROM operation_tasks WHERE id = \$1 AND operator_id = \$2`).
+		WithArgs("5", int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "task_key", "task_name", "status", "progress",
 			"message", "error_message", "created_at", "updated_at",
@@ -86,7 +88,9 @@ func TestHandleGetExportTask_200(t *testing.T) {
 			"", "", now, now,
 		))
 
-	rec := doReq(t, mux, "GET", "/api/v1/studio/export-tasks/5", nil, nil)
+	rec := doReq(t, mux, "GET", "/api/v1/studio/export-tasks/5", nil, map[string]string{
+		"X-User-Id": "10",
+	})
 	assert.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
 	assert.Contains(t, rec.Body.String(), `"status":"PENDING"`)
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -97,11 +101,13 @@ func TestHandleGetExportTask_404(t *testing.T) {
 	mux := http.NewServeMux()
 	h.Register(mux)
 
-	mock.ExpectQuery(`SELECT.*FROM operation_tasks WHERE id`).
-		WithArgs("9999").
+	mock.ExpectQuery(`SELECT.*FROM operation_tasks WHERE id = \$1 AND operator_id = \$2`).
+		WithArgs("9999", int64(10)).
 		WillReturnError(sql.ErrNoRows)
 
-	rec := doReq(t, mux, "GET", "/api/v1/studio/export-tasks/9999", nil, nil)
+	rec := doReq(t, mux, "GET", "/api/v1/studio/export-tasks/9999", nil, map[string]string{
+		"X-User-Id": "10",
+	})
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
@@ -110,13 +116,13 @@ func TestHandleCancelExportTask_200(t *testing.T) {
 	mux := http.NewServeMux()
 	h.Register(mux)
 
-	// 注意: handler 实际把整个 "/5/cancel" 作为 taskID 传给 CancelTask (已知 handler bug)
-	// 这里按真实行为断言, 后续重构再修
-	mock.ExpectExec(`UPDATE operation_tasks SET status`).
-		WithArgs("5/cancel").
+	mock.ExpectExec(`UPDATE operation_tasks SET status = 'CANCELLED' WHERE id = \$1 AND operator_id = \$2`).
+		WithArgs("5", int64(10)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	rec := doReq(t, mux, "POST", "/api/v1/studio/export-tasks/5/cancel", nil, nil)
+	rec := doReq(t, mux, "POST", "/api/v1/studio/export-tasks/5/cancel", nil, map[string]string{
+		"X-User-Id": "10",
+	})
 	assert.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
 	assert.Contains(t, rec.Body.String(), `"status":"ok"`)
 	assert.NoError(t, mock.ExpectationsWereMet())

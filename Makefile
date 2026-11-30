@@ -9,7 +9,7 @@ LDFLAGS  := -ldflags="-s -w"
 # 准备 BIN 目录
 $(shell mkdir -p $(BIN))
 
-.PHONY: run build clean test test-all test-integration test-integration-only lint arch-gate resp-gate config-gate coverage coverage-html build-core build-ai build-search build-msg-danmaku build-work build-live build-studio build-bili build-transcoder build-transcoder-nvenc build-transcoder-vaapi
+.PHONY: run build clean test test-all test-integration test-integration-only lint arch-gate resp-gate config-gate security-gate coverage coverage-html build-core build-ai build-search build-msg-danmaku build-work build-live build-studio build-bili build-transcoder build-transcoder-nvenc build-transcoder-vaapi
 
 run:
 	$(GO) build $(LDFLAGS) -o $(BIN)/mybilibili-core ./services/core/cmd/core
@@ -147,6 +147,9 @@ resp-gate:  ## 响应规范化门禁：手写 error map 只许降不许升
 
 config-gate:  ## 配置规范化门禁：cmd 禁止裸 os.Getenv
 	@bash ./scripts/config-gate.sh
+
+security-gate:  ## 安全门禁：gosec 静态扫描 + 攻击载荷回归测试
+	@bash ./scripts/security-gate.sh
 
 # ---------- 覆盖率 ----------
 

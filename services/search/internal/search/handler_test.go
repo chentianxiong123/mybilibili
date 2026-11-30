@@ -4,11 +4,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io"
-	"time"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/alicebob/miniredis/v2"
@@ -427,7 +427,13 @@ func TestReadKeyword(t *testing.T) {
 func TestHandleHotIncrement_200(t *testing.T) {
 	h, _ := newTestHandlerNoHot(t)
 
-	rr := do(t, h, http.MethodPost, "/api/v1/search/hot/increment", `{"keyword":"golang"}`)
+	// 刷热搜是管理操作，需带 X-Admin-Id（RequireAdmin）。
+	mux := http.NewServeMux()
+	h.Register(mux)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/search/hot/increment", strings.NewReader(`{"keyword":"golang"}`))
+	req.Header.Set("X-Admin-Id", "1")
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
 	assert.Equal(t, http.StatusOK, rr.Code)
 }
 

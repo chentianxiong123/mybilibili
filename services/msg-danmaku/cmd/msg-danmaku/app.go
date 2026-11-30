@@ -65,7 +65,7 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	unreadCache := message.NewUnreadCache(rdb, messageRepo, 0)
 
-	jwtSecret := config.String("JWT_SECRET", "dev-secret-change-in-production")
+	jwtSecret := auth.RequireJWTSecret()
 	jwt := auth.NewJWT(jwtSecret)
 
 	messageH := message.NewMessageHTTPHandler(messageRepo, notifBroadcaster, unreadCache, jwt)

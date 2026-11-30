@@ -8,7 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"os"
+	"mybilibili/pkg/config"
 	"strconv"
 	"strings"
 	"time"
@@ -114,11 +114,7 @@ const DefaultSecret = "dev-secret-change-in-production"
 // JWTFromEnv 从 JWT_SECRET 环境变量构造 JWT，缺省回落到 DefaultSecret。
 // 供无法走各服务 main.go 注入的场景（如服务间调用方）使用。
 func JWTFromEnv() *JWT {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = DefaultSecret
-	}
-	return NewJWT(secret)
+	return NewJWT(RequireJWTSecret())
 }
 
 // NewJWTWithDuration 允许自定义有效期（测试/短期 token 用）。
@@ -293,4 +289,19 @@ func AdminIDFromHeader(getHeader func(key string) string) int64 {
 		return id
 	}
 	return 0
+}
+
+// RequireJWTSecret 返回生产可用的 JWT 密钥。
+// 生产环境（APP_ENV=prod/production）未显式配置 JWT_SECRET 时直接 panic，
+// 杜绝用公开默认密钥签发管理员令牌。dev/test 仍可回落到 DefaultSecret。
+func RequireJWTSecret() string {
+	secret := strings.TrimSpace(config.String("JWT_SECRET", ""))
+	if secret != "" {
+		return secret
+	}
+	env := strings.ToLower(strings.TrimSpace(config.String("APP_ENV", "")))
+	if env == "prod" || env == "production" {
+		panic("JWT_SECRET must be explicitly set in production environment")
+	}
+	return DefaultSecret
 }

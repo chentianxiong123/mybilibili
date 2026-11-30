@@ -2,68 +2,103 @@ import EmojiList from '@/assets/site/json/emoji.json'
 
 
 /**
- * 将文本中的URL或其他可识别的链接转换为可点击的超链接
+ * HTML 转义：所有进入 v-html 的用户内容必须先经过这里。
+ * 注意替换顺序：& 必须最先处理，否则会把后面生成的实体再次转义。
+ */
+export function escapeHtml(s: string): string {
+    return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+}
+
+/**
+ * 只允许 http/https 协议，阻止 javascript:/data:/file: 等注入。
+ */
+function isSafeHttpUrl(rawUrl: string): boolean {
+    try {
+        const parsed = new URL(rawUrl)
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    } catch {
+        return false
+    }
+}
+
+/**
+ * 将文本中的URL转换为可点击的超链接
+ * 先转义原文，再仅生成固定的 <a> 白名单标签；URL 属性同样经过转义与协议校验。
  * @param {String} text 需要识别的文本
  * @returns {String} 带有超链接a标签的文本
  */
 export function linkify(text: string | null | undefined): string | null | undefined {
-    if (text) {
-        // 匹配URL的正则表达式
-        const urlRegex = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#/%=~_|$?!:,.]*[A-Z0-9+&@#/%=~_|$])/gi;
+    if (!text) return text
 
-        // 将匹配到的URL替换为带有链接的HTML
-        const linkedText = text.replace(urlRegex, function (url) {
-            return '<a href="' + url + '" class="v-url" target="_blank">' + url + '</a>';
-        });
+    // 只匹配 http/https；其余内容一律转义后原样输出
+    const urlRegex = /\b(https?:\/\/[-A-Z0-9+&@#/%=~_|$?!:,.]*[A-Z0-9+&@#/%=~_|$])/gi
+    let result = ''
+    let lastIndex = 0
+    let match: RegExpExecArray | null
 
-        return linkedText;
-    } else {
-        return text; // 如果 text 未定义，则返回原始值
+    while ((match = urlRegex.exec(text)) !== null) {
+        const url = match[0]
+        result += escapeHtml(text.slice(lastIndex, match.index))
+        if (isSafeHttpUrl(url)) {
+            const safeUrl = escapeHtml(url)
+            result += `<a href="${safeUrl}" class="v-url" target="_blank" rel="noopener noreferrer">${safeUrl}</a>`
+        } else {
+            result += escapeHtml(url)
+        }
+        lastIndex = match.index + url.length
     }
+
+    result += escapeHtml(text.slice(lastIndex))
+    return result
 }
 
 
 /**
  * 将文本中的有效表情转换成图片
+ * 先转义原文，再仅对白名单内的表情名生成固定的 <a>/<div> 标签。
  * @param {String} text 需要识别的文本
  * @returns {String} 带有表情的html文本
  */
 export function emojiText(text: string | null | undefined): string | null | undefined {
-    if (text) {
-        // 匹配 [表情] 格式的字符串
-        const regex = /\[(.*?)\]/g;
-        const replacedText = text.replace(regex, (match, p1) => {
-            // 查找匹配的表情名称在 EmojiList 中的索引
-            const emojiIndex = EmojiList.findIndex(emoji => emoji.name === `[${p1}]`);
+    if (!text) return text
 
-            // 如果找到了对应的表情
-            if (emojiIndex !== -1) {
-                const { name, url } = EmojiList[emojiIndex];
-                // 构建替换的 HTML
-                return `<a class="emotion-items" title="${name}"><div class="img-emoji" style="background-image:url('${url}'); height:20px; width:20px;"></div></a>`;
-            } else {
-                // 如果未找到对应的表情，返回原始字符串
-                return match;
-            }
-        });
+    const regex = /\[(.*?)\]/g
+    let result = ''
+    let lastIndex = 0
+    let match: RegExpExecArray | null
 
-        return replacedText;
-    } else {
-        return text;
+    while ((match = regex.exec(text)) !== null) {
+        result += escapeHtml(text.slice(lastIndex, match.index))
+        const emojiIndex = EmojiList.findIndex(emoji => emoji.name === `[${match[1]}]`)
+        if (emojiIndex !== -1) {
+            const { name, url } = EmojiList[emojiIndex]
+            // name/url 来自本地静态表情表，仍然转义后再放入属性
+            result += `<a class="emotion-items" title="${escapeHtml(name)}"><div class="img-emoji" style="background-image:url('${escapeHtml(url)}'); height:20px; width:20px;"></div></a>`
+        } else {
+            result += escapeHtml(match[0])
+        }
+        lastIndex = match.index + match[0].length
     }
+
+    result += escapeHtml(text.slice(lastIndex))
+    return result
 }
 
 
 /**
  * 对文本进行关键词高亮
+ * 先转义原文，只生成固定的 <em> 标签。
  * @param {String} keyword 要高亮的关键词
  * @param {String} inputString 要转换的文本
  */
 export function highlightKeyword(keyword: string, inputString: string): string {
-    // 使用正则表达式创建一个匹配关键词的模式
-    const regex = new RegExp(`(${keyword.split('').join('|')})`, 'gi');
-    // 使用字符串替换函数进行替换，添加高亮标签
-    return inputString.replace(regex, '<em class="suggest_high_light">$1</em>');
+    const regex = new RegExp(`(${keyword.split('').join('|')})`, 'gi')
+    return escapeHtml(inputString).replace(regex, '<em class="suggest_high_light">$1</em>')
 }
 
 
