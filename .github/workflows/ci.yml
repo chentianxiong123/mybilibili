@@ -52,13 +52,23 @@ test:
       run: bash ./scripts/arch-gate.sh
 
     # ---------- Lint 门禁 ----------
-    - name: golangci-lint
-      uses: golangci/golangci-lint-action@v6
+    # 多 module 仓库：根目录无 go.mod，必须逐模块跑（根目录跑会报
+    # "directory prefix . does not contain modules" 并假绿返回 0）
+    - name: golangci-lint（逐 module）
+      uses: golangci/golangci-lint-action@v9
       with:
-        version: v1.64.8
+        version: v2.15.0
         args: --timeout=10m
-        # 全仓多 module：由 action 在根目录用 .golangci.yml 跑
-        working-directory: .
+        working-directory: shared/pkg
+    - name: golangci-lint（services/*）
+      run: |
+        set -e
+        for d in services/*/; do
+          [ -f "$d/go.mod" ] || continue
+          echo "::group::$d"
+          (cd "$d" && golangci-lint run ./... --timeout=10m)
+          echo "::endgroup::"
+        done
 
     - name: 后端 Go 单测 + 覆盖率门禁（加权）
       run: bash ./scripts/test.sh backend-cov
