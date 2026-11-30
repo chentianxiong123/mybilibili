@@ -224,7 +224,7 @@ export const emailCodeApi = {
 
 export const userApi = {
   register: (userData: any) => api.post('/user/register', userData),
-  login: (username: string, password: string, loginType: string, email: string, emailCode: string) => {
+  login: (username: string, password: string, loginType: string, email: string, emailCode: string, twoFactorCode?: string) => {
     const data: Record<string, any> = {}
     if (loginType === 'email_code') {
       data.loginType = 'email_code'
@@ -235,6 +235,7 @@ export const userApi = {
       data.password = password
     }
     data.loginIp = safeStorage.getItem('clientIp') || ''
+    if (twoFactorCode) data.twoFactorCode = twoFactorCode
     return api.post('/user/login', data)
   },
   forgotPassword: (email: string, code: string, newPassword: string) => api.post('/user/password/forgot', { email, code, newPassword }),

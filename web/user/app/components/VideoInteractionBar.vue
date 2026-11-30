@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CirclePlus, ChatDotRound } from '@element-plus/icons-vue'
 import { interactionApi, videoApi } from '@/api/client'
+import { trackClick } from '@/utils/tracker'
 
 const props = defineProps<{
   manuscriptId: number
@@ -29,6 +30,8 @@ const handleLike = async () => {
 
   const status = { ...props.interactionStatus }
   const info = { ...props.videoInfo }
+  // 只上报稿件 ID 与动作，不携带任何表单/输入内容。
+  trackClick('video_like', { manuscript_id: props.manuscriptId, action: status.liked ? 'cancel' : 'like' })
 
   if (status.liked) {
     try {

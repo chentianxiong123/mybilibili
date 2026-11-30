@@ -348,6 +348,23 @@ bash scripts/test.sh backend      # 逐 Go 模块 go test
 - 迁移：`sql/041~043`（articles / article_comments / article_comment_likes / article_coins / favorite_folder_articles）
 - 单测：`services/core/internal/article/article_handler_test.go`（覆盖 83%+）
 
+### 23. 应用层 WAF 与 IP 信誉（`shared/pkg/auth`）
+
+在 `IdentityMiddleware` 中、IP 黑名单之后、凭证校验之前执行。只检测/记录/拒绝，不改写请求。
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `WAF_ENABLED` | `true` | 总开关；`false` 完全跳过检查 |
+| `WAF_MODE` | `block` | `block` 命中返回 403；`detect` 只记日志、不拒绝、不扣分（灰度用） |
+| `WAF_BYPASS_PREFIXES` | 空 | 逗号分隔的附加白名单路径前缀，追加到内置白名单 |
+
+- **规则清单**：SQLi（`' OR 1=1`、`UNION SELECT`、`--`、`sleep/benchmark`、`; DROP/DELETE/...`）、XSS（`<script`、`javascript:`、`onerror=`、`onload=`、`iframe`）、路径遍历（`../`、`%2e%2e` 等编码）、扫描器 UA（sqlmap/nikto/masscan/nmap 等）、URL >4096、单 header >8192 / 总 header >32KB。
+- **严格检查范围**：SQLi/XSS 只查 query string 与 JSON body（前 64KB，原样恢复 body 给下游），且仅对登录/注册/`/api/v1/admin/`/`/api/v1/search/`/`/api/v1/recommend/`/`/api/v1/auth/` 生效；其他端点不做载荷关键词检查。
+- **误报白名单**（整体跳过，含传输层规则）：`/api/v1/comment/`、`/api/v1/dynamic/comment/`、`/api/v1/article/comment/`、`/api/v1/article/save`、`/api/v1/danmaku/`，以及通配 `/api/v1/manuscript/{id}/comment`。理由：这些都是用户内容提交端点，已有内容审核与转义流程，关键词规则只会误杀正常创作。
+- **响应包络**：命中返回 `403 {"code":403,"message":"request rejected by WAF","data":null}`（detect 模式放行）。
+- **IP 信誉**：初始 100；WAF 命中 -20、登录失败 -10；空闲每满 1 小时 +5 回到 100；≤40 自动调用 `IPBlockStore.Block(reason="reputation")` 封禁 1 小时，用一次性标记避免重复写，分数回升后标记清除。信誉存储异常时 `Score` 返回 100 且调用方放行（fail-open，与硬黑名单的 fail-closed 相反）。Redis 不可达时自动降级为进程内实现，`SetupStoresFromEnv` 已同时注册该 store。
+- **单测**：`shared/pkg/auth/waf_test.go`（攻击载荷/正常内容不误报/detect/白名单/body 恢复）、`shared/pkg/auth/ip_reputation_test.go`（扣分/升级封禁/一次性/衰减/错误放行/Redis TTL）。
+
 ## 快速访问（本地 / 生产 k3s）
 
 本地：`http://localhost/`、`/admin/`、`/wap/`（见「本地开发」）。

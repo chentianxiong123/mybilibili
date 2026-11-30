@@ -37,6 +37,8 @@ import (
 	"mybilibili/core/internal/moderation"
 	"mybilibili/core/internal/social"
 	"mybilibili/core/internal/support"
+	"mybilibili/core/internal/tracking"
+	"mybilibili/core/internal/twofa"
 	"mybilibili/core/internal/user"
 	"mybilibili/core/internal/video"
 	"mybilibili/pkg/abstraction"
@@ -219,6 +221,13 @@ func main() {
 	supportH := support.NewHandler(supportSvc)
 
 	userExtH := user.NewUserExtendHandler(userSvc)
+	// 双因素认证：配置了 TWOFA_ENCRYPTION_KEY 才启用（fail-closed）。
+	if twofaCfg, err := twofa.NewConfigFromEnv(); err != nil {
+		log.Printf("WARN: 2FA 配置无效，功能关闭: %v", err)
+	} else if twofaCfg.Enabled() {
+		userExtH.SetTwoFA(twofaCfg, twofa.NewPGStore(db))
+		log.Printf("INFO: 2FA (TOTP) 已启用")
+	}
 	manuscriptHTTPH := manuscript.NewManuscriptHTTPHandler(db, manuscriptSvc, commentSvc, interactionSvc)
 	creatorCommentH := comment.NewCreatorCommentHTTPHandler(commentRepo, commentSvc, db)
 	favoriteH := favorite.NewFavoriteHandler(db)
@@ -249,6 +258,11 @@ func main() {
 	commentSvc.SetCacheStore(cacheStore)
 	// 评论/回复限流走共享 Redis，多副本共用同一份滑动窗口计数。
 	commentSvc.SetRateLimitRedis(healthRedis)
+
+	// 埋点：按 IP 限流（Redis 共享计数），批量 INSERT 落 user_events。
+	trackingLimiter := tracking.NewIPLimiter(time.Minute, config.Int("TRACK_RATE_LIMIT", 60))
+	trackingLimiter.SetRedis(healthRedis)
+	trackingH := tracking.NewHandler(db, trackingLimiter)
 
 	eventPublisher := events.NewEventPublisher(mq)
 
@@ -396,7 +410,8 @@ func main() {
 		articleH, articleAdminH,
 		creatorH,
 		social.NewSearchHistoryHandler(cacheStore, auth.NewJWT(jwtSecret)),
-		admin.NewIPBlacklistHandler(adminSvc, auth.NewJWT(jwtSecret)))
+		admin.NewIPBlacklistHandler(adminSvc, auth.NewJWT(jwtSecret)),
+		trackingH)
 
 	lis, err := net.Listen("tcp", grpcAddr)
 	if err != nil {

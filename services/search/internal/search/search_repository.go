@@ -199,7 +199,12 @@ func (r *Repository) RecommendRelated(ctx context.Context, manuscriptID, size in
 	                  )
 	              )
 	            )
+	          -- 内容相似度：同分类优先，其次标题全文相似，最后热度兜底。
 	          ORDER BY (m.category_id = (SELECT category_id FROM manuscripts WHERE id = $1)) DESC,
+	                   ts_rank_cd(
+	                     COALESCE(m.search_vector, to_tsvector('simple', COALESCE(m.title,''))),
+	                     plainto_tsquery('zh_cn', (SELECT title FROM manuscripts WHERE id = $1))
+	                   ) DESC,
 	                   m.view_count DESC, m.upload_time DESC
 	          LIMIT $2`
 	rows, err := r.db.QueryContext(ctx, query, manuscriptID, size)
@@ -468,26 +473,34 @@ func (s *Service) Related(ctx context.Context, manuscriptID int64, size int32) (
 
 // recommendParams 是 recommend_configs 中当前真正参与推荐计算的参数。
 //
-// 已生效：personalized / categoryBoost / tagBoost / topCategoryCount / topTagCount。
+// 已生效：personalized / categoryBoost / tagBoost / topCategoryCount / topTagCount /
+//
+//	candidateMultiplier（召回池 = size × 倍数，钳制到 50）/ shuffleWindowSize（窗口内确定性轮转）/
+//	enableCF（ForYou 是否在画像召回之外再补一路协同；related/content 路径默认就走 CF）。
+//
 // 预留（管理端仍可读写，但后端未消费，避免假装生效）：
 //   - 画像侧：profileDecayFactor / watchWeight / likeWeight / collectWeight
 //     （画像权重使用 PROFILE_DECAY_DAYS 环境变量，计次固定为 1）
-//   - 排序侧：freshnessBoost / freshnessWindowDays / candidateMultiplier /
-//     hotRandomWeight / personalizedRandomWeight / shuffleWindowSize / hotFillMinCount
+//   - 排序侧：freshnessBoost / freshnessWindowDays /
+//     hotRandomWeight / personalizedRandomWeight / hotFillMinCount
 //   - 限流侧：refresh_interval / for_you_size / related_size / hot_size /
 //     viewDeduplicationMinutes / sentinel*Qps（由各自中间件/网关消费）
 type recommendParams struct {
-	Personalized     bool    `json:"personalized"`
-	CategoryBoost    float64 `json:"categoryBoost"`
-	TagBoost         float64 `json:"tagBoost"`
-	TopCategoryCount int     `json:"topCategoryCount"`
-	TopTagCount      int     `json:"topTagCount"`
+	Personalized        bool    `json:"personalized"`
+	CategoryBoost       float64 `json:"categoryBoost"`
+	TagBoost            float64 `json:"tagBoost"`
+	TopCategoryCount    int     `json:"topCategoryCount"`
+	TopTagCount         int     `json:"topTagCount"`
+	CandidateMultiplier int     `json:"candidateMultiplier"`
+	ShuffleWindowSize   int     `json:"shuffleWindowSize"`
+	EnableCF            bool    `json:"enableCF"`
 }
 
 func parseRecommendParams(raw string) recommendParams {
 	p := recommendParams{
 		Personalized: true, CategoryBoost: 1, TagBoost: 1,
 		TopCategoryCount: 5, TopTagCount: 10,
+		CandidateMultiplier: 1, ShuffleWindowSize: 0, EnableCF: false,
 	}
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &p)
@@ -503,6 +516,12 @@ func parseRecommendParams(raw string) recommendParams {
 	}
 	if p.TopTagCount <= 0 {
 		p.TopTagCount = 10
+	}
+	if p.CandidateMultiplier <= 0 {
+		p.CandidateMultiplier = 1
+	}
+	if p.ShuffleWindowSize < 0 {
+		p.ShuffleWindowSize = 0
 	}
 	return p
 }
@@ -522,40 +541,42 @@ func (s *Service) ForYou(ctx context.Context, userID int64, size int32) ([]map[s
 	if !params.Personalized {
 		return s.HotRecommend(ctx, 0, size)
 	}
+	pool := candidatePoolSize(int(size), params.CandidateMultiplier)
 	list, err := s.repo.RecommendForYou(ctx, prefs, params.CategoryBoost, params.TagBoost,
-		params.TopCategoryCount, params.TopTagCount, int(size))
+		params.TopCategoryCount, params.TopTagCount, pool)
 	if err != nil || len(list) == 0 {
 		return s.HotRecommend(ctx, 0, size)
+	}
+	// 画像召回 SQL 已经带 category/tag boost，作为一路"内容召回"参与混合时给统一分。
+	// enableCF 默认关闭：不打开时不发任何额外查询（老配置行为不变）。
+	if params.EnableCF {
+		similar, err := s.repo.CountSimilarUsers(ctx, userID)
+		if err == nil && similar >= cfMinSimilarUsers {
+			cfSize := pool
+			if int64(cfSize) < cfMinCandidates {
+				cfSize = int(cfMinCandidates)
+			}
+			cfRows, err := s.repo.RecommendCollaborative(ctx, userID, 0, int64(cfSize))
+			if err == nil && int64(len(cfRows)) >= cfMinCandidates {
+				for _, item := range list {
+					item["_recall_score"] = 1
+				}
+				list = rankAndTrim(mergeRecallGroups(list, cfRows), int(size), 0)
+			}
+		}
+	}
+	if len(list) > int(size) {
+		list = list[:int(size)]
+	}
+	if params.ShuffleWindowSize > 0 {
+		list = rankAndTrim(list, int(size), params.ShuffleWindowSize)
 	}
 	return list, nil
 }
 
 func (s *Service) HotRecommend(ctx context.Context, categoryID int64, size int32) ([]map[string]interface{}, error) {
-	query := `SELECT m.id, m.user_id, m.title, m.cover_url, m.view_count, m.like_count, m.comment_count, m.upload_time, m.duration_seconds,
-	                 u.id, u.username, u.nickname, u.avatar, u.level,
-	                 COALESCE(fv.is_vertical,0)
-	          FROM manuscripts m LEFT JOIN users u ON m.user_id = u.id
-	          LEFT JOIN LATERAL (
-	            SELECT v.is_vertical FROM videos v
-	            WHERE v.manuscript_id = m.id
-	            ORDER BY v.video_order ASC, v.id ASC LIMIT 1
-	          ) fv ON true
-	          WHERE m.status = 3`
-	args := []interface{}{}
-	paramIdx := 1
-	if categoryID > 0 {
-		query += ` AND m.category_id = $1`
-		paramIdx = 2
-		args = append(args, categoryID)
-	}
-	query += fmt.Sprintf(` ORDER BY m.view_count DESC, m.like_count DESC LIMIT $%d`, paramIdx)
-	args = append(args, size)
-	rows, err := s.repo.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanHotRows(rows)
+	// int32 → int64 是安全的，避免新增 G115（int64 → int32 才有溢出风险）。
+	return s.repo.HotRecommend(ctx, categoryID, int64(size))
 }
 
 // scanHotRows 是热度/个性化推荐共用的行映射（列顺序见 HotRecommend）。
@@ -571,28 +592,10 @@ func scanHotRows(rows *sql.Rows) ([]map[string]interface{}, error) {
 			&uid, &uname, &unick, &uavatar, &ulevel, &isVertical); err != nil {
 			return nil, err
 		}
-		uploader := map[string]interface{}{
-			"id": uid, "name": unick, "username": uname, "nickname": unick,
-			"avatar": uavatar, "level": ulevel,
-		}
-		hours := durSec / 3600
-		mins := (durSec % 3600) / 60
-		secs := durSec % 60
-		var duration string
-		if hours > 0 {
-			duration = fmt.Sprintf("%d:%02d:%02d", hours, mins, secs)
-		} else {
-			duration = fmt.Sprintf("%d:%02d", mins, secs)
-		}
-		out = append(out, map[string]interface{}{
-			"manuscript_id": id, "user_id": userID, "title": title,
-			"cover_url": cover, "view_count": views, "like_count": likes,
-			"comment_count": comments,
-			"created_at":    created.Format("2006-01-02 15:04:05"),
-			"duration":      duration, "duration_seconds": durSec,
-			"is_vertical": isVertical,
-			"uploader":    uploader,
-		})
+		item := hotItem(id, userID, views, likes, comments, durSec, isVertical,
+			title, cover, created, uid, ulevel, uname, unick, uavatar, 0)
+		delete(item, "_recall_score") // 纯热度路径没有召回分，不暴露内部字段
+		out = append(out, item)
 	}
 	return out, nil
 }

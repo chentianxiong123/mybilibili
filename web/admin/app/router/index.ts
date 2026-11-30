@@ -148,6 +148,12 @@ const router = createRouter({
       meta: { title: '登录日志 - 管理后台', requiresAuth: true, permission: 'security:manage' }
     },
     {
+      path: '/tracking',
+      name: 'tracking',
+      component: () => import('~/views/admin/TrackingView.vue'),
+      meta: { title: '埋点统计 - 管理后台', requiresAuth: true, permission: 'statistics:manage' }
+    },
+    {
       path: '/transcode-config',
       name: 'transcodeConfig',
       component: () => import('~/views/admin/TranscodeConfigView.vue'),

@@ -248,7 +248,31 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 		return nil, err
 	}
 
+	danmakuMap := map[string]int64{}
+	rows, err = r.db.QueryContext(ctx, `
+		SELECT metric_date::text, COALESCE(SUM(danmaku_count),0)
+		FROM manuscript_daily_metrics
+		WHERE user_id = $1 AND metric_date >= $2 GROUP BY metric_date`, userID, start)
+	if err != nil {
+		return nil, err
+	}
+	if err := func() error {
+		defer rows.Close()
+		for rows.Next() {
+			var d string
+			var cnt int64
+			if err := rows.Scan(&d, &cnt); err != nil {
+				return err
+			}
+			danmakuMap[d] = cnt
+		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
+	}
+
 	dates, views, likes, comments, followers, coins, collects, shares := []string{}, []int64{}, []int64{}, []int64{}, []int64{}, []int64{}, []int64{}, []int64{}
+	danmaku := []int64{}
 	st := time.Now().AddDate(0, 0, -(days - 1))
 	end := st.AddDate(0, 0, days-1)
 	for d := st; !d.After(end); d = d.AddDate(0, 0, 1) {
@@ -268,12 +292,13 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 		}
 		comments = append(comments, commentMap[ds])
 		followers = append(followers, fansMap[ds])
+		danmaku = append(danmaku, danmakuMap[ds])
 	}
 
 	return map[string]interface{}{
 		"dates": dates, "views": views, "likes": likes, "comments": comments,
 		"followers": followers, "coins": coins, "collects": collects, "shares": shares,
-		"danmaku": make([]int64, len(dates)),
+		"danmaku": danmaku,
 	}, nil
 }
 
@@ -526,7 +551,7 @@ func (r *Repository) ManuscriptTrend(ctx context.Context, userID int64) (map[str
 		return nil, err
 	}
 	defer rows.Close()
-	dates, views, titles, danmaku := []string{}, []int64{}, []string{}, []int64{}
+	dates, views, titles, ids := []string{}, []int64{}, []string{}, []int64{}
 	cumulative := int64(0)
 	for rows.Next() {
 		var id, v int64
@@ -543,11 +568,41 @@ func (r *Repository) ManuscriptTrend(ctx context.Context, userID int64) (map[str
 		cumulative += v
 		views = append(views, cumulative)
 		titles = append(titles, title)
-		danmaku = append(danmaku, 0)
+		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+
+	// 弹幕日指标按稿件汇总，再按与 views 相同的顺序累加成累计曲线。
+	// 表 manuscript_daily_metrics.danmaku_count 由 msg-danmaku 服务每日 UPSERT 写入。
+	danmakuByManuscript := map[int64]int64{}
+	drows, err := r.db.QueryContext(ctx, `
+		SELECT manuscript_id, COALESCE(SUM(danmaku_count),0)
+		FROM manuscript_daily_metrics WHERE user_id = $1 GROUP BY manuscript_id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := func() error {
+		defer drows.Close()
+		for drows.Next() {
+			var id, cnt int64
+			if err := drows.Scan(&id, &cnt); err != nil {
+				return err
+			}
+			danmakuByManuscript[id] = cnt
+		}
+		return drows.Err()
+	}(); err != nil {
+		return nil, err
+	}
+	danmaku := make([]int64, 0, len(ids))
+	cumulativeDanmaku := int64(0)
+	for _, id := range ids {
+		cumulativeDanmaku += danmakuByManuscript[id]
+		danmaku = append(danmaku, cumulativeDanmaku)
+	}
+
 	return map[string]interface{}{
 		"dates": dates, "views": views, "danmaku": danmaku, "titles": titles,
 	}, nil

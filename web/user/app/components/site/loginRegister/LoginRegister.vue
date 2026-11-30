@@ -85,6 +85,14 @@
             </div>
             注释 ↑ -->
 
+            <el-input
+                v-if="twoFactorRequired"
+                v-model="twoFactorCode"
+                class="input"
+                placeholder="动态验证码（6 位）或恢复码"
+                maxlength="20"
+                @keydown.enter="handleLogin()"
+            />
             <div class="submit" @click="handleLogin()">登录</div>
 
             <!-- 其他登录方式（对齐 B站：按钮下方紧跟第三方登录区，标题13px #999 mb12 + 三图标28×28） -->
@@ -217,6 +225,8 @@ export default {
                 password: "",
                 rememberMe: false
             },
+            twoFactorRequired: false,
+            twoFactorCode: "",
             emailLoginForm: {
                 email: "",
                 emailCode: ""
@@ -287,7 +297,7 @@ export default {
         handleLogin() {
             if (!this.loginForm.username.trim()) { ElMessage.error('请输入用户名/邮箱'); return }
             if (!this.loginForm.password) { ElMessage.error('请输入密码'); return }
-            this.doLogin(userApi.login(this.loginForm.username, this.loginForm.password))
+            this.doLogin(userApi.login(this.loginForm.username, this.loginForm.password, "password", "", "", this.twoFactorCode || undefined))
         },
 
         // ==== 注册 (直连) ====
@@ -318,6 +328,12 @@ export default {
         doLogin(promise: any) {
             this.loading = true
             promise.then((response: any) => {
+                const body = response.data || {}
+                if (body.code === 403 && String(body.message || '').includes('2fa')) {
+                    this.twoFactorRequired = true
+                    ElMessage.warning('请输入动态验证码（Authenticator 6 位码或恢复码）')
+                    return
+                }
                 if (response.code === 200) {
                     const data = response.data || {}
                     // 凭证已由服务端写进 HttpOnly cookie，客户端只保留展示信息
@@ -326,6 +342,7 @@ export default {
                     })
                     this.$store.commit("updateUser", data.user || data)
                     this.$store.commit("updateIsLogin", true)
+                    this.twoFactorRequired = false
                     this.$emit("loginSuccess")
                     ElMessage.success('登录成功')
                     window.location.reload()

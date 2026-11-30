@@ -97,6 +97,7 @@
 <script lang="ts">
 import { highlightKeyword } from '@/shared/utils/utils';
 import searchApi from '@/api/search';
+import { trackClick } from '@/utils/tracker'
 
 export default {
     name: "SearchInput",
@@ -154,6 +155,8 @@ export default {
 
         // 前往搜索的回调
         goSearch() {
+            // 只上报"是否提交/是否有关键词"，绝不把搜索词（表单内容）送出去。
+            trackClick('search_submit', { has_keyword: this.input.trim() !== '' })
             this.searchPopHide();
             let input = this.input.trim();
             const index = this.histories.indexOf(input);

@@ -207,6 +207,7 @@ const goToAuthor = (authorId) => {
         v-for="video in videoList"
         :key="video.id"
         :video="video"
+        v-track-impression="{ target: 'home_video_card', props: { manuscript_id: video.manuscriptId || video.id } }"
       />
     </div>
 

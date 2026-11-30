@@ -53,6 +53,12 @@ kubectl -n mybilibili create secret generic mybilibili-secret \
   --from-literal=MINIO_SECRET_KEY='<与 infra-secret MINIO_ROOT_PASSWORD 相同>' \
   --from-literal=AI_LLM_API_KEY='<OpenAI 兼容端点 API Key>'
 
+# 1b. 双因素认证（TOTP）加密密钥 —— 可选，不设置则 2FA 功能关闭（fail-closed）
+# 必须 32 字节 hex（64 个十六进制字符）；生成：openssl rand -hex 32
+# core Deployment 已 envFrom mybilibili-secret，因此把 key 追加进同一个 secret 即生效：
+# kubectl -n mybilibili create secret generic mybilibili-secret ... \
+#   --from-literal=TWOFA_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+
 # 2. 基础设施凭据（Postgres / MinIO）
 kubectl -n mybilibili create secret generic infra-secret \
   --from-literal=POSTGRES_PASSWORD='<强密码>' \

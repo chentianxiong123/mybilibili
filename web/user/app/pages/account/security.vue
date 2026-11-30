@@ -42,6 +42,27 @@
                 </div>
             </div>
         </div>
+        <!-- 双因素认证（TOTP） -->
+        <div class="info-wrap twofa-wrap">
+            <div class="form-item">
+                <label class="form-item__label">双因素认证:</label>
+                <div class="form-item__content">
+                    <span class="twofa-status">{{ twofaEnabled ? '已启用' : '未启用' }}</span>
+                    <span v-if="twofaAvailable && !twofaEnabled" class="btn small" @click="setup2FA">开启</span>
+                    <span v-if="twofaEnabled" class="btn small" @click="disable2FA">关闭</span>
+                </div>
+            </div>
+            <div v-if="twofaSecret" class="twofa-setup">
+                <p>请用 Authenticator 扫描下方链接或手动输入密钥，然后输入 6 位动态码确认：</p>
+                <p class="twofa-secret">{{ twofaSecret }}</p>
+                <el-input v-model="twofaCode" placeholder="6 位动态码" maxlength="6" />
+                <span class="btn small" @click="confirm2FA">确认开启</span>
+            </div>
+            <div v-if="recoveryCodes.length" class="twofa-recovery">
+                <p>请妥善保存以下恢复码（仅显示一次）：</p>
+                <code v-for="c in recoveryCodes" :key="c">{{ c }}</code>
+            </div>
+        </div>
     </div>
 </template>
 
@@ -59,7 +80,15 @@ export default {
             confirmPassword: "",
             isLoading: false,
             sendingCode: false,
+            twofaEnabled: false,
+            twofaAvailable: false,
+            twofaSecret: "",
+            twofaCode: "",
+            recoveryCodes: [],
         }
+    },
+    mounted() {
+        this.load2FAStatus();
     },
     computed: {
         enable() {
@@ -125,6 +154,63 @@ export default {
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        async load2FAStatus() {
+            try {
+                const res = await this.$get('/user/2fa/status');
+                const data = res && res.data && res.data.data;
+                if (data) {
+                    this.twofaEnabled = !!data.enabled;
+                    this.twofaAvailable = !!data.available;
+                }
+            } catch (e) { console.warn('读取 2FA 状态失败:', e); }
+        },
+
+        async setup2FA() {
+            try {
+                const res = await this.$post('/user/2fa/setup', {});
+                const data = res && res.data && res.data.data;
+                if (!data || res.data.code !== 200) {
+                    ElMessage.error((res && res.data && res.data.message) || '开启失败');
+                    return;
+                }
+                this.twofaSecret = data.secret;
+                ElMessage.success('请用 Authenticator 添加后输入动态码确认');
+            } catch (e) { console.warn('2FA setup 失败:', e); ElMessage.error('开启失败'); }
+        },
+
+        async confirm2FA() {
+            if (!/^\d{6}$/.test(this.twofaCode)) { ElMessage.warning('请输入 6 位动态码'); return; }
+            try {
+                const res = await this.$post('/user/2fa/confirm', { code: this.twofaCode });
+                const data = res && res.data && res.data.data;
+                if (!data || res.data.code !== 200) {
+                    ElMessage.error((res && res.data && res.data.message) || '确认失败');
+                    return;
+                }
+                this.twofaEnabled = true;
+                this.twofaSecret = "";
+                this.twofaCode = "";
+                this.recoveryCodes = data.recoveryCodes || [];
+                ElMessage.success('双因素认证已启用，请保存恢复码');
+            } catch (e) { console.warn('2FA confirm 失败:', e); ElMessage.error('确认失败'); }
+        },
+
+        async disable2FA() {
+            try {
+                const prompt = await ElMessageBox.prompt('请输入当前 6 位动态码以关闭双因素认证', '关闭 2FA', {
+                    confirmButtonText: '确认关闭', cancelButtonText: '取消', inputPattern: /^\d{6}$/
+                });
+                const res = await this.$post('/user/2fa/disable', { code: prompt.value });
+                if (res && res.data && res.data.code === 200) {
+                    this.twofaEnabled = false;
+                    this.recoveryCodes = [];
+                    ElMessage.success('已关闭双因素认证');
+                } else {
+                    ElMessage.error((res && res.data && res.data.message) || '关闭失败');
+                }
+            } catch (e) { console.warn('2FA disable 失败:', e); }
         },
 
         noPage() {

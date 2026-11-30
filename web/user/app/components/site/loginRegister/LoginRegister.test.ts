@@ -87,4 +87,24 @@ describe('LoginRegister.vue', () => {
     await wrapper.find('.submit').trigger('click')
     expect(ElMessage.error).toHaveBeenCalled()
   })
+
+  it('2FA: 后端要求动态码时显示输入框并带 code 重试', async () => {
+    const wrapper = createWrapper()
+    const vm = wrapper.vm as any
+    vm.loginForm.username = 'alice'
+    vm.loginForm.password = 'Password1'
+    // 第一次：后端要求 2FA
+    ;(userApi.login as any).mockResolvedValueOnce({ data: { code: 403, message: 'invalid or missing 2fa code', data: null } })
+    await vm.handleLogin()
+    await nextTick()
+    expect(vm.twoFactorRequired).toBe(true)
+    const call1 = (userApi.login as any).mock.calls.at(-1)
+    expect(call1[5]).toBeUndefined()
+    // 第二次：带动态码重试
+    vm.twoFactorCode = '123456'
+    ;(userApi.login as any).mockResolvedValueOnce({ data: { code: 200, data: { user: { id: 1 } } } })
+    await vm.handleLogin()
+    const call2 = (userApi.login as any).mock.calls.at(-1)
+    expect(call2[5]).toBe('123456')
+  })
 })

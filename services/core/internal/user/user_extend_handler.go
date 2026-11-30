@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"mybilibili/core/internal/twofa"
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/errors"
 	"mybilibili/pkg/httputil"
@@ -28,7 +29,18 @@ import (
 )
 
 type UserExtendHandler struct {
-	svc *Service
+	svc   *Service
+	twofa *twofaRuntime
+}
+
+// twofaRuntime 由 main 注入（配置 + store），未注入时 2FA 功能关闭。
+type twofaRuntime struct {
+	cfg   *twofa.Config
+	store twofa.Store
+}
+
+func (h *UserExtendHandler) SetTwoFA(cfg *twofa.Config, store twofa.Store) {
+	h.twofa = &twofaRuntime{cfg: cfg, store: store}
 }
 
 func NewUserExtendHandler(svc *Service) *UserExtendHandler {
@@ -42,6 +54,10 @@ func (h *UserExtendHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/user/me", h.handleMe)
 	mux.HandleFunc("/api/v1/user/me/avatar", h.handleMeAvatar)
 	mux.HandleFunc("/api/v1/user/token/refresh", h.handleRefresh)
+	mux.HandleFunc("/api/v1/user/2fa/setup", h.handle2FASetup)
+	mux.HandleFunc("/api/v1/user/2fa/confirm", h.handle2FAConfirm)
+	mux.HandleFunc("/api/v1/user/2fa/disable", h.handle2FADisable)
+	mux.HandleFunc("/api/v1/user/2fa/status", h.handle2FAStatus)
 	mux.HandleFunc("/api/v1/user/", h.handleUserByID)
 	mux.HandleFunc("/api/v1/user/email/code", h.handleEmailCode)
 	mux.HandleFunc("/api/v1/user/email/verify", h.handleEmailVerify)
@@ -98,6 +114,7 @@ func (h *UserExtendHandler) handleLogin(w http.ResponseWriter, r *http.Request) 
 		IncludeTokens bool   `json:"includeTokens"`
 		CaptchaID     string `json:"captchaId"`
 		CaptchaAnswer string `json:"captchaAnswer"`
+		TwoFACode     string `json:"twoFactorCode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", 400)
@@ -110,6 +127,11 @@ func (h *UserExtendHandler) handleLogin(w http.ResponseWriter, r *http.Request) 
 	resp, err := h.svc.Login(r.Context(), &pb.LoginRequest{Username: req.Username, Password: req.Password})
 	if err != nil {
 		http.Error(w, err.Error(), 401)
+		return
+	}
+	// 双因素认证：启用时必须提供正确的 TOTP/恢复码，否则不下发任何会话凭证。
+	if !h.verify2FAOnLogin(r, resp.UserId, req.TwoFACode) {
+		httputil.WriteError(w, http.StatusForbidden, "invalid or missing 2fa code")
 		return
 	}
 	ip := r.Header.Get("X-Forwarded-For")

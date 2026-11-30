@@ -33,7 +33,8 @@ const allMenuItems = [
       { path: '/video-process', icon: 'VideoCamera', title: '视频处理看板', permission: 'video:manage' },
       { path: '/support-tickets', icon: 'Message', title: '工单中心', permission: 'operation:manage' },
       { path: '/index-manager', icon: 'DataLine', title: '索引管理', permission: 'search:manage' },
-      { path: '/recommend-config', icon: 'DataAnalysis', title: '推荐配置', permission: 'search:manage' }
+      { path: '/recommend-config', icon: 'DataAnalysis', title: '推荐配置', permission: 'search:manage' },
+      { path: '/tracking', icon: 'DataLine', title: '埋点统计', permission: 'statistics:manage' }
     ]
   },
   {
@@ -92,6 +93,7 @@ const activeMenu = computed(() => {
   const path = route.path
   const prefixes = ['/users', '/manuscripts', '/operation-tasks', '/audit-logs', '/prohibited-words',
     '/content-review', '/categories', '/banner-images', '/index-manager', '/recommend-config',
+    '/tracking',
     '/admins', '/api-management', '/ai-skills', '/ai-usage', '/support-tickets', '/live-rooms',
     '/login-logs', '/customer-chat', '/system-notification']
   for (const p of prefixes) {

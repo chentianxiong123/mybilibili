@@ -82,6 +82,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listDrafts, deleteDraft, clearAllDrafts } from '@/utils/drafts'
+import { trackClick } from '@/utils/tracker'
 
 const router = useRouter()
 const drafts = ref([])
@@ -102,6 +103,7 @@ const formatTime = (ts) => {
 }
 
 const goUpload = () => {
+  trackClick('upload_entry', { source: 'drafts_box' })
   router.push('/platform/upload')
 }
 

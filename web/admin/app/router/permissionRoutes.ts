@@ -1,5 +1,6 @@
 export const permissionRouteOrder = [
   { path: '/dashboard', permission: 'statistics:manage' },
+  { path: '/tracking', permission: 'statistics:manage' },
   { path: '/operation-tasks', permission: 'operation:manage' },
   { path: '/scheduled-tasks', permission: 'operation:manage' },
   { path: '/support-tickets', permission: 'operation:manage' },

@@ -153,6 +153,9 @@ func TestHandleTrend(t *testing.T) {
 	mock.ExpectQuery("SELECT DATE\\(created_at\\)::text, COUNT\\(\\*\\) FROM follows").WillReturnRows(
 		sqlmock.NewRows([]string{"date", "count"}).AddRow(start7, 3),
 	)
+	mock.ExpectQuery("SELECT metric_date::text, COALESCE\\(SUM\\(danmaku_count\\),0\\)").WillReturnRows(
+		sqlmock.NewRows([]string{"date", "count"}).AddRow(start7, 4),
+	)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/creator/stats/trend?days=7", nil)
 	req.Header.Set("X-User-Id", "123")
@@ -177,6 +180,7 @@ func TestHandleTrend(t *testing.T) {
 	assert.Equal(t, len(dates), len(followers))
 	danmaku := data["danmaku"].([]interface{})
 	assert.Equal(t, len(dates), len(danmaku))
+	assert.Equal(t, float64(4), danmaku[0], "danmaku 应取弹幕日指标的真实聚合值")
 
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
@@ -418,6 +422,9 @@ func TestHandleManuscriptTrend(t *testing.T) {
 			AddRow(1, "Video A", 1000, sql.NullTime{Time: uploadTime, Valid: true}).
 			AddRow(2, "Video B", 500, sql.NullTime{Time: uploadTime.Add(24 * time.Hour), Valid: true}),
 	)
+	mock.ExpectQuery("SELECT manuscript_id, COALESCE\\(SUM\\(danmaku_count\\),0\\)").WillReturnRows(
+		sqlmock.NewRows([]string{"manuscript_id", "danmaku"}).AddRow(1, 2).AddRow(2, 3),
+	)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/creator/stats/manuscript-trend?days=7", nil)
 	req.Header.Set("X-User-Id", "123")
@@ -441,7 +448,8 @@ func TestHandleManuscriptTrend(t *testing.T) {
 	assert.Equal(t, "Video A", titles[0])
 	assert.Equal(t, "Video B", titles[1])
 	danmaku := data["danmaku"].([]interface{})
-	assert.Equal(t, float64(0), danmaku[0])
+	assert.Equal(t, float64(2), danmaku[0])
+	assert.Equal(t, float64(5), danmaku[1], "弹幕应按稿件日指标累加")
 
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

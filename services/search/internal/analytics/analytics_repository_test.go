@@ -404,6 +404,10 @@ func TestManuscriptTrend_Success(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT id, title, COALESCE\(view_count,0\)`).WillReturnRows(rows)
 
+	// 弹幕日指标按稿件汇总：稿件 1 有 3 条，稿件 2 有 5 条。
+	mock.ExpectQuery(`SELECT manuscript_id, COALESCE\(SUM\(danmaku_count\),0\)`).WillReturnRows(
+		sqlmock.NewRows([]string{"manuscript_id", "danmaku"}).AddRow(1, 3).AddRow(2, 5))
+
 	result, err := repo.ManuscriptTrend(ctx, 1)
 	require.NoError(t, err)
 	dates := result["dates"].([]string)
@@ -420,5 +424,7 @@ func TestManuscriptTrend_Success(t *testing.T) {
 	assert.Equal(t, "First", titles[0])
 	assert.Equal(t, "Second", titles[1])
 	assert.Len(t, danmaku, 2)
+	assert.Equal(t, int64(3), danmaku[0])
+	assert.Equal(t, int64(8), danmaku[1], "danmaku 应为按稿件日指标累加的累计值")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

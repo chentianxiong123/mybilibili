@@ -316,11 +316,13 @@ func SetupStoresFromEnv() error {
 		SetRevocationStore(NewMemoryRevocationStore())
 		SetTokenStore(NewMemoryTokenStore())
 		SetUserBlockStore(NewMemUserBlockStore())
+		SetIPReputationStore(NewMemIPReputationStore())
 		return fmt.Errorf("redis %s 不可达，吊销名单降级为进程内: %w", addr, err)
 	}
 	SetRevocationStore(&redisRevocation{c: c})
 	SetTokenStore(&redisTokenStore{c: c})
 	SetUserBlockStore(NewRedisUserBlockStore(c))
+	SetIPReputationStore(NewRedisIPReputationStore(c))
 	return nil
 }
 

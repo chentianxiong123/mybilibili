@@ -31,6 +31,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/search/suggest", h.handleSuggest)
 	mux.HandleFunc("/api/v1/search/hot", h.handleHot)
 	mux.HandleFunc("/api/v1/recommend/related/", h.handleRelated)
+	mux.HandleFunc("/api/v1/recommend/content/", h.handleContent)
 	mux.HandleFunc("/api/v1/recommend/for-you", h.handleForYou)
 	mux.HandleFunc("/api/v1/recommend/hot", h.handleHotRecommend)
 	mux.HandleFunc("/api/v1/search/admin/index/status", h.handleIndexStatus)
@@ -280,7 +281,50 @@ func (h *Handler) handleRelated(w http.ResponseWriter, r *http.Request) {
 	if size > 50 {
 		size = 50
 	}
-	list, _ := h.svc.Related(r.Context(), videoID, int32(size))
+	var list []map[string]interface{}
+	if userID := httputil.GetUserIDFromHeader(r); userID > 0 {
+		// 登录态：内容召回 + 协同过滤（不足自动降级）。匿名保持单条 SQL。
+		list, _ = h.svc.RelatedForUser(r.Context(), userID, videoID, int(size))
+	} else {
+		list, _ = h.svc.Related(r.Context(), videoID, int32(size))
+	}
+	writeJSON(w, list)
+}
+
+// handleContent 是 POST /api/v1/recommend/content/{id}（同时兼容 GET 便于调试）。
+// size 支持 query 参数与 JSON body（{"size":10}），统一钳制到 [1,50]。
+func (h *Handler) handleContent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		httputil.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	id, err := strconv.ParseInt(r.URL.Path[len("/api/v1/recommend/content/"):], 10, 64)
+	if err != nil || id <= 0 {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
+		return
+	}
+	size, _ := strconv.Atoi(r.URL.Query().Get("size"))
+	if r.Method == http.MethodPost {
+		var req struct {
+			Size int `json:"size"`
+		}
+		if body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20)); err == nil && len(body) > 0 { //nolint:gosec // G120: 1MB 上限
+			_ = json.Unmarshal(body, &req)
+			if req.Size > 0 {
+				size = req.Size
+			}
+		}
+	}
+	if size <= 0 {
+		size = 10
+	}
+	if size > 50 {
+		size = 50
+	}
+	list, _ := h.svc.Content(r.Context(), httputil.GetUserIDFromHeader(r), id, size)
+	if list == nil {
+		list = []map[string]interface{}{}
+	}
 	writeJSON(w, list)
 }
 

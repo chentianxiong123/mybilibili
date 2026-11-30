@@ -19,6 +19,7 @@ export default defineConfig({
       { test: { name: 'api', include: ['app/api/**/*.test.ts'] } },
       { test: { name: 'composables', include: ['app/composables/**/*.test.ts'] } },
       { test: { name: 'utils', include: ['app/utils/**/*.test.ts'] } },
+      { test: { name: 'plugins', include: ['app/plugins/**/*.test.ts'] } },
       { test: { name: 'components', include: ['app/components/**/*.test.ts', 'app/components/**/*.test.vue'] } },
       { test: { name: 'stores', include: ['app/stores/**/*.test.ts'] } },
     ],

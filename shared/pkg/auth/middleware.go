@@ -45,6 +45,15 @@ func IdentityMiddleware(j *JWT) func(http.Handler) http.Handler {
 				return
 			}
 
+			// 1b) 应用层 WAF：检测 + 记录 + 拒绝，不做请求魔改。
+			// detect 模式只记日志、不扣分不拒绝，便于灰度观察误报；
+			// block 模式返回统一包络的 403，并把事件计入 IP 信誉（可升级为黑名单）。
+			if wafCheck(r) != nil && wafBlocking() {
+				RecordIPAbuse(r.Context(), ClientIPFromRequest(r), AbuseKindWAF)
+				writeJSONError(w, http.StatusForbidden, "request rejected by WAF")
+				return
+			}
+
 			// 2) 只在验签通过时按 claims 重建身份；无凭证/凭证无效 → 身份为空
 			if j != nil {
 				if tok, source := TokenFromRequestWithSource(r); tok != "" {

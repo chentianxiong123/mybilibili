@@ -243,12 +243,15 @@ func TestTrend_RepoDefaultDays(t *testing.T) {
 	mock.ExpectQuery(`SELECT DATE\(i\.created_at\)::text`).WillReturnRows(sqlmock.NewRows([]string{"d", "l", "c", "cl", "s"}))
 	mock.ExpectQuery(`SELECT DATE\(c\.created_at\)::text`).WillReturnRows(sqlmock.NewRows([]string{"d", "c"}))
 	mock.ExpectQuery(`SELECT DATE\(created_at\)::text, COUNT\(\*\) FROM follows`).WillReturnRows(sqlmock.NewRows([]string{"d", "c"}))
+	mock.ExpectQuery(`SELECT metric_date::text, COALESCE\(SUM\(danmaku_count\),0\)`).WillReturnRows(
+		sqlmock.NewRows([]string{"d", "c"}).AddRow("2025-01-01", 4))
 
 	result, err := repo.Trend(context.Background(), 1, 0)
 	require.NoError(t, err)
 	dates := result["dates"].([]string)
 	assert.GreaterOrEqual(t, len(dates), 6)
 	assert.LessOrEqual(t, len(dates), 7)
+	assert.NotNil(t, result["danmaku"])
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
