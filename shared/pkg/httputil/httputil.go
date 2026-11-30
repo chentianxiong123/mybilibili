@@ -109,6 +109,21 @@ func WriteError(w http.ResponseWriter, httpStatus int, msg string) {
 	WriteJSON(w, httpStatus, map[string]interface{}{"code": httpStatus, "message": msg, "data": nil})
 }
 
+// WriteBizError 写"业务错误"：HTTP 200 + 扁平 code/message/data。
+//
+// 历史代码用 writeJSON(w, map{"code":404,"message":...}) 把错误码塞进 data
+// （外层永远是 code:200），导致前端拦截器检查顶层 code 时静默失败。
+// 统一到本函数后响应变为扁平结构，顶层 code 非 200，拦截器能正确弹出 message，
+// 而 HTTP status 仍为 200（不改变 axios 的 resolve/reject 路径）。
+func WriteBizError(w http.ResponseWriter, bizCode int, msg string) {
+	WriteJSON(w, http.StatusOK, map[string]interface{}{"code": bizCode, "message": msg, "data": nil})
+}
+
+// WriteErrorWithData 写带业务数据的错误响应（如"最多投 2 个币"需回传当前投币数）。
+func WriteErrorWithData(w http.ResponseWriter, httpStatus int, msg string, data interface{}) {
+	WriteJSON(w, httpStatus, map[string]interface{}{"code": httpStatus, "message": msg, "data": data})
+}
+
 func RequireUser(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	uid := GetUserIDFromHeader(r)
 	if uid == 0 {

@@ -549,7 +549,7 @@ func (h *Handler) addCoin(w http.ResponseWriter, r *http.Request, id int64) {
 	_ = h.db.QueryRowContext(r.Context(),
 		`SELECT COALESCE(count,0) FROM article_coins WHERE article_id=$1 AND user_id=$2`, id, uid).Scan(&cur)
 	if cur >= 2 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"code": 400, "message": "最多投 2 个币", "data": map[string]any{"my_coin": cur}})
+		httputil.WriteErrorWithData(w, http.StatusBadRequest, "最多投 2 个币", map[string]any{"my_coin": cur})
 		return
 	}
 	if cur+add > 2 {

@@ -126,7 +126,7 @@ func (h *SocialHandler) handleDynamicCommentDelete(w http.ResponseWriter, r *htt
 		_ = h.dynamicSvc.repo.DeleteComment(r.Context(), commentID, uid)
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": map[string]string{"status": "ok"}})
+	httputil.WriteOK(w, map[string]string{"status": "ok"})
 }
 
 func (h *SocialHandler) handleDynamicCommentLike(w http.ResponseWriter, r *http.Request) {
@@ -167,7 +167,7 @@ func (h *SocialHandler) handleDynamicCommentLike(w http.ResponseWriter, r *http.
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": map[string]string{"status": "ok"}})
+	httputil.WriteOK(w, map[string]string{"status": "ok"})
 }
 
 func (h *SocialHandler) handleDynamicAll(w http.ResponseWriter, r *http.Request) {

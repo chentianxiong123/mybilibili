@@ -18,7 +18,7 @@ import (
 
 func writeJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": data, "message": "ok"})
+	httputil.WriteOK(w, data)
 }
 
 type HTTPHandler struct {
@@ -269,7 +269,7 @@ func (h *HTTPHandler) handleCoverUpload(w http.ResponseWriter, r *http.Request) 
 	switch strings.ToLower(ext) {
 	case ".jpg", ".jpeg", ".png", ".gif", ".webp":
 	default:
-		writeJSON(w, map[string]any{"code": 400, "message": "unsupported image type"})
+		httputil.WriteBizError(w, 400, "unsupported image type")
 		return
 	}
 	name := fmt.Sprintf("room_%s_%d%s", roomIDStr, time.Now().UnixNano(), ext)

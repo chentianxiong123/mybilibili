@@ -12,7 +12,7 @@ import (
 
 func writeJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": data, "message": "ok"})
+	httputil.WriteOK(w, data)
 }
 
 type Handler struct {

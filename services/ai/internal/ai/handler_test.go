@@ -212,7 +212,7 @@ func TestHandleSkills_200(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/skills", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int     `json:"code"`
+		Code int      `json:"code"`
 		Data []*Skill `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -369,8 +369,8 @@ func TestHandleConfigFeatures(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/configs/features", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                      `json:"code"`
-		Data []map[string]string      `json:"data"`
+		Code int                 `json:"code"`
+		Data []map[string]string `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
 	assert.Greater(t, len(resp.Data), 0)
@@ -390,7 +390,7 @@ func TestHandleBindings_GET_200(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/bindings", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int             `json:"code"`
+		Code int              `json:"code"`
 		Data map[string]int64 `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -497,7 +497,7 @@ func TestHandleSkills_GET_ByType(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/skills?type=CUSTOMER_SERVICE", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int     `json:"code"`
+		Code int      `json:"code"`
 		Data []*Skill `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -621,7 +621,7 @@ func TestHandleUsage_Features(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/usage/features", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                    `json:"code"`
+		Code int                      `json:"code"`
 		Data []map[string]interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -643,7 +643,7 @@ func TestHandleUsage_Daily(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/usage/daily?days=7", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                    `json:"code"`
+		Code int                      `json:"code"`
 		Data []map[string]interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -680,7 +680,7 @@ func TestHandleCustomer_Messages(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/customer/1/messages", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                    `json:"code"`
+		Code int                      `json:"code"`
 		Data []map[string]interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -758,7 +758,7 @@ func TestHandleCustomer_Sessions(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/customer/sessions", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                    `json:"code"`
+		Code int                      `json:"code"`
 		Data []map[string]interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
@@ -812,12 +812,12 @@ func TestHandleSummary_Check_200(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/summary/check/123", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                    `json:"code"`
-		Data map[string]interface{} `json:"data"`
+		Code int         `json:"code"`
+		Data interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
-	assert.Equal(t, float64(200), resp.Data["code"])
-	assert.Equal(t, true, resp.Data["data"])
+	assert.Equal(t, 200, resp.Code)
+	assert.Equal(t, true, resp.Data)
 }
 
 func TestHandleSummary_Check_400(t *testing.T) {
@@ -841,11 +841,12 @@ func TestHandleSummary_Check_NilSvc(t *testing.T) {
 	rr := doAI(t, mux, http.MethodGet, "/api/v1/ai/summary/check/123", "")
 	assert.Equal(t, http.StatusOK, rr.Code)
 	var resp struct {
-		Code int                    `json:"code"`
-		Data map[string]interface{} `json:"data"`
+		Code int         `json:"code"`
+		Data interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
-	assert.Equal(t, false, resp.Data["data"])
+	assert.Equal(t, 200, resp.Code)
+	assert.Equal(t, false, resp.Data)
 }
 
 // ==================== summary/generate ====================

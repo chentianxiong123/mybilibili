@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BASELINE=35
+BASELINE=0
 
 count() {
   python3 - <<'PY'

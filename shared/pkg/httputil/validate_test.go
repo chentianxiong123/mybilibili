@@ -63,3 +63,27 @@ func TestBindJSONMap(t *testing.T) {
 		t.Fatalf("解析错误: %+v", body)
 	}
 }
+
+func TestWriteBizError(t *testing.T) {
+	w := httptest.NewRecorder()
+	WriteBizError(w, 404, "not found")
+	if w.Code != http.StatusOK {
+		t.Fatalf("业务错误应保持 HTTP 200, got %d", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"code":404`) || !strings.Contains(body, `"message":"not found"`) || !strings.Contains(body, `"data":null`) {
+		t.Fatalf("扁平错误格式错误: %s", body)
+	}
+}
+
+func TestWriteErrorWithData(t *testing.T) {
+	w := httptest.NewRecorder()
+	WriteErrorWithData(w, http.StatusBadRequest, "最多投 2 个币", map[string]int{"my_coin": 2})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("got %d", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"my_coin":2`) || !strings.Contains(body, `"code":400`) {
+		t.Fatalf("body=%s", body)
+	}
+}

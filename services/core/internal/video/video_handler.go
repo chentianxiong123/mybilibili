@@ -19,7 +19,7 @@ import (
 
 func writeJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": data, "message": "ok"})
+	httputil.WriteOK(w, data)
 }
 
 type Handler struct {
@@ -45,14 +45,14 @@ func (h *Handler) handleVideo(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/video/")
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 || parts[0] == "" {
-		writeJSON(w, map[string]any{"code": 404, "message": "not found"})
+		httputil.WriteBizError(w, 404, "not found")
 		return
 	}
 	id, _ := strconv.ParseInt(parts[0], 10, 64)
 	if len(parts) == 1 && r.Method == "GET" {
 		v, err := h.svc.GetVideo(r.Context(), id)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 404, "message": "not found"})
+			httputil.WriteBizError(w, 404, "not found")
 			return
 		}
 		writeJSON(w, v)
@@ -69,7 +69,7 @@ func (h *Handler) handleVideo(w http.ResponseWriter, r *http.Request) {
 		ids, _ := h.svc.ListUserVideoIDs(r.Context(), uid)
 		writeJSON(w, ids)
 	} else {
-		writeJSON(w, map[string]any{"code": 404, "message": "not found"})
+		httputil.WriteBizError(w, 404, "not found")
 	}
 }
 
@@ -90,7 +90,7 @@ func (h *Handler) handleCategory(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if req.Name == "" {
-			writeJSON(w, map[string]any{"code": 400, "message": "name required"})
+			httputil.WriteBizError(w, 400, "name required")
 			return
 		}
 		_ = h.svc.CreateCategory(r.Context(), req.Name, req.ParentID, req.SortOrder)
@@ -104,7 +104,7 @@ func (h *Handler) handleCategoryByID(w http.ResponseWriter, r *http.Request) {
 	case "GET":
 		c, err := h.svc.repo.GetCategoryByID(r.Context(), id)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 404, "message": "not found"})
+			httputil.WriteBizError(w, 404, "not found")
 			return
 		}
 		writeJSON(w, c)
@@ -120,11 +120,11 @@ func (h *Handler) handleCategoryByID(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		if _, err := h.svc.repo.GetCategoryByID(r.Context(), id); err != nil {
-			writeJSON(w, map[string]any{"code": 404, "message": "category not found"})
+			httputil.WriteBizError(w, 404, "category not found")
 			return
 		}
 		if err := h.svc.UpdateCategory(r.Context(), id, req.Name, req.ParentID, req.SortOrder); err != nil {
-			writeJSON(w, map[string]any{"code": 500, "message": err.Error()})
+			httputil.WriteBizError(w, 500, err.Error())
 			return
 		}
 		writeJSON(w, map[string]any{"status": "ok"})
@@ -134,7 +134,7 @@ func (h *Handler) handleCategoryByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if _, err := h.svc.repo.GetCategoryByID(r.Context(), id); err != nil {
-			writeJSON(w, map[string]any{"code": 404, "message": "category not found"})
+			httputil.WriteBizError(w, 404, "category not found")
 			return
 		}
 		_ = h.svc.DeleteCategory(r.Context(), id)
@@ -149,7 +149,7 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 || parts[0] == "" {
-		writeJSON(w, map[string]any{"code": 404, "message": "not found"})
+		httputil.WriteBizError(w, 404, "not found")
 		return
 	}
 
@@ -177,12 +177,12 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: 已显式限制 32MB
-				writeJSON(w, map[string]any{"code": 400, "message": "parse form: " + err.Error()})
+				httputil.WriteBizError(w, 400, "parse form: "+err.Error())
 				return
 			}
 			file, header, err := r.FormFile("file")
 			if err != nil {
-				writeJSON(w, map[string]any{"code": 400, "message": "file required"})
+				httputil.WriteBizError(w, 400, "file required")
 				return
 			}
 			dir := "/tmp/mybilibili-uploads/images"
@@ -195,14 +195,14 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 			switch strings.ToLower(ext) {
 			case ".jpg", ".jpeg", ".png", ".gif", ".webp":
 			default:
-				writeJSON(w, map[string]any{"code": 400, "message": "unsupported image type"})
+				httputil.WriteBizError(w, 400, "unsupported image type")
 				return
 			}
 			name := time.Now().Format("20060102150405") + "_" + strconv.FormatInt(time.Now().UnixNano(), 36) + ext
 			dst := filepath.Join(dir, name)
 			f, err := os.Create(dst) //nolint:gosec // G703: ext 已白名单校验,文件名由时间戳生成
 			if err != nil {
-				writeJSON(w, map[string]any{"code": 500, "message": "create file: " + err.Error()})
+				httputil.WriteBizError(w, 500, "create file: "+err.Error())
 				return
 			}
 			io.Copy(f, file)
@@ -234,9 +234,9 @@ func (h *Handler) handleBanner(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]string{"url": "/uploads/images/" + filepath.Base(dst)})
 			return
 		}
-		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
+		httputil.WriteBizError(w, 405, "method not allowed")
 	default:
-		writeJSON(w, map[string]any{"code": 404, "message": "not found"})
+		httputil.WriteBizError(w, 404, "not found")
 	}
 }
 
@@ -270,7 +270,7 @@ func (h *Handler) handleBannerHome(w http.ResponseWriter, r *http.Request, parts
 	case r.Method == "POST":
 		b, err := decodeBanner(r)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 400, "message": "invalid body"})
+			httputil.WriteBizError(w, 400, "invalid body")
 			return
 		}
 		b.Type = 1
@@ -280,7 +280,7 @@ func (h *Handler) handleBannerHome(w http.ResponseWriter, r *http.Request, parts
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
 		b, err := decodeBanner(r)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 400, "message": "invalid body"})
+			httputil.WriteBizError(w, 400, "invalid body")
 			return
 		}
 		b.Type = 1
@@ -291,7 +291,7 @@ func (h *Handler) handleBannerHome(w http.ResponseWriter, r *http.Request, parts
 		_ = h.svc.DeleteBanner(r.Context(), id)
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:
-		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
+		httputil.WriteBizError(w, 405, "method not allowed")
 	}
 }
 
@@ -303,7 +303,7 @@ func (h *Handler) handleBannerCategory(w http.ResponseWriter, r *http.Request, p
 	case r.Method == "POST":
 		b, err := decodeBanner(r)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 400, "message": "invalid body"})
+			httputil.WriteBizError(w, 400, "invalid body")
 			return
 		}
 		b.Type = 2
@@ -314,7 +314,7 @@ func (h *Handler) handleBannerCategory(w http.ResponseWriter, r *http.Request, p
 		id, _ := strconv.ParseInt(parts[2], 10, 64)
 		b, err := decodeBanner(r)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 400, "message": "invalid body"})
+			httputil.WriteBizError(w, 400, "invalid body")
 			return
 		}
 		b.Type = 2
@@ -326,7 +326,7 @@ func (h *Handler) handleBannerCategory(w http.ResponseWriter, r *http.Request, p
 		_ = h.svc.DeleteBanner(r.Context(), id)
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:
-		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
+		httputil.WriteBizError(w, 405, "method not allowed")
 	}
 }
 
@@ -337,7 +337,7 @@ func (h *Handler) handleBannerUserProfiles(w http.ResponseWriter, r *http.Reques
 	case "POST":
 		b, err := decodeBanner(r)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 400, "message": "invalid body"})
+			httputil.WriteBizError(w, 400, "invalid body")
 			return
 		}
 		b.Type = 4
@@ -357,7 +357,7 @@ func (h *Handler) handleBannerUserProfiles(w http.ResponseWriter, r *http.Reques
 		}
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:
-		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
+		httputil.WriteBizError(w, 405, "method not allowed")
 	}
 }
 
@@ -370,7 +370,7 @@ func (h *Handler) handleBannerSingle(w http.ResponseWriter, r *http.Request, ban
 	case "POST":
 		b, err := decodeBanner(r)
 		if err != nil {
-			writeJSON(w, map[string]any{"code": 400, "message": "invalid body"})
+			httputil.WriteBizError(w, 400, "invalid body")
 			return
 		}
 		b.Type = bannerType
@@ -383,7 +383,7 @@ func (h *Handler) handleBannerSingle(w http.ResponseWriter, r *http.Request, ban
 		}
 		writeJSON(w, map[string]any{"status": "ok"})
 	default:
-		writeJSON(w, map[string]any{"code": 405, "message": "method not allowed"})
+		httputil.WriteBizError(w, 405, "method not allowed")
 	}
 }
 

@@ -96,7 +96,7 @@ func (h *Handler) handleConfigs(w http.ResponseWriter, r *http.Request) {
 		if req.Type == "" {
 			req.Type = "LLM"
 		}
-		c := &ApiConfig{			Name: req.Name, Type: req.Type, BaseURL: req.BaseURL, APIKey: req.APIKey,
+		c := &ApiConfig{Name: req.Name, Type: req.Type, BaseURL: req.BaseURL, APIKey: req.APIKey,
 			Model: req.Model, MaxTokens: req.MaxTokens, Temperature: req.Temperature,
 		}
 		_ = h.svc.CreateConfig(r.Context(), c)
@@ -396,7 +396,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	// GET /api/v1/ai/summary/check/{videoId} — 是否已有摘要
 	if strings.HasPrefix(path, "check/") {
 		if h.summarySvc == nil {
-			httputil.WriteOK(w, map[string]any{"code": 200, "data": false})
+			httputil.WriteOK(w, false)
 			return
 		}
 		videoID, _ := strconv.ParseInt(strings.TrimPrefix(path, "check/"), 10, 64)
@@ -408,7 +408,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			has = false
 		}
-		httputil.WriteOK(w, map[string]any{"code": 200, "data": has})
+		httputil.WriteOK(w, has)
 		return
 	}
 

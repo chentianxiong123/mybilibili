@@ -162,7 +162,7 @@ func (h *MessageHTTPHandler) handleConversationByID(w http.ResponseWriter, r *ht
 			msgs = []*Message{}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": msgs})
+		httputil.WriteOK(w, msgs)
 		return
 	}
 
