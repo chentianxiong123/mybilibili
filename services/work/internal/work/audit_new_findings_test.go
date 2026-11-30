@@ -16,11 +16,12 @@ import (
 
 // ---------------------------------------------------------------------------
 // FINDING A (NEW, correctness / state machine):
-//   pipeline.go:92-94 — process() calls chainNext() unconditionally when
-//   ProcessMode==AUTO_CHAIN, even when the current step FAILED. doTranscode
-//   only emits a "failed" progress event and returns without an error; process
-//   has no failure signal to gate the chain. So a failed TRANSCODE still chains
-//   to EXTRACT_AUDIO -> ... -> PUBLISH, publishing a video with no play URLs.
+//
+//	pipeline.go:92-94 — process() calls chainNext() unconditionally when
+//	ProcessMode==AUTO_CHAIN, even when the current step FAILED. doTranscode
+//	only emits a "failed" progress event and returns without an error; process
+//	has no failure signal to gate the chain. So a failed TRANSCODE still chains
+//	to EXTRACT_AUDIO -> ... -> PUBLISH, publishing a video with no play URLs.
 //
 // This is distinct from FINDING-020 (the unconditional "done" emit): here the
 // *chain itself* advances past a failed step.
@@ -83,14 +84,16 @@ func TestAudit_ChainAdvancesAfterTranscodeFailure(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // FINDING B (NEW, data race):
-//   transcoder_pool.go:163-178 — applyConfig() reads node runtime fields
-//   (Status/LastCheck/LastError/FailCount/TotalJobs/FailedJobs/TotalLatMs/
-//   Concurrency) from the existing node holding ONLY p.mu, never n.mu.
-//   probeOne() (transcoder_pool.go:266-289) and recordResult() (61-69) write
-//   those same fields holding ONLY n.mu. applyConfig is reachable via
-//   Reload()/handleConfigReload while healthLoop() concurrently probes.
-//   => data race on shared Node state (distinct code path from FINDING-013
-//   which covers List/Get/Pick).
+//
+//	transcoder_pool.go:163-178 — applyConfig() reads node runtime fields
+//	(Status/LastCheck/LastError/FailCount/TotalJobs/FailedJobs/TotalLatMs/
+//	Concurrency) from the existing node holding ONLY p.mu, never n.mu.
+//	probeOne() (transcoder_pool.go:266-289) and recordResult() (61-69) write
+//	those same fields holding ONLY n.mu. applyConfig is reachable via
+//	Reload()/handleConfigReload while healthLoop() concurrently probes.
+//	=> data race on shared Node state (distinct code path from FINDING-013
+//	which covers List/Get/Pick).
+//
 // ---------------------------------------------------------------------------
 func TestAudit_ApplyConfigRaceWithProbe(t *testing.T) {
 	pool, err := NewTranscoderPool(filepath.Join(t.TempDir(), "transcoders.yaml"))
@@ -123,10 +126,12 @@ func TestAudit_ApplyConfigRaceWithProbe(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // FINDING C (NEW, channel close / panic):
-//   transcoder_pool.go:133 — Stop() does close(p.stopCh) with no sync.Once.
-//   Calling Stop() twice panics "close of closed channel". healthLoop selects
-//   on stopCh and ctx.Done(); Stop() can be reached from shutdown paths / tests
-//   that call it more than once.
+//
+//	transcoder_pool.go:133 — Stop() does close(p.stopCh) with no sync.Once.
+//	Calling Stop() twice panics "close of closed channel". healthLoop selects
+//	on stopCh and ctx.Done(); Stop() can be reached from shutdown paths / tests
+//	that call it more than once.
+//
 // ---------------------------------------------------------------------------
 func TestAudit_StopTwicePanics(t *testing.T) {
 	pool, err := NewTranscoderPool(filepath.Join(t.TempDir(), "transcoders.yaml"))
@@ -143,11 +148,13 @@ func TestAudit_StopTwicePanics(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // FINDING D (NEW, correctness / timestamp):
-//   events.go:68-70 — now() does time.Now().Format("2006-01-02T15:04:05Z").
-//   The literal "Z" labels the value as UTC, but time.Now() returns LOCAL time.
-//   When the server runs in a non-UTC timezone, every ProgressEvent.OccurredAt
-//   (and PublishEvent timestamp) is wrong by the UTC offset — and can even
-//   carry the wrong DATE. Fix: use time.Now().UTC().Format(...).
+//
+//	events.go:68-70 — now() now uses time.Now().UTC().Format(time.RFC3339).
+//	The literal "Z" labels the value as UTC, but time.Now() returns LOCAL time.
+//	When the server runs in a non-UTC timezone, every ProgressEvent.OccurredAt
+//	(and PublishEvent timestamp) is wrong by the UTC offset — and can even
+//	carry the wrong DATE. Fix: use time.Now().UTC().Format(...).
+//
 // ---------------------------------------------------------------------------
 func TestAudit_NowLabeledUTCButUsesLocalTime(t *testing.T) {
 	saved := time.Local
@@ -155,7 +162,7 @@ func TestAudit_NowLabeledUTCButUsesLocalTime(t *testing.T) {
 	defer func() { time.Local = saved }()
 
 	got := now()
-	parsed, err := time.Parse("2006-01-02T15:04:05Z", got)
+	parsed, err := time.Parse(time.RFC3339, got)
 	require.NoError(t, err, "now() should be RFC3339-parseable")
 
 	realUTC := time.Now().UTC().Truncate(time.Second)

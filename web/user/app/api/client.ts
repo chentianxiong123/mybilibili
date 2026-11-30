@@ -8,6 +8,7 @@ import {
   clearAdminSession
 } from '../utils/auth'
 import { clearServerSession } from './session'
+import { resetAuthState } from '@/utils/authState'
 
 // CSR(浏览器): 相对路径 → 走 traefik 80 (统一入口)
 // SSR(服务器, 容器内): 直接访问 core 容器 (docker 与 k8s 服务名通用)
@@ -36,8 +37,10 @@ const clearCacheFor = (url: string) => {
 
 // 会话终结：本地状态 + 服务端 HttpOnly cookie 一起清。
 // 只清本地会出现"看着已登出、接口仍带凭证"的假登出。
-const endSession = () => {
+export const endSession = () => {
+  // 顺序：先让 hasAuthSession() 变 false，再把 Pinia（含持久化）副本对齐到 false
   clearAuthSession()
+  resetAuthState()
   void clearServerSession()
 }
 

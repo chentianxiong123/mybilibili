@@ -60,7 +60,8 @@ spec:
           env:
             - { name: PG_ROLE, value: primary }
             - { name: POSTGRES_USER, value: postgres }
-            - { name: POSTGRES_PASSWORD, value: postgres }
+            # 口令来自运维手工创建的 infra-secret（仓库不提交任何默认值）
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: infra-secret, key: POSTGRES_PASSWORD } } }
             - { name: POSTGRES_DB, value: mybilibili }
             - { name: PG_REPL_USER, valueFrom: { secretKeyRef: { name: pg-repl-secret, key: user } } }
             - { name: PG_REPL_PASSWORD, valueFrom: { secretKeyRef: { name: pg-repl-secret, key: password } } }
@@ -114,7 +115,8 @@ spec:
           env:
             - { name: PG_ROLE, value: replica }
             - { name: POSTGRES_USER, value: postgres }
-            - { name: POSTGRES_PASSWORD, value: postgres }
+            # 口令来自运维手工创建的 infra-secret（仓库不提交任何默认值）
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: infra-secret, key: POSTGRES_PASSWORD } } }
             - { name: POSTGRES_DB, value: mybilibili }
             - { name: PG_REPL_USER, valueFrom: { secretKeyRef: { name: pg-repl-secret, key: user } } }
             - { name: PG_REPL_PASSWORD, valueFrom: { secretKeyRef: { name: pg-repl-secret, key: password } } }
@@ -274,8 +276,9 @@ spec:
           imagePullPolicy: IfNotPresent
           command: ["minio", "server", "/data", "--console-address", ":9001"]
           env:
-            - { name: MINIO_ROOT_USER, value: minioadmin }
-            - { name: MINIO_ROOT_PASSWORD, value: minioadmin }
+            # 凭据来自运维手工创建的 infra-secret（不再提交 minioadmin 默认值）
+            - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: infra-secret, key: MINIO_ROOT_USER } } }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: infra-secret, key: MINIO_ROOT_PASSWORD } } }
           ports:
             - { name: api, containerPort: 9000 }
             - { name: console, containerPort: 9001 }

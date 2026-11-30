@@ -1,5 +1,9 @@
 -- 中文全文搜索：zhparser 分词
 CREATE EXTENSION IF NOT EXISTS zhparser;
+-- gin_trgm_ops 由 pg_trgm 提供；缺失时下面的 GIN 索引会报 "type gin_trgm_ops does not exist"。
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- 下方 embedding vector(384) / hnsw 索引需要 pgvector（镜像中扩展名为 vector）。
+CREATE EXTENSION IF NOT EXISTS vector;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_ts_config WHERE cfgname = 'zh_cn') THEN

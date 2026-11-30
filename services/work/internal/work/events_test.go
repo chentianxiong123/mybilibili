@@ -29,7 +29,7 @@ func TestMarshal_Nil(t *testing.T) {
 
 func TestNow(t *testing.T) {
 	s := now()
-	_, err := time.Parse("2006-01-02T15:04:05Z", s)
+	_, err := time.Parse(time.RFC3339, s)
 	if err != nil {
 		t.Fatalf("invalid time format: %v (value: %s)", err, s)
 	}

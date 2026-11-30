@@ -122,11 +122,14 @@ func TestCommentRepository_ListRepliesByComment_ScanError(t *testing.T) {
 
 func TestCommentRepository_DeleteReply(t *testing.T) {
 	repo, mock := newMockCommentRepo(t)
-	mock.ExpectExec(`UPDATE replies SET status = 'REMOVED'`).WithArgs(int64(1), int64(200)).WillReturnResult(sqlmock.NewResult(0, 1))
-	require.NoError(t, repo.DeleteReply(context.Background(), 1, 200))
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).WithArgs(int64(1), int64(200)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mid, err := repo.DeleteReply(context.Background(), 1, 200)
+	require.NoError(t, err)
+	assert.Equal(t, int64(9), mid)
 
-	mock.ExpectExec(`UPDATE replies SET status = 'REMOVED'`).WithArgs(int64(1), int64(999)).WillReturnResult(sqlmock.NewResult(0, 0))
-	err := repo.DeleteReply(context.Background(), 1, 999)
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).WithArgs(int64(1), int64(999)).WillReturnError(sql.ErrNoRows)
+	_, err = repo.DeleteReply(context.Background(), 1, 999)
 	assert.ErrorIs(t, err, sql.ErrNoRows)
 }
 
@@ -369,24 +372,34 @@ func TestCommentRepository_IsCommentOwnedByCreator(t *testing.T) {
 
 func TestCommentRepository_DeleteCommentByCreator(t *testing.T) {
 	repo, mock := newMockCommentRepo(t)
-	mock.ExpectExec(`DELETE FROM comments`).WithArgs(int64(1), int64(100)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`DELETE FROM comments`).
+		WithArgs(int64(1), int64(100)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	n, err := repo.DeleteCommentByCreator(context.Background(), 1, 100)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
+	require.NoError(t, mock.ExpectationsWereMet())
 
-	mock.ExpectExec(`DELETE FROM comments`).WillReturnError(errors.New("boom"))
+	mock.ExpectQuery(`DELETE FROM comments`).WillReturnError(errors.New("boom"))
 	_, err = repo.DeleteCommentByCreator(context.Background(), 1, 100)
 	assert.Error(t, err)
 }
 
 func TestCommentRepository_DeleteReplyByCreator(t *testing.T) {
 	repo, mock := newMockCommentRepo(t)
-	mock.ExpectExec(`DELETE FROM replies`).WithArgs(int64(1), int64(100)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`DELETE FROM replies`).
+		WithArgs(int64(1), int64(100)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	n, err := repo.DeleteReplyByCreator(context.Background(), 1, 100)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
+	require.NoError(t, mock.ExpectationsWereMet())
 
-	mock.ExpectExec(`DELETE FROM replies`).WillReturnError(errors.New("boom"))
+	mock.ExpectQuery(`DELETE FROM replies`).WillReturnError(errors.New("boom"))
 	_, err = repo.DeleteReplyByCreator(context.Background(), 1, 100)
 	assert.Error(t, err)
 }
@@ -491,11 +504,14 @@ func TestCommentService_GetReplies(t *testing.T) {
 
 func TestCommentService_DeleteReply(t *testing.T) {
 	svc, mock := newCommentSvc(t)
-	mock.ExpectExec(`UPDATE replies SET status = 'REMOVED'`).WithArgs(int64(1), int64(200)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).WithArgs(int64(1), int64(200)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	_, err := svc.DeleteReply(context.Background(), &pb.DeleteReplyRequest{Id: 1, UserId: 200})
 	require.NoError(t, err)
 
-	mock.ExpectExec(`UPDATE replies SET status = 'REMOVED'`).WithArgs(int64(1), int64(999)).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).WithArgs(int64(1), int64(999)).WillReturnError(sql.ErrNoRows)
 	_, err = svc.DeleteReply(context.Background(), &pb.DeleteReplyRequest{Id: 1, UserId: 999})
 	assert.Error(t, err)
 }

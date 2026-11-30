@@ -21,6 +21,7 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
@@ -233,6 +234,11 @@ func main() {
 	}
 
 	redisAddr := config.String("REDIS_ADDR", "127.0.0.1:6379")
+	// healthRedis 专供 /api/v1/health 的 Redis Ping（CacheStore 接口无 Ping）。
+	// 连接失败不阻断启动：健康端点会据此返回 degraded / 503。
+	healthRedis := redis.NewClient(&redis.Options{Addr: redisAddr})
+	defer func() { _ = healthRedis.Close() }()
+
 	cacheStore, err := abstraction.NewCacheStore(abstraction.CacheStoreConfig{Type: "redis", Addr: redisAddr})
 	if err != nil {
 		log.Printf("redis cache unavailable (fallback to memory): %v", err)
@@ -374,7 +380,11 @@ func main() {
 	// 吊销名单 / 刷新令牌防重放：Redis 抖动时降级为进程内，不影响可用性
 	auth.LogSetupWarning(auth.SetupStoresFromEnv())
 
-	coreapi.StartHTTPServer(httpAddr, auth.NewJWT(jwtSecret),
+	coreapi.StartHTTPServerWithHealth(httpAddr, auth.NewJWT(jwtSecret),
+		observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+			"db":    observability.SQLPing(db),
+			"redis": observability.RedisPing(healthRedis),
+		}, 0),
 		liveProxy, biliProxy, followH, socialH, videoH, adminH, modH,
 		supportH, userExtH, favoriteH,
 		creatorCommentH, manuscriptHTTPH, publicAPIH, genericInteractionH,

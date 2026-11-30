@@ -104,7 +104,8 @@ export default {
                     return pick();
                 }
             } catch (e) {
-                // 忽略，下面走本地占位
+                // 会话接口失败时走下面的本地占位，但保留日志便于排查
+                console.warn('获取私信会话失败，使用本地占位:', e);
             }
             const placeholder = {
                 user: { uid: this.mid, nickname: '', avatar_url: '', auth: 0 },

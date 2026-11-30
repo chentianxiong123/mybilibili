@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"mybilibili/core/internal/user"
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"mybilibili/core/internal/user"
-	pb "mybilibili/pkg/pb"
 )
 
 func newManuscriptHandlerWithMocks(t *testing.T) (*ManuscriptHandler, sqlmock.Sqlmock) {
@@ -75,7 +76,7 @@ func TestManuscriptHandler_ListHot(t *testing.T) {
 	h, mock := newManuscriptHandlerWithMocks(t)
 	ctx := context.Background()
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).WillReturnRows(sqlmock.NewRows(manuscriptCols))
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).WillReturnRows(sqlmock.NewRows(manuscriptCols))
 
 	resp, err := h.ListHot(ctx, &pb.ListHotRequest{UserId: 1})
 	require.NoError(t, err)

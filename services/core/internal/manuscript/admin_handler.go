@@ -175,8 +175,8 @@ func (h *ManuscriptAdminHandler) handleAll(w http.ResponseWriter, r *http.Reques
 			&m.CommentCount, &uploadTime, &updatedAt); err != nil {
 			continue
 		}
-		m.UploadTime = uploadTime.Format("2006-01-02T15:04:05Z")
-		m.UpdatedAt = updatedAt.Format("2006-01-02T15:04:05Z")
+		m.UploadTime = uploadTime.UTC().Format(time.RFC3339)
+		m.UpdatedAt = updatedAt.UTC().Format(time.RFC3339)
 		list = append(list, m)
 	}
 
@@ -404,8 +404,8 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 		httputil.WriteError(w, http.StatusNotFound, "稿件不存在")
 		return
 	}
-	d.UploadTime = uploadTime.Format("2006-01-02T15:04:05Z")
-	d.UpdatedAt = updatedAt.Format("2006-01-02T15:04:05Z")
+	d.UploadTime = uploadTime.UTC().Format(time.RFC3339)
+	d.UpdatedAt = updatedAt.UTC().Format(time.RFC3339)
 
 	// 附带视频列表
 	视频列表 := []map[string]any{}
@@ -421,7 +421,7 @@ func (h *ManuscriptAdminHandler) handleByID(w http.ResponseWriter, r *http.Reque
 			vrows.Scan(&vid, &order, &vtitle, &playURL, &vtime)
 			视频列表 = append(视频列表, map[string]any{
 				"id": vid, "video_order": order, "title": vtitle,
-				"play_url": playURL, "upload_time": vtime.Format("2006-01-02T15:04:05Z"),
+				"play_url": playURL, "upload_time": vtime.UTC().Format(time.RFC3339),
 			})
 		}
 	}
@@ -465,7 +465,7 @@ func (h *ManuscriptAdminHandler) getVideos(w http.ResponseWriter, r *http.Reques
 			&v.PlayURLHD, &v.PlayURLSD, &v.PlayURLLD, &t); err != nil {
 			continue
 		}
-		v.UploadTime = t.Format("2006-01-02T15:04:05Z")
+		v.UploadTime = t.UTC().Format(time.RFC3339)
 		list = append(list, v)
 	}
 	httputil.WriteOK(w, list)
@@ -816,8 +816,8 @@ func (h *ManuscriptAdminHandler) listByStatus(w http.ResponseWriter, r *http.Req
 			&m.CommentCount, &uploadTime, &updatedAt); err != nil {
 			continue
 		}
-		m.UploadTime = uploadTime.Format("2006-01-02T15:04:05Z")
-		m.UpdatedAt = updatedAt.Format("2006-01-02T15:04:05Z")
+		m.UploadTime = uploadTime.UTC().Format(time.RFC3339)
+		m.UpdatedAt = updatedAt.UTC().Format(time.RFC3339)
 		list = append(list, m)
 	}
 

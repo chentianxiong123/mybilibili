@@ -2,23 +2,19 @@ package subtitle
 
 import "testing"
 
-// TestParseTime_KnownOverflowBug 钉住 FINDING-011：
-// parseTime 对超大小时值溢出 int64 返回负时长且 nil error。
-// 此测试在 bug 修复前应通过（断言负时长）；修复后应更新。
-func TestParseTime_KnownOverflowBug(t *testing.T) {
+// TestParseTime_OverflowRejected 回归 FINDING-011：
+// 超大小时值必须返回错误（而不是 int64 溢出得到负时长）。
+func TestParseTime_OverflowRejected(t *testing.T) {
 	d, err := parseTime("8000000::")
-	if err != nil {
-		t.Skipf("已修复：parseTime 对超大值返回 error %v", err)
+	if err == nil {
+		t.Fatalf("parseTime(\"8000000::\") 应返回错误，得到 d=%v err=nil", d)
 	}
-	if d < 0 {
-		t.Logf("FINDING-011 确认：parseTime(\"8000000::\") 返回负时长 %v（溢出）", d)
-	} else {
-		t.Fatalf("FINDING-011 期望负时长（溢出）但得到 %v", d)
+	if d != 0 {
+		t.Fatalf("出错时应返回零时长，得到 d=%v", d)
 	}
 }
 
-// FuzzParseTime 穷尽任意输入。已知 FINDING-011 溢出负时长被容忍并记为已知 bug；
-// 其余输入断言 err==nil 时 duration 非负。
+// FuzzParseTime 穷尽任意输入：err==nil 时 duration 必须非负（不再容忍回绕负值）。
 func FuzzParseTime(f *testing.F) {
 	f.Add("00:00:01,000")
 	f.Add("01:02:03.456")
@@ -26,19 +22,22 @@ func FuzzParseTime(f *testing.F) {
 	f.Add("bad")
 	f.Add("")
 	f.Fuzz(func(t *testing.T, s string) {
-		if d, err := parseTime(s); err == nil && d < 0 {
-			// FINDING-011：溢出回绕为负，容忍（已知 bug）。
-			t.Logf("FINDING-011 known overflow: %q -> %v", s, d)
+		d, err := parseTime(s)
+		if err == nil && d < 0 {
+			t.Fatalf("parseTime(%q) returned negative duration %v with nil error", s, d)
 		}
 	})
 }
 
-// FuzzParseTimeRange 穷尽任意输入，确认 parseTimeRange 永不 panic。
+// FuzzParseTimeRange 穷尽任意输入：不得 panic；成功时必须 end > start。
 func FuzzParseTimeRange(f *testing.F) {
 	f.Add("00:00:01,000 --> 00:00:02,000")
 	f.Add("bad --> worse")
 	f.Add("")
 	f.Fuzz(func(t *testing.T, s string) {
-		_, _, _ = parseTimeRange(s)
+		start, end, err := parseTimeRange(s)
+		if err == nil && end <= start {
+			t.Fatalf("parseTimeRange(%q) returned end=%v <= start=%v with nil error", s, end, start)
+		}
 	})
 }

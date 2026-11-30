@@ -237,9 +237,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", observability.MetricsHandler())
-	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"status":"ok"}`))
-	})
+	mux.Handle("/api/v1/health", newHealthHandler(db))
 	subtitleH.Register(mux)
 	aiH.Register(mux)
 	aiChatH.Register(mux)
@@ -261,6 +259,14 @@ func main() {
 		gin.WrapH(auth.IdentityMiddleware(newJWT())(auth.AdminPathGuard(mux)))(c)
 	})
 	log.Fatal(observability.NewServer(httpAddr, engine).ListenAndServe())
+}
+
+// newHealthHandler 装配 /api/v1/health 的依赖检查：DB 必检，
+// MinIO 为可选降级依赖（不可用时 AI 走实时生成），不计入健康状态。
+func newHealthHandler(db *sql.DB) *observability.HealthHandler {
+	return observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+		"db": observability.SQLPing(db),
+	}, 0)
 }
 
 // newJWT 构造验签器。secret 与 core 保持一致，缺失时回退开发默认值。

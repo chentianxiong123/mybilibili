@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"mybilibili/core/internal/user"
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"mybilibili/core/internal/user"
-	pb "mybilibili/pkg/pb"
 )
 
 func newService(t *testing.T) (*ManuscriptService, sqlmock.Sqlmock, sqlmock.Sqlmock) {
@@ -154,7 +155,7 @@ func TestSvcListHot(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 
-	msMock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	msMock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnRows(sqlmock.NewRows(manuscriptColsWithExposure).
 			AddRow(1, "t", "d", "c.jpg", int64(10), int64(1),
 				int64(0), int64(0), int64(0), int64(0), int64(0),

@@ -57,6 +57,7 @@
 <script lang="ts">
 import { ElMessage } from 'element-plus';
 import CropperDefault from '@/components/site/cropper/CropperDefault.vue';
+import { AVATAR_UPDATE_ROUTE } from '@/api/accountRoutes';
 
 export default {
     name: "AccountAvatar",
@@ -148,34 +149,25 @@ export default {
         },
 
         // 将收到的裁剪好的图片发送后端
-        send(img) {
-            // console.log(img);
-            fetch(img)
-            .then(response => response.blob())
-            .then(blob => {
-                const avatar = new File([blob], '新头像.jpg', { type: 'image/jpeg' });  // 名字不重要，后端会重命名
-                // console.log("新头像: ", avatar);
-                const formData = new FormData();
-                formData.append('file', avatar);
-                // 发送请求
-                this.$post("/user/avatar/update", formData, {
-                    headers: {
-                        'Content-Type': 'multipart/form-data',
-                    }
-                })
-                .then(res => {
-                    if (res.data.code === 200) {
-                        ElMessage.success("头像更新成功");
-                        this.$store.state.user.avatar_url = res.data.data;
-                    }
-                })
-            })
-            .catch(() => {
+        async send(img) {
+            // CropperDefault 的 cut 事件给的是 JPEG dataURL。
+            // 后端真实路由 POST /user/me/avatar 接受 JSON { avatar }，
+            // 不是 multipart/form-data；旧 /user/avatar/update 后端不存在。
+            this.loading = true;
+            try {
+                const res = await this.$post(AVATAR_UPDATE_ROUTE, { avatar: img });
+                if (res && res.data && res.data.code === 200) {
+                    ElMessage.success("头像更新成功");
+                    this.$store.state.user.avatar_url = img;
+                } else {
+                    ElMessage.error((res && res.data && res.data.message) || '头像更新失败，请稍后重试');
+                }
+            } catch (e) {
+                console.warn('更新头像失败:', e);
                 ElMessage.error('操作失败，请稍后重试');
-            })
-            .finally(() => {
+            } finally {
                 this.loading = false;
-            })
+            }
         },
     },
     mounted() {

@@ -14,6 +14,11 @@ on:
       - 'shared/**'
       - 'proto/**'
       - 'web/**'
+      - 'deploy/**'
+      - 'sql/**'
+      - 'scripts/**'
+      - 'contracts/**'
+      - 'tests/**'
       - 'Dockerfile'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
@@ -42,6 +47,10 @@ test:
     - uses: actions/setup-go@v5
       with:
         go-version-file: go.work
+
+    # gosec 必须显式安装，否则 security-gate.sh 会因工具缺失直接失败（禁止假绿）
+    - name: 安装安全扫描工具 gosec
+      run: go install github.com/securego/gosec/v2/cmd/gosec@v2.22.10
 
     - uses: oven-sh/setup-bun@v2
       with:

@@ -19,6 +19,7 @@ import (
 // App 聚合 live 服务依赖：db → repo/hub → service → handler。
 type App struct {
 	db       *sql.DB
+	healthH  *observability.HealthHandler
 	liveH    *live.HTTPHandler
 	linkmicH *live.LinkmicHandler
 	adminH   *live.AdminHandler
@@ -49,7 +50,10 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 	adminH := live.NewAdminHandler(db)
 
 	return &App{
-		db:       db,
+		db: db,
+		healthH: observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+			"db": observability.SQLPing(db),
+		}, 0),
 		liveH:    liveH,
 		linkmicH: linkmicH,
 		adminH:   adminH,
@@ -62,9 +66,7 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 func (a *App) Run() error {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", observability.MetricsHandler())
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
+	mux.Handle("/health", a.healthH)
 	a.liveH.Register(mux)
 	a.linkmicH.Register(mux)
 	a.adminH.Register(mux)

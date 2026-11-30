@@ -27,6 +27,7 @@ import (
 type App struct {
 	db               *sql.DB
 	rdb              *redis.Client
+	healthH          *observability.HealthHandler
 	messageRepo      *message.MessageRepository
 	notifBroadcaster *message.NotificationBroadcaster
 	unreadCache      *message.UnreadCache
@@ -71,8 +72,12 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 	messageH := message.NewMessageHTTPHandler(messageRepo, notifBroadcaster, unreadCache, jwt)
 
 	return &App{
-			db:               db,
-			rdb:              rdb,
+			db:  db,
+			rdb: rdb,
+			healthH: observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+				"db":    observability.SQLPing(db),
+				"redis": observability.RedisPing(rdb),
+			}, 0),
 			messageRepo:      messageRepo,
 			notifBroadcaster: notifBroadcaster,
 			unreadCache:      unreadCache,
@@ -103,8 +108,8 @@ func (a *App) Run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", observability.MetricsHandler())
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
-	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
+	mux.Handle("/health", a.healthH)
+	mux.Handle("/api/v1/health", a.healthH)
 	a.danmakuH.Register(mux)
 	a.messageH.Register(mux)
 	var handler http.Handler = mux

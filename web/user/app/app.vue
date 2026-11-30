@@ -307,6 +307,7 @@ import { ElMessage } from 'element-plus'
 import { userApi, captchaApi, emailCodeApi } from './api/client'
 import api from './api/client'
 import { setAuthSession, hasAuthSession } from './utils/auth'
+import { syncAuthState } from './utils/authState'
 import { useZoomCompact } from './composables/useZoomCompact'
 import { onMounted, onUnmounted } from 'vue'
 import { useAppStore } from '@/stores/app'
@@ -754,6 +755,8 @@ onMounted(async () => {
   zoomBaseObserver = new ResizeObserver(syncZoomBase)
   zoomBaseObserver.observe(document.documentElement)
   // 应用初始化（登录态由可读的 user_info cookie 回答）
+  // 先把四份登录态副本对齐到权威来源，再拉个人信息；无会话时清掉残留持久化状态
+  syncAuthState()
   if (hasAuthSession()) {
     await store.getPersonalInfo()
     await initIMServer()

@@ -15,6 +15,36 @@ import (
 
 type User = user.User
 
+// comments.status 语义：0=正常（公开列表只认此值），1=待审核（违禁词/AI 驳回），
+// -1=已删除。此前删除也写 1，和"待审核"混在一起；删除统一改为 -1，
+// 列表继续按 status=0 过滤，待审核仍不可见但可与删除态区分。
+const commentStatusPending int32 = 1
+
+// manuscriptCountFields 是 manuscripts 上允许评论链路回退的计数列白名单，
+// 防止把外部输入拼进 SQL（与 social 仓库的同名防护一致）。
+var manuscriptCountFields = map[string]bool{"comment_count": true}
+
+func checkManuscriptCountField(field string) error {
+	if !manuscriptCountFields[field] {
+		return fmt.Errorf("unsupported manuscript count field: %q", field)
+	}
+	return nil
+}
+
+// DecrementManuscriptCount 回退稿件计数；GREATEST 保证计数不被减成负数。
+func (r *CommentRepository) DecrementManuscriptCount(ctx context.Context, field string, manuscriptID int64) error {
+	if err := checkManuscriptCountField(field); err != nil {
+		return err
+	}
+	return decrementManuscriptCommentCount(ctx, r.db, manuscriptID)
+}
+
+// decrementManuscriptCommentCount 供 repo 与 admin handler 共用的实际回退语句。
+func decrementManuscriptCommentCount(ctx context.Context, db *sql.DB, manuscriptID int64) error {
+	_, err := db.ExecContext(ctx, `UPDATE manuscripts SET comment_count = GREATEST(comment_count - 1, 0) WHERE id = $1`, manuscriptID)
+	return err
+}
+
 type Comment struct {
 	ID           int64
 	ManuscriptID int64
@@ -101,16 +131,21 @@ func (r *CommentRepository) ListByManuscript(ctx context.Context, manuscriptID i
 	return list, nil
 }
 
-func (r *CommentRepository) Delete(ctx context.Context, id, userID int64) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE comments SET status = 1 WHERE id = $1 AND user_id = $2`, id, userID)
+// Delete 软删除评论。仅当评论此前是 NORMAL（status=0）时更新生效，因此：
+//   - 待审核（status=1）评论本就没计入 comment_count，删除不回退；
+//   - 重复删除不会二次回退（幂等）。
+//
+// 返回所属稿件 id，供调用方回退 manuscripts.comment_count。
+func (r *CommentRepository) Delete(ctx context.Context, id, userID int64) (int64, error) {
+	var manuscriptID int64
+	err := r.db.QueryRowContext(ctx,
+		`UPDATE comments SET status = -1, updated_at = NOW()
+		 WHERE id = $1 AND user_id = $2 AND status = 0
+		 RETURNING manuscript_id`, id, userID).Scan(&manuscriptID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
+	return manuscriptID, nil
 }
 
 func (r *CommentRepository) CreateReply(ctx context.Context, rep *Reply) (int64, error) {
@@ -168,16 +203,19 @@ func (r *CommentRepository) ListRepliesByComment(ctx context.Context, commentID 
 	return list, nil
 }
 
-func (r *CommentRepository) DeleteReply(ctx context.Context, id, userID int64) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE replies SET status = 'REMOVED' WHERE id = $1 AND user_id = $2`, id, userID)
+// DeleteReply 软删除回复。仅 NORMAL 回复计入过稿件评论数，故只有
+// status='NORMAL' 的删除才返回父评论所属稿件 id 供回退；重复删除幂等。
+func (r *CommentRepository) DeleteReply(ctx context.Context, id, userID int64) (int64, error) {
+	var manuscriptID int64
+	err := r.db.QueryRowContext(ctx,
+		`UPDATE replies r SET status = 'REMOVED', updated_at = NOW()
+		 FROM comments c
+		 WHERE r.id = $1 AND r.user_id = $2 AND r.status = 'NORMAL' AND c.id = r.comment_id
+		 RETURNING c.manuscript_id`, id, userID).Scan(&manuscriptID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
+	return manuscriptID, nil
 }
 
 func (r *CommentRepository) IncrementReplyCount(ctx context.Context, commentID int64) error {
@@ -366,7 +404,7 @@ func commentToPB(c *Comment, userName, userAvatar string, userLevel int32, liked
 		Content:      c.Content,
 		LikeCount:    c.LikeCount,
 		ReplyCount:   c.ReplyCount,
-		CreatedAt:    c.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt:    c.CreatedAt.UTC().Format(time.RFC3339),
 		Liked:        liked,
 		Replies:      replies,
 	}
@@ -382,7 +420,7 @@ func replyToPB(rep *Reply, userName, userAvatar string, userLevel int32, replyTo
 		UserLevel:       userLevel,
 		Content:         rep.Content,
 		LikeCount:       rep.LikeCount,
-		CreatedAt:       rep.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt:       rep.CreatedAt.UTC().Format(time.RFC3339),
 		ReplyToUserName: replyToUserName,
 		ReplyToUserId:   replyToUserID,
 		Liked:           liked,
@@ -495,17 +533,26 @@ func (r *CommentRepository) IsCommentOwnedByCreator(ctx context.Context, comment
 	return exists, err
 }
 
+// DeleteCommentByCreator 创作者硬删除评论。仅 NORMAL 评论计入过 comment_count，
+// 所以只有 status=0 的删除才回退计数；待审核/已删除的不回退。
+// 返回值保持原语义：1=删除成功，0=不存在或无权删除。
 func (r *CommentRepository) DeleteCommentByCreator(ctx context.Context, commentID, userID int64) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
+	var manuscriptID int64
+	err := r.db.QueryRowContext(ctx,
 		`DELETE FROM comments
-		 WHERE id = $1 AND manuscript_id IN (
-		     SELECT id FROM manuscripts WHERE user_id = $2)`,
-		commentID, userID)
+		 WHERE id = $1 AND status = 0 AND manuscript_id IN (
+		     SELECT id FROM manuscripts WHERE user_id = $2)
+		 RETURNING manuscript_id`, commentID, userID).Scan(&manuscriptID)
 	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil
+		}
 		return 0, err
 	}
-	n, _ := res.RowsAffected()
-	return n, nil
+	if err := r.DecrementManuscriptCount(ctx, "comment_count", manuscriptID); err != nil {
+		return 0, err
+	}
+	return 1, nil
 }
 
 func (r *CommentRepository) WriteContentReview(ctx context.Context, typ string, userID int64, content string) error {
@@ -519,17 +566,30 @@ func (r *CommentRepository) UpdateCommentStatus(ctx context.Context, id int64, s
 	return err
 }
 
+// DeleteReplyByCreator 创作者硬删除回复。仅 NORMAL 回复计入过 comment_count，
+// 所以只有 status='NORMAL' 的删除才回退计数。
+// 返回值保持原语义：1=删除成功，0=不存在或无权删除。
 func (r *CommentRepository) DeleteReplyByCreator(ctx context.Context, replyID, userID int64) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
-		`DELETE FROM replies
-		 WHERE id = $1 AND comment_id IN (
-		     SELECT c.id FROM comments c
-		     JOIN manuscripts m ON m.id = c.manuscript_id
-		     WHERE m.user_id = $2)`,
-		replyID, userID)
+	var manuscriptID int64
+	err := r.db.QueryRowContext(ctx,
+		`WITH deleted AS (
+		    DELETE FROM replies
+		    WHERE id = $1 AND status = 'NORMAL' AND comment_id IN (
+		        SELECT c.id FROM comments c
+		        JOIN manuscripts m ON m.id = c.manuscript_id
+		        WHERE m.user_id = $2)
+		    RETURNING comment_id
+		 )
+		 SELECT c.manuscript_id FROM comments c JOIN deleted d ON d.comment_id = c.id`,
+		replyID, userID).Scan(&manuscriptID)
 	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil
+		}
 		return 0, err
 	}
-	n, _ := res.RowsAffected()
-	return n, nil
+	if err := r.DecrementManuscriptCount(ctx, "comment_count", manuscriptID); err != nil {
+		return 0, err
+	}
+	return 1, nil
 }

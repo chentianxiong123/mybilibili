@@ -1331,61 +1331,69 @@ export default {
             const subCat = this.form.category[1];
             this.$store.state.isLoading = true;
             const submitComplete = async (coverBlobOrNull) => {
-                // 1) 用真实元数据更新 upload-session（同一 client_id 命中 ON CONFLICT UPDATE）
-                const videosMeta = this.videoParts.map((p) => ({
-                    title: p.name.split(".mp4")[0],
-                    total_chunks: this.createChunks(p.file).length,
-                }));
-                const totalChunks = videosMeta.reduce((s, v) => s + (v.total_chunks || 0), 0);
-                const updateRes = await this.createSession({
-                    client_id: this.sessionHash,
-                    title: this.form.title,
-                    description: this.form.descr,
-                    category_id: this.form.category[1].id,
-                    tags: this.form.tags.slice(),
-                    videos: videosMeta,
-                    total_chunks: totalChunks,
-                });
-                const updateBody = updateRes && (updateRes.data || updateRes);
-                if (!updateBody || !updateBody.upload_id) {
-                    ElMessage.error('更新稿件信息失败，请稍后再试');
-                    this.$store.state.isLoading = false;
-                    return;
-                }
-                // 2) 上传封面（如有）+ 合并分片创建稿件（后端按 partIndex 目录合并生成多个 video）
-                const formData = new FormData();
-                if (coverBlobOrNull) {
-                    const cover = new File([coverBlobOrNull], this.sessionHash + Date.now() + '.jpg', { type: 'image/jpeg' });
-                    formData.append('cover', cover);
-                }
-                formData.append('uploadId', this.uploadId);
-                const res = await this.$post("/manuscript/upload-complete", formData, {
-                    headers: {
-                        'Content-Type': 'multipart/form-data',
+                // 两次 await（createSession / upload-complete）任一失败都必须复位 loading
+                try {
+                    // 1) 用真实元数据更新 upload-session（同一 client_id 命中 ON CONFLICT UPDATE）
+                    const videosMeta = this.videoParts.map((p) => ({
+                        title: p.name.split(".mp4")[0],
+                        total_chunks: this.createChunks(p.file).length,
+                    }));
+                    const totalChunks = videosMeta.reduce((s, v) => s + (v.total_chunks || 0), 0);
+                    const updateRes = await this.createSession({
+                        client_id: this.sessionHash,
+                        title: this.form.title,
+                        description: this.form.descr,
+                        category_id: this.form.category[1].id,
+                        tags: this.form.tags.slice(),
+                        videos: videosMeta,
+                        total_chunks: totalChunks,
+                    });
+                    const updateBody = updateRes && (updateRes.data || updateRes);
+                    if (!updateBody || !updateBody.upload_id) {
+                        ElMessage.error('更新稿件信息失败，请稍后再试');
+                        return;
                     }
-                });
-                const resBody = res && (res.data || res);
-                if (resBody && resBody.code === 200) {
-                    ElMessage.success('投稿成功，视频马上就能和大家见面啦');
-                    this.init();
-                    this.$emit("changeNavBarShow", true);
-                    this.$store.state.isLoading = false;
-                    setTimeout(() => {
-                        this.$router.push('/platform/upload-manager/manuscript?status=processing');
-                    }, 600);
-                } else {
+                    // 2) 上传封面（如有）+ 合并分片创建稿件（后端按 partIndex 目录合并生成多个 video）
+                    const formData = new FormData();
+                    if (coverBlobOrNull) {
+                        const cover = new File([coverBlobOrNull], this.sessionHash + Date.now() + '.jpg', { type: 'image/jpeg' });
+                        formData.append('cover', cover);
+                    }
+                    formData.append('uploadId', this.uploadId);
+                    const res = await this.$post("/manuscript/upload-complete", formData, {
+                        headers: {
+                            'Content-Type': 'multipart/form-data',
+                        }
+                    });
+                    const resBody = res && (res.data || res);
+                    if (resBody && resBody.code === 200) {
+                        ElMessage.success('投稿成功，视频马上就能和大家见面啦');
+                        this.init();
+                        this.$emit("changeNavBarShow", true);
+                        setTimeout(() => {
+                            this.$router.push('/platform/upload-manager/manuscript?status=processing');
+                        }, 600);
+                    } else {
+                        ElMessage.error('投稿失败，请稍后再试');
+                    }
+                } catch (e) {
+                    console.warn('投稿提交失败:', e);
                     ElMessage.error('投稿失败，请稍后再试');
+                } finally {
                     this.$store.state.isLoading = false;
                 }
             };
+            // 封面读取失败时仍允许无封面投稿；submitComplete 的 finally 负责复位 loading
+            let coverBlob = null;
             if (this.coverURL) {
-                fetch(this.coverURL)
-                .then(response => response.blob())
-                .then(blob => submitComplete(blob))
-                .catch(() => submitComplete(null))
-            } else {
-                submitComplete(null);
+                try {
+                    const response = await fetch(this.coverURL);
+                    coverBlob = await response.blob();
+                } catch (e) {
+                    console.warn('读取封面失败，本次不带封面投稿:', e);
+                }
             }
+            await submitComplete(coverBlob);
         },
 
 

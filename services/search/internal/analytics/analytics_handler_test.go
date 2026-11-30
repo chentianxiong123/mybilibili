@@ -40,15 +40,40 @@ func TestHandleOverview(t *testing.T) {
 	mock.ExpectQuery("SELECT COALESCE\\(SUM\\(view_count\\),0\\) FROM manuscript_daily_metrics").WillReturnRows(
 		sqlmock.NewRows([]string{"viewsIncrease"}).AddRow(200),
 	)
+	mock.ExpectQuery("SELECT COALESCE\\(SUM\\(view_count\\),0\\) FROM manuscript_daily_metrics").WillReturnRows(
+		sqlmock.NewRows([]string{"prevViews"}).AddRow(120),
+	)
 	mock.ExpectQuery("SELECT COALESCE\\(SUM\\(CASE WHEN").WillReturnRows(
 		sqlmock.NewRows([]string{"likesIncrease", "coinsIncrease", "collectionsIncrease", "sharesIncrease"}).
 			AddRow(30, 20, 10, 5),
 	)
+	mock.ExpectQuery("SELECT COALESCE\\(SUM\\(CASE WHEN").WillReturnRows(
+		sqlmock.NewRows([]string{"prevLikes", "prevCoins", "prevCollections", "prevShares"}).
+			AddRow(15, 8, 4, 2),
+	)
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM comments").WillReturnRows(
 		sqlmock.NewRows([]string{"commentsIncrease"}).AddRow(25),
 	)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM comments").WillReturnRows(
+		sqlmock.NewRows([]string{"prevComments"}).AddRow(12),
+	)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM danmaku").WillReturnRows(
+		sqlmock.NewRows([]string{"danmakuIncrease"}).AddRow(7),
+	)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM danmaku").WillReturnRows(
+		sqlmock.NewRows([]string{"prevDanmaku"}).AddRow(3),
+	)
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM follows WHERE following_id = \\$1 AND created_at").WillReturnRows(
 		sqlmock.NewRows([]string{"followersIncrease"}).AddRow(15),
+	)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM follows WHERE following_id = \\$1 AND created_at").WillReturnRows(
+		sqlmock.NewRows([]string{"prevFollowers"}).AddRow(9),
+	)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM space_visits").WillReturnRows(
+		sqlmock.NewRows([]string{"spaceVisits"}).AddRow(25),
+	)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM space_visits").WillReturnRows(
+		sqlmock.NewRows([]string{"prevSpaceVisits"}).AddRow(18),
 	)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/creator/stats/overview", nil)
@@ -80,7 +105,17 @@ func TestHandleOverview(t *testing.T) {
 	assert.Equal(t, float64(5), data["sharesIncrease"])
 	assert.Equal(t, float64(25), data["commentsIncrease"])
 	assert.Equal(t, float64(15), data["followersIncrease"])
-	assert.Equal(t, float64(0), data["danmakuIncrease"])
+	assert.Equal(t, float64(7), data["danmakuIncrease"])
+	assert.Equal(t, float64(120), data["prevViews"])
+	assert.Equal(t, float64(15), data["prevLikes"])
+	assert.Equal(t, float64(8), data["prevCoins"])
+	assert.Equal(t, float64(4), data["prevCollections"])
+	assert.Equal(t, float64(2), data["prevShares"])
+	assert.Equal(t, float64(12), data["prevComments"])
+	assert.Equal(t, float64(3), data["prevDanmaku"])
+	assert.Equal(t, float64(9), data["prevFollowers"])
+	assert.Equal(t, float64(25), data["spaceVisits"])
+	assert.Equal(t, float64(18), data["prevSpaceVisits"])
 
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

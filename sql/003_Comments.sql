@@ -1,4 +1,4 @@
-CREATE TABLE comments (
+CREATE TABLE IF NOT EXISTS comments (
     id BIGSERIAL PRIMARY KEY,
     manuscript_id BIGINT NOT NULL REFERENCES manuscripts(id) ON DELETE CASCADE,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -10,10 +10,13 @@ CREATE TABLE comments (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_comments_manuscript_id ON comments(manuscript_id);
-CREATE INDEX idx_comments_user_id ON comments(user_id);
+-- 000 转储的 comments 没有 updated_at；补列，使 003 的字段定义在旧库上同样生效。
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
-CREATE TABLE replies (
+CREATE INDEX IF NOT EXISTS idx_comments_manuscript_id ON comments(manuscript_id);
+CREATE INDEX IF NOT EXISTS idx_comments_user_id ON comments(user_id);
+
+CREATE TABLE IF NOT EXISTS replies (
     id BIGSERIAL PRIMARY KEY,
     comment_id BIGINT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -25,10 +28,10 @@ CREATE TABLE replies (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_replies_comment_id ON replies(comment_id);
-CREATE INDEX idx_replies_user_id ON replies(user_id);
+CREATE INDEX IF NOT EXISTS idx_replies_comment_id ON replies(comment_id);
+CREATE INDEX IF NOT EXISTS idx_replies_user_id ON replies(user_id);
 
-CREATE TABLE user_interactions (
+CREATE TABLE IF NOT EXISTS user_interactions (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     target_type VARCHAR(20) NOT NULL,
@@ -38,5 +41,21 @@ CREATE TABLE user_interactions (
     UNIQUE(user_id, target_type, target_id, interaction_type)
 );
 
-CREATE INDEX idx_user_interactions_target ON user_interactions(target_type, target_id, interaction_type);
-CREATE INDEX idx_user_interactions_user ON user_interactions(user_id, interaction_type, created_at);
+-- 000 转储已有 user_interactions 表但没有 4 列唯一约束；存量无重复时才补上唯一索引。
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM (
+            SELECT user_id, target_type, target_id, interaction_type
+            FROM user_interactions
+            GROUP BY 1, 2, 3, 4 HAVING COUNT(*) > 1
+        ) d
+    ) THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_user_interactions_unique
+            ON user_interactions(user_id, target_type, target_id, interaction_type);
+    END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_user_interactions_target ON user_interactions(target_type, target_id, interaction_type);
+CREATE INDEX IF NOT EXISTS idx_user_interactions_user ON user_interactions(user_id, interaction_type, created_at);

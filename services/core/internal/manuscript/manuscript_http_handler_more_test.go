@@ -101,7 +101,7 @@ func TestHandleMyCoins_Unauthorized(t *testing.T) {
 func TestHandleHot_Success(t *testing.T) {
 	h, mock := newHTTPHandler(t)
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnRows(sqlmock.NewRows(manuscriptColsWithExposure))
 
 	req := httptest.NewRequest("GET", "/api/v1/manuscript/hot", nil)
@@ -114,7 +114,7 @@ func TestHandleHot_Success(t *testing.T) {
 func TestHandleHot_SeedClamp(t *testing.T) {
 	h, mock := newHTTPHandler(t)
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnRows(sqlmock.NewRows(manuscriptColsWithExposure))
 
 	req := httptest.NewRequest("GET", "/api/v1/manuscript/hot?seed=5.5&offset=30", nil)
@@ -127,7 +127,7 @@ func TestHandleHot_SeedClamp(t *testing.T) {
 func TestHandleHot_SeedNegativeClamp(t *testing.T) {
 	h, mock := newHTTPHandler(t)
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnRows(sqlmock.NewRows(manuscriptColsWithExposure))
 
 	req := httptest.NewRequest("GET", "/api/v1/manuscript/hot?seed=-5.5", nil)
@@ -140,7 +140,7 @@ func TestHandleHot_SeedNegativeClamp(t *testing.T) {
 func TestHandleHot_ServiceError(t *testing.T) {
 	h, mock := newHTTPHandler(t)
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnError(sql.ErrConnDone)
 
 	req := httptest.NewRequest("GET", "/api/v1/manuscript/hot", nil)

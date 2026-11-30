@@ -1,5 +1,11 @@
 # 后端 8 服务 Deployment（镜像来自 GHCR，transcoder 不部署=裸跑宿主机）
-# 公共环境变量通过 envFrom 注入 ConfigMap/Secret。
+# 公共非敏感配置通过 envFrom 注入 ConfigMap；凭据通过 envFrom 注入运维手工创建的
+# mybilibili-secret（不在本仓库中）。镜像 tag 由 overlays/prod 的 images.newTag 锁定。
+#
+# 探针策略：startupProbe 负责慢启动（最长约 150s），通过后 liveness/readiness
+# 才生效；liveness 不设置 initialDelaySeconds，避免与 startupProbe 叠加误杀。
+# 业务镜像的 entrypoint.sh 以 root 启动（chown 外部卷）后 su-exec 到 app 用户，
+# 因此容器侧只保留 CHOWN/SETUID/SETGID 三个必要能力，其余全部 drop。
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -10,7 +16,7 @@ spec:
   template:
     metadata: {labels: {app: core}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -29,12 +35,21 @@ spec:
           env:
             - {name: HTTP_ADDR, value: ":8080"}
             - {name: GRPC_ADDR, value: ":9090"}
+            # 以下关键 env 显式列出便于审计，值仍来自 config/prod.env
+            - {name: COOKIE_SECURE, valueFrom: {configMapKeyRef: {name: mybilibili-config, key: COOKIE_SECURE}}}
+            - {name: ALLOWED_ORIGINS, valueFrom: {configMapKeyRef: {name: mybilibili-config, key: ALLOWED_ORIGINS}}}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, valueFrom: {configMapKeyRef: {name: mybilibili-config, key: OTEL_EXPORTER_OTLP_ENDPOINT}}}
+            - {name: OTEL_SERVICE_NAME, valueFrom: {configMapKeyRef: {name: mybilibili-config, key: OTEL_SERVICE_NAME}}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8080}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /api/v1/health, port: 8080}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /api/v1/health, port: 8080}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /api/v1/health, port: 8080}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /api/v1/health, port: 8080}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /api/v1/health, port: 8080}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -45,7 +60,7 @@ spec:
   template:
     metadata: {labels: {app: search}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -64,12 +79,16 @@ spec:
           env:
             - {name: HTTP_ADDR, value: ":8084"}
             - {name: GRPC_ADDR, value: ":9084"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8084}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /api/v1/health, port: 8084}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /api/v1/health, port: 8084}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /api/v1/health, port: 8084}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /api/v1/health, port: 8084}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /api/v1/health, port: 8084}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -80,7 +99,7 @@ spec:
   template:
     metadata: {labels: {app: msg-danmaku}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -99,12 +118,16 @@ spec:
           env:
             - {name: HTTP_ADDR, value: ":8086"}
             - {name: GRPC_ADDR, value: ":9086"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8086}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /api/v1/health, port: 8086}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /api/v1/health, port: 8086}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /api/v1/health, port: 8086}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /api/v1/health, port: 8086}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /api/v1/health, port: 8086}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -115,7 +138,7 @@ spec:
   template:
     metadata: {labels: {app: live}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -133,12 +156,16 @@ spec:
             - secretRef: {name: mybilibili-secret}
           env:
             - {name: HTTP_ADDR, value: ":8087"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8087}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /health, port: 8087}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /health, port: 8087}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /health, port: 8087}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /health, port: 8087}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /health, port: 8087}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -149,7 +176,7 @@ spec:
   template:
     metadata: {labels: {app: ai}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -168,12 +195,18 @@ spec:
           env:
             - {name: HTTP_ADDR, value: ":8088"}
             - {name: GRPC_ADDR, value: ":9088"}
+            # 敏感项用 secretKeyRef，不进 ConfigMap
+            - {name: AI_LLM_API_KEY, valueFrom: {secretKeyRef: {name: mybilibili-secret, key: AI_LLM_API_KEY}}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8088}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /api/v1/health, port: 8088}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /api/v1/health, port: 8088}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /api/v1/health, port: 8088}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /api/v1/health, port: 8088}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /api/v1/health, port: 8088}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -184,7 +217,7 @@ spec:
   template:
     metadata: {labels: {app: studio}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       nodeSelector:
         kubernetes.io/hostname: laptop
       imagePullSecrets:
@@ -198,12 +231,18 @@ spec:
             - secretRef: {name: mybilibili-secret}
           env:
             - {name: HTTP_ADDR, value: ":8089"}
+            # entrypoint.sh 需要 DATA_DIR 才会 mkdir/chown PVC 挂载点（与 dev compose 对齐）
+            - {name: DATA_DIR, value: /data/studio}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8089}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /api/v1/health, port: 8089}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /api/v1/health, port: 8089}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /api/v1/health, port: 8089}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /api/v1/health, port: 8089}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /api/v1/health, port: 8089}, periodSeconds: 20, failureThreshold: 3}
           volumeMounts: [{name: data, mountPath: /data/studio}]
       volumes:
         - name: data
@@ -218,7 +257,7 @@ spec:
   template:
     metadata: {labels: {app: work}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       nodeSelector:
         kubernetes.io/hostname: laptop
       imagePullSecrets:
@@ -232,17 +271,29 @@ spec:
             - secretRef: {name: mybilibili-secret}
           env:
             - {name: AI_ADDR, value: "http://ai:8088"}
+            # 与 dev/docker-compose.yml 对齐：转码池配置文件 + admin HTTP 端口
+            - {name: WORK_CONFIG_PATH, value: /etc/mybilibili/transcoders.yaml}
+            - {name: ADMIN_HTTP_ADDR, value: ":8090"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
+          ports:
+            - {name: admin, containerPort: 8090}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          livenessProbe:
-            exec: {command: ["sh", "-c", "test -d /proc/1"]}
-            initialDelaySeconds: 10
-            periodSeconds: 30
-          volumeMounts: [{name: tmp, mountPath: /tmp/work}]
+          # 旧的 exec "test -d /proc/1" 恒真，是假探针；改为探测真实 admin 监听端口
+          startupProbe: {tcpSocket: {port: 8090}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {tcpSocket: {port: 8090}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {tcpSocket: {port: 8090}, periodSeconds: 20, failureThreshold: 3}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp/work}
+            - {name: config, mountPath: /etc/mybilibili/transcoders.yaml, subPath: transcoders.yaml}
       volumes:
         - name: tmp
           persistentVolumeClaim: {claimName: work-tmp}
+        - name: config
+          configMap: {name: work-config}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -253,7 +304,7 @@ spec:
   template:
     metadata: {labels: {app: bili}}
     spec:
-
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -271,9 +322,13 @@ spec:
             - secretRef: {name: mybilibili-secret}
           env:
             - {name: LISTEN, value: ":8091"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
           ports: [{containerPort: 8091}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
-          readinessProbe: {httpGet: {path: /api/v1/bili/health, port: 8091}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /api/v1/bili/health, port: 8091}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /api/v1/bili/health, port: 8091}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /api/v1/bili/health, port: 8091}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /api/v1/bili/health, port: 8091}, periodSeconds: 20, failureThreshold: 3}

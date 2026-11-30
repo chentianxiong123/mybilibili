@@ -21,72 +21,102 @@ func (r *Repository) Overview(ctx context.Context, userID int64, days int) (map[
 		days = 7
 	}
 	var totalViews, totalLikes, totalCoins, totalCollections, totalShares, totalComments, totalManuscripts int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(view_count),0), COALESCE(SUM(like_count),0),
 		       COALESCE(SUM(coin_count),0), COALESCE(SUM(collect_count),0),
 		       COALESCE(SUM(share_count),0), COALESCE(SUM(comment_count),0), COUNT(*)
 		FROM manuscripts WHERE user_id = $1 AND status = 3`,
-		userID).Scan(&totalViews, &totalLikes, &totalCoins, &totalCollections, &totalShares, &totalComments, &totalManuscripts)
+		userID).Scan(&totalViews, &totalLikes, &totalCoins, &totalCollections, &totalShares, &totalComments, &totalManuscripts); err != nil {
+		return nil, err
+	}
 
 	var totalDanmaku int64
-	r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(danmaku_count),0) FROM manuscripts WHERE user_id = $1 AND status = 3`, userID).Scan(&totalDanmaku)
+	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(danmaku_count),0) FROM manuscripts WHERE user_id = $1 AND status = 3`, userID).Scan(&totalDanmaku); err != nil {
+		return nil, err
+	}
 
 	var totalFollowers int64
-	r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1`, userID).Scan(&totalFollowers)
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1`, userID).Scan(&totalFollowers); err != nil {
+		return nil, err
+	}
 
 	start := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 	prevStart := time.Now().AddDate(0, 0, -days*2).Format("2006-01-02")
 	var viewsIncrease, prevViews int64
-	r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2`, userID, start).Scan(&viewsIncrease)
-	r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2 AND metric_date < $3`, userID, prevStart, start).Scan(&prevViews)
+	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2`, userID, start).Scan(&viewsIncrease); err != nil {
+		return nil, err
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2 AND metric_date < $3`, userID, prevStart, start).Scan(&prevViews); err != nil {
+		return nil, err
+	}
 
 	var likesIncrease, coinsIncrease, collectionsIncrease, sharesIncrease int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='LIKE' THEN 1 ELSE 0 END),0),
 		       COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='COIN' THEN 1 ELSE 0 END),0),
 		       COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='COLLECT' THEN 1 ELSE 0 END),0),
 		       COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='SHARE' THEN 1 ELSE 0 END),0)
 		FROM user_interactions i JOIN manuscripts m ON i.target_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND i.target_type = 'MANUSCRIPT' AND DATE(i.created_at) >= $2`,
-		userID, start).Scan(&likesIncrease, &coinsIncrease, &collectionsIncrease, &sharesIncrease)
+		userID, start).Scan(&likesIncrease, &coinsIncrease, &collectionsIncrease, &sharesIncrease); err != nil {
+		return nil, err
+	}
 
 	var prevLikes, prevCoins, prevCollects, prevShares int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='LIKE' THEN 1 ELSE 0 END),0),
 		       COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='COIN' THEN 1 ELSE 0 END),0),
 		       COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='COLLECT' THEN 1 ELSE 0 END),0),
 		       COALESCE(SUM(CASE WHEN UPPER(i.interaction_type)='SHARE' THEN 1 ELSE 0 END),0)
 		FROM user_interactions i JOIN manuscripts m ON i.target_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND i.target_type = 'MANUSCRIPT' AND DATE(i.created_at) >= $2 AND DATE(i.created_at) < $3`,
-		userID, prevStart, start).Scan(&prevLikes, &prevCoins, &prevCollects, &prevShares)
+		userID, prevStart, start).Scan(&prevLikes, &prevCoins, &prevCollects, &prevShares); err != nil {
+		return nil, err
+	}
 
 	var commentsIncrease, prevComments int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM comments c JOIN manuscripts m ON c.manuscript_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND DATE(c.created_at) >= $2`,
-		userID, start).Scan(&commentsIncrease)
-	r.db.QueryRowContext(ctx, `
+		userID, start).Scan(&commentsIncrease); err != nil {
+		return nil, err
+	}
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM comments c JOIN manuscripts m ON c.manuscript_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND DATE(c.created_at) >= $2 AND DATE(c.created_at) < $3`,
-		userID, prevStart, start).Scan(&prevComments)
+		userID, prevStart, start).Scan(&prevComments); err != nil {
+		return nil, err
+	}
 
 	var danmakuIncrease, prevDanmaku int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM danmaku d JOIN manuscripts m ON d.manuscript_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND DATE(d.created_at) >= $2`,
-		userID, start).Scan(&danmakuIncrease)
-	r.db.QueryRowContext(ctx, `
+		userID, start).Scan(&danmakuIncrease); err != nil {
+		return nil, err
+	}
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM danmaku d JOIN manuscripts m ON d.manuscript_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND DATE(d.created_at) >= $2 AND DATE(d.created_at) < $3`,
-		userID, prevStart, start).Scan(&prevDanmaku)
+		userID, prevStart, start).Scan(&prevDanmaku); err != nil {
+		return nil, err
+	}
 
 	var followersIncrease, prevFollowers int64
-	r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2`, userID, start).Scan(&followersIncrease)
-	r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 AND created_at < $3`, userID, prevStart, start).Scan(&prevFollowers)
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2`, userID, start).Scan(&followersIncrease); err != nil {
+		return nil, err
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 AND created_at < $3`, userID, prevStart, start).Scan(&prevFollowers); err != nil {
+		return nil, err
+	}
 
 	var spaceVisits, prevSpaceVisits int64
-	r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM space_visits WHERE host_user_id = $1 AND visit_date >= $2`, userID, start).Scan(&spaceVisits)
-	r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM space_visits WHERE host_user_id = $1 AND visit_date >= $2 AND visit_date < $3`, userID, prevStart, start).Scan(&prevSpaceVisits)
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM space_visits WHERE host_user_id = $1 AND visit_date >= $2`, userID, start).Scan(&spaceVisits); err != nil {
+		return nil, err
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM space_visits WHERE host_user_id = $1 AND visit_date >= $2 AND visit_date < $3`, userID, prevStart, start).Scan(&prevSpaceVisits); err != nil {
+		return nil, err
+	}
 
 	return map[string]interface{}{
 		"totalViews":          totalViews,
@@ -129,21 +159,27 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 	start := time.Now().AddDate(0, 0, -(days - 1)).Format("2006-01-02")
 
 	viewMap := map[string]int64{}
-	rows, _ := r.db.QueryContext(ctx, `SELECT metric_date::text, COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2 GROUP BY metric_date`, userID, start)
-	if rows != nil {
-		func() {
-			defer rows.Close() // sqlclosecheck: 闭包内 defer,块结束即释放
-			for rows.Next() {
-				var d string
-				var v int64
-				rows.Scan(&d, &v)
-				viewMap[d] = v
+	viewRows, err := r.db.QueryContext(ctx, `SELECT metric_date::text, COALESCE(SUM(view_count),0) FROM manuscript_daily_metrics WHERE user_id = $1 AND metric_date >= $2 GROUP BY metric_date`, userID, start)
+	if err != nil {
+		return nil, err
+	}
+	if err := func() error {
+		defer viewRows.Close()
+		for viewRows.Next() {
+			var d string
+			var v int64
+			if err := viewRows.Scan(&d, &v); err != nil {
+				return err
 			}
-		}()
+			viewMap[d] = v
+		}
+		return viewRows.Err()
+	}(); err != nil {
+		return nil, err
 	}
 
 	interactionMap := map[string]map[string]int64{}
-	rows, _ = r.db.QueryContext(ctx, `
+	rows, err := r.db.QueryContext(ctx, `
 		SELECT DATE(i.created_at)::text,
 		       SUM(CASE WHEN UPPER(i.interaction_type)='LIKE' THEN 1 ELSE 0 END),
 		       SUM(CASE WHEN UPPER(i.interaction_type)='COIN' THEN 1 ELSE 0 END),
@@ -152,44 +188,64 @@ func (r *Repository) Trend(ctx context.Context, userID int64, days int) (map[str
 		FROM user_interactions i JOIN manuscripts m ON i.target_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND i.target_type = 'MANUSCRIPT' AND DATE(i.created_at) >= $2
 		GROUP BY DATE(i.created_at)`, userID, start)
-	if rows != nil {
-		func() {
-			defer rows.Close() // sqlclosecheck: 同上
-			for rows.Next() {
-				var d string
-				var lk, co, cl, sh int64
-				rows.Scan(&d, &lk, &co, &cl, &sh)
-				interactionMap[d] = map[string]int64{"likes": lk, "coins": co, "collects": cl, "shares": sh}
+	if err != nil {
+		return nil, err
+	}
+	if err := func() error {
+		defer rows.Close()
+		for rows.Next() {
+			var d string
+			var lk, co, cl, sh int64
+			if err := rows.Scan(&d, &lk, &co, &cl, &sh); err != nil {
+				return err
 			}
-		}()
+			interactionMap[d] = map[string]int64{"likes": lk, "coins": co, "collects": cl, "shares": sh}
+		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
 	}
 
 	commentMap := map[string]int64{}
-	rows, _ = r.db.QueryContext(ctx, `
+	rows, err = r.db.QueryContext(ctx, `
 		SELECT DATE(c.created_at)::text, COUNT(*) FROM comments c JOIN manuscripts m ON c.manuscript_id = m.id
 		WHERE m.user_id = $1 AND m.status = 3 AND DATE(c.created_at) >= $2 GROUP BY DATE(c.created_at)`, userID, start)
-	if rows != nil {
-		func() {
-			defer rows.Close() // sqlclosecheck: 同上
-			for rows.Next() {
-				var d string
-				var cnt int64
-				rows.Scan(&d, &cnt)
-				commentMap[d] = cnt
-			}
-		}()
+	if err != nil {
+		return nil, err
 	}
-
-	fansMap := map[string]int64{}
-	rows, _ = r.db.QueryContext(ctx, `SELECT DATE(created_at)::text, COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 GROUP BY DATE(created_at)`, userID, start)
-	if rows != nil {
+	if err := func() error {
+		defer rows.Close()
 		for rows.Next() {
 			var d string
 			var cnt int64
-			rows.Scan(&d, &cnt)
+			if err := rows.Scan(&d, &cnt); err != nil {
+				return err
+			}
+			commentMap[d] = cnt
+		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
+	}
+
+	fansMap := map[string]int64{}
+	rows, err = r.db.QueryContext(ctx, `SELECT DATE(created_at)::text, COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 GROUP BY DATE(created_at)`, userID, start)
+	if err != nil {
+		return nil, err
+	}
+	if err := func() error {
+		defer rows.Close()
+		for rows.Next() {
+			var d string
+			var cnt int64
+			if err := rows.Scan(&d, &cnt); err != nil {
+				return err
+			}
 			fansMap[d] = cnt
 		}
-		rows.Close()
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
 	}
 
 	dates, views, likes, comments, followers, coins, collects, shares := []string{}, []int64{}, []int64{}, []int64{}, []int64{}, []int64{}, []int64{}, []int64{}
@@ -246,7 +302,9 @@ func (r *Repository) Ranking(ctx context.Context, userID int64, sortBy string, l
 		var id, vc, lc, cc, dc, coC, clC, shC int64
 		var title, cover sql.NullString
 		var uploadTime sql.NullTime
-		rows.Scan(&id, &title, &cover, &vc, &lc, &cc, &dc, &coC, &clC, &shC, &uploadTime)
+		if err := rows.Scan(&id, &title, &cover, &vc, &lc, &cc, &dc, &coC, &clC, &shC, &uploadTime); err != nil {
+			return nil, err
+		}
 		totalInter := lc + cc + dc + coC + clC + shC
 		var rate float64
 		if vc > 0 {
@@ -259,6 +317,9 @@ func (r *Repository) Ranking(ctx context.Context, userID int64, sortBy string, l
 			"uploadTime":      uploadTime.Time.Format("2006-01-02 15:04:05"),
 			"interactionRate": rate,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return map[string]interface{}{"list": list, "total": len(list)}, nil
 }
@@ -281,13 +342,18 @@ func (r *Repository) LatestComments(ctx context.Context, userID int64, limit int
 		var content, title, username string
 		var avatar sql.NullString
 		var ct time.Time
-		rows.Scan(&id, &content, &msID, &title, &username, &avatar, &ct)
+		if err := rows.Scan(&id, &content, &msID, &title, &username, &avatar, &ct); err != nil {
+			return nil, err
+		}
 		list = append(list, map[string]interface{}{
 			"id": id, "content": content, "manuscriptId": msID,
 			"manuscriptTitle": title, "username": username, "avatar": avatar.String,
 			"time":       formatTimeAgo(ct),
 			"createTime": ct.Format("2006-01-02 15:04:05"),
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return list, nil
 }
@@ -306,29 +372,45 @@ func (r *Repository) FansTrend(ctx context.Context, userID int64, days int) (map
 		FROM user_interactions WHERE target_id = $1 AND target_type = 'USER' AND created_at >= $2
 		GROUP BY DATE(created_at)`, userID, start)
 	if err == nil && rows != nil {
-		defer rows.Close() // sqlclosecheck
+		defer rows.Close()
 		for rows.Next() {
 			var d string
 			var nf, uf int64
-			rows.Scan(&d, &nf, &uf)
+			if err := rows.Scan(&d, &nf, &uf); err != nil {
+				return nil, err
+			}
 			dataMap[d] = map[string]int64{"newFollowers": nf, "unfollows": uf}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
 		}
 	}
 	if rows == nil {
-		rows2, _ := r.db.QueryContext(ctx, `SELECT DATE(created_at)::text, COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 GROUP BY DATE(created_at)`, userID, start)
+		// user_interactions 表不可用时的兼容回退：改从 follows 表按天统计。
+		rows2, err2 := r.db.QueryContext(ctx, `SELECT DATE(created_at)::text, COUNT(*) FROM follows WHERE following_id = $1 AND created_at >= $2 GROUP BY DATE(created_at)`, userID, start)
+		if err2 != nil {
+			return nil, err2
+		}
 		if rows2 != nil {
-			defer rows2.Close() // sqlclosecheck
+			defer rows2.Close()
 			for rows2.Next() {
 				var d string
 				var nf int64
-				rows2.Scan(&d, &nf)
+				if err := rows2.Scan(&d, &nf); err != nil {
+					return nil, err
+				}
 				dataMap[d] = map[string]int64{"newFollowers": nf, "unfollows": 0}
+			}
+			if err := rows2.Err(); err != nil {
+				return nil, err
 			}
 		}
 	}
 
 	var currentFollowers int64
-	r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1`, userID).Scan(&currentFollowers)
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE following_id = $1`, userID).Scan(&currentFollowers); err != nil {
+		return nil, err
+	}
 
 	totalNet := int64(0)
 	for _, v := range dataMap {
@@ -395,10 +477,15 @@ func (r *Repository) FansRanking(ctx context.Context, userID int64, typ string, 
 			var id, cnt int64
 			var username string
 			var avatar sql.NullString
-			rows.Scan(&id, &username, &avatar, &cnt)
+			if err := rows.Scan(&id, &username, &avatar, &cnt); err != nil {
+				return nil, err
+			}
 			out = append(out, map[string]interface{}{
 				"id": id, "username": username, "avatar": avatar.String, "interactionCount": cnt,
 			})
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
 		}
 		return out, nil
 	}
@@ -417,10 +504,15 @@ func (r *Repository) FansRanking(ctx context.Context, userID int64, typ string, 
 		var id, cnt int64
 		var username string
 		var avatar sql.NullString
-		rows.Scan(&id, &username, &avatar, &cnt)
+		if err := rows.Scan(&id, &username, &avatar, &cnt); err != nil {
+			return nil, err
+		}
 		out = append(out, map[string]interface{}{
 			"id": id, "username": username, "avatar": avatar.String, "interactionCount": cnt,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -440,7 +532,9 @@ func (r *Repository) ManuscriptTrend(ctx context.Context, userID int64) (map[str
 		var id, v int64
 		var title string
 		var ut sql.NullTime
-		rows.Scan(&id, &title, &v, &ut)
+		if err := rows.Scan(&id, &title, &v, &ut); err != nil {
+			return nil, err
+		}
 		ds := ""
 		if ut.Valid {
 			ds = ut.Time.Format("2006-01-02")
@@ -450,6 +544,9 @@ func (r *Repository) ManuscriptTrend(ctx context.Context, userID int64) (map[str
 		views = append(views, cumulative)
 		titles = append(titles, title)
 		danmaku = append(danmaku, 0)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return map[string]interface{}{
 		"dates": dates, "views": views, "danmaku": danmaku, "titles": titles,
@@ -464,16 +561,19 @@ func (r *Repository) FansByManuscript(ctx context.Context, userID int64) (map[st
 		 WHERE f.following_id = $1 AND f.source_manuscript_id IS NOT NULL
 		 GROUP BY f.source_manuscript_id`, userID)
 	if err != nil {
-		return map[string]interface{}{"list": []map[string]interface{}{}}, nil
+		return nil, err
 	}
 	defer rows.Close()
 	list := []map[string]interface{}{}
 	for rows.Next() {
 		var mid, cnt int64
 		if err := rows.Scan(&mid, &cnt); err != nil {
-			continue
+			return nil, err
 		}
 		list = append(list, map[string]interface{}{"manuscriptId": mid, "fansGained": cnt})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return map[string]interface{}{"list": list}, nil
 }
@@ -495,37 +595,41 @@ func (r *Repository) ManuscriptInsights(ctx context.Context, userID int64, days 
 		 WHERE m.user_id = $1 AND m.status = 3
 		 GROUP BY w.manuscript_id, m.view_count`, userID)
 	list := []map[string]interface{}{}
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var mid, logged, fans, views int64
-			var avgProgress sql.NullFloat64
-			if err := rows.Scan(&mid, &logged, &fans, &views, &avgProgress); err != nil {
-				continue
-			}
-			var fanRate, guestRate float64
-			if logged > 0 {
-				fanRate = float64(fans) / float64(logged)
-			}
-			denom := views
-			if denom < logged {
-				denom = logged
-			}
-			if denom > 0 {
-				guestViews := denom - logged
-				if guestViews < 0 {
-					guestViews = 0
-				}
-				guestRate = float64(guestViews) / float64(denom)
-			}
-			item := map[string]interface{}{
-				"manuscriptId": mid, "fanRate": fanRate, "guestRate": guestRate,
-			}
-			if avgProgress.Valid {
-				item["avgProgress"] = avgProgress.Float64
-			}
-			list = append(list, item)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mid, logged, fans, views int64
+		var avgProgress sql.NullFloat64
+		if err := rows.Scan(&mid, &logged, &fans, &views, &avgProgress); err != nil {
+			return nil, err
 		}
+		var fanRate, guestRate float64
+		if logged > 0 {
+			fanRate = float64(fans) / float64(logged)
+		}
+		denom := views
+		if denom < logged {
+			denom = logged
+		}
+		if denom > 0 {
+			guestViews := denom - logged
+			if guestViews < 0 {
+				guestViews = 0
+			}
+			guestRate = float64(guestViews) / float64(denom)
+		}
+		item := map[string]interface{}{
+			"manuscriptId": mid, "fanRate": fanRate, "guestRate": guestRate,
+		}
+		if avgProgress.Valid {
+			item["avgProgress"] = avgProgress.Float64
+		}
+		list = append(list, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	// 粉丝播放趋势：每日去重粉丝观众数
@@ -538,15 +642,20 @@ func (r *Repository) ManuscriptInsights(ctx context.Context, userID int64, days 
 		  JOIN follows f ON f.follower_id = w.user_id AND f.following_id = m.user_id
 		 WHERE m.user_id = $1 AND m.status = 3 AND DATE(w.watched_at) >= $2
 		 GROUP BY DATE(w.watched_at)`, userID, start)
-	if ferr == nil && frows != nil {
-		defer frows.Close() // sqlclosecheck
-		for frows.Next() {
-			var d string
-			var v int64
-			if err := frows.Scan(&d, &v); err == nil {
-				fanMap[d] = v
-			}
+	if ferr != nil {
+		return nil, ferr
+	}
+	defer frows.Close()
+	for frows.Next() {
+		var d string
+		var v int64
+		if err := frows.Scan(&d, &v); err != nil {
+			return nil, err
 		}
+		fanMap[d] = v
+	}
+	if err := frows.Err(); err != nil {
+		return nil, err
 	}
 	dates, fans := []string{}, []int64{}
 	st := time.Now().AddDate(0, 0, -(days - 1))
@@ -579,14 +688,16 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 
 	// —— 我的指标（近30天）——
 	var myUploads, myViews, myLikes, myFollowers int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(DISTINCT m.id),
 		       COALESCE(SUM(m.view_count),0),
 		       COALESCE(SUM(m.like_count),0),
 		       (SELECT COUNT(*) FROM follows f WHERE f.following_id = $1 AND DATE(f.created_at) >= $2)
 		  FROM manuscripts m
 		 WHERE m.user_id = $1 AND m.status = 3`,
-		userID, start).Scan(&myUploads, &myViews, &myLikes, &myFollowers)
+		userID, start).Scan(&myUploads, &myViews, &myLikes, &myFollowers); err != nil {
+		return nil, err
+	}
 
 	// —— 同类UP主均值（其他UP主同期）——
 	var peerUploads, peerViews, peerLikes, peerFollowers float64
@@ -599,18 +710,23 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 		  FROM manuscripts m
 		 WHERE m.user_id <> $1 AND m.status = 3
 		 GROUP BY m.user_id`, userID, start)
-	if err == nil {
-		defer peers.Close()
-		for peers.Next() {
-			var u, v, l, fo int64
-			if err := peers.Scan(&u, &v, &l, &fo); err == nil {
-				peerUploads += float64(u)
-				peerViews += float64(v)
-				peerLikes += float64(l)
-				peerFollowers += float64(fo)
-				peerCount++
-			}
+	if err != nil {
+		return nil, err
+	}
+	defer peers.Close()
+	for peers.Next() {
+		var u, v, l, fo int64
+		if err := peers.Scan(&u, &v, &l, &fo); err != nil {
+			return nil, err
 		}
+		peerUploads += float64(u)
+		peerViews += float64(v)
+		peerLikes += float64(l)
+		peerFollowers += float64(fo)
+		peerCount++
+	}
+	if err := peers.Err(); err != nil {
+		return nil, err
 	}
 	if peerCount > 0 {
 		peerUploads /= peerCount
@@ -621,7 +737,7 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 
 	// —— 人群分布（近30天，游客=未关注观看者 / 粉丝=已关注观看者）——
 	var guests, fans int64
-	r.db.QueryRowContext(ctx, `
+	if err := r.db.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*) FILTER (WHERE f.follower_id IS NULL),
 			COUNT(*) FILTER (WHERE f.follower_id IS NOT NULL)
@@ -629,7 +745,9 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 		  JOIN manuscripts m ON m.id = wh.manuscript_id
 		  LEFT JOIN follows f ON f.follower_id = wh.user_id AND f.following_id = m.user_id
 		 WHERE m.user_id = $1 AND m.status = 3 AND DATE(wh.watched_at) >= $2`,
-		userID, start).Scan(&guests, &fans)
+		userID, start).Scan(&guests, &fans); err != nil {
+		return nil, err
+	}
 	totalAudience := guests + fans
 	if totalAudience == 0 {
 		guests, fans = 1, 0
@@ -644,15 +762,20 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 		 WHERE m.user_id = $1 AND m.status = 3 AND DATE(wh.watched_at) >= $2
 		 GROUP BY wh.client_type`, userID, start)
 	termMap := map[string]int64{}
-	if err == nil {
-		defer termRows.Close()
-		for termRows.Next() {
-			var ct string
-			var cnt int64
-			if err := termRows.Scan(&ct, &cnt); err == nil {
-				termMap[ct] += cnt
-			}
+	if err != nil {
+		return nil, err
+	}
+	defer termRows.Close()
+	for termRows.Next() {
+		var ct string
+		var cnt int64
+		if err := termRows.Scan(&ct, &cnt); err != nil {
+			return nil, err
 		}
+		termMap[ct] += cnt
+	}
+	if err := termRows.Err(); err != nil {
+		return nil, err
 	}
 	terminalOrder := []struct{ key, label string }{
 		{"mobile", "移动端"}, {"pc", "PC"}, {"tv", "云视听小电视"}, {"h5", "h5及小程序"}, {"other", "其他"},
@@ -672,9 +795,13 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 	}
 
 	// —— 来源稿件占比（最近有数据日，各稿件当日播放占比）——
-	var lastDate string
-	r.db.QueryRowContext(ctx, `
-		SELECT MAX(metric_date)::text FROM manuscript_daily_metrics WHERE user_id = $1`, userID).Scan(&lastDate)
+	// MAX(...) 在没有数据时返回 NULL，用 NullString 承接，避免把 NULL 当成错误。
+	var lastDateNS sql.NullString
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT MAX(metric_date)::text FROM manuscript_daily_metrics WHERE user_id = $1`, userID).Scan(&lastDateNS); err != nil {
+		return nil, err
+	}
+	lastDate := lastDateNS.String
 	srcRows, err := r.db.QueryContext(ctx, `
 		SELECT dm.manuscript_id, m.title, dm.view_count
 		  FROM manuscript_daily_metrics dm
@@ -686,22 +813,27 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 	var srcIDs []int64
 	var srcTitles []string
 	var srcPlays []int64
-	if err == nil {
-		defer srcRows.Close()
-		srcIDs = []int64{}
-		srcTitles = []string{}
-		srcPlays = []int64{}
-		for srcRows.Next() {
-			var mid int64
-			var title sql.NullString
-			var v int64
-			if err := srcRows.Scan(&mid, &title, &v); err == nil {
-				srcIDs = append(srcIDs, mid)
-				srcTitles = append(srcTitles, title.String)
-				srcPlays = append(srcPlays, v)
-				srcTotal += v
-			}
+	if err != nil {
+		return nil, err
+	}
+	defer srcRows.Close()
+	srcIDs = []int64{}
+	srcTitles = []string{}
+	srcPlays = []int64{}
+	for srcRows.Next() {
+		var mid int64
+		var title sql.NullString
+		var v int64
+		if err := srcRows.Scan(&mid, &title, &v); err != nil {
+			return nil, err
 		}
+		srcIDs = append(srcIDs, mid)
+		srcTitles = append(srcTitles, title.String)
+		srcPlays = append(srcPlays, v)
+		srcTotal += v
+	}
+	if err := srcRows.Err(); err != nil {
+		return nil, err
 	}
 	if lastDate == "" {
 		lastDate = time.Now().Format("2006-01-02")
@@ -741,12 +873,16 @@ func (r *Repository) AccountDiagnosis(ctx context.Context, userID int64) (map[st
 func (r *Repository) Income(ctx context.Context, userID int64, days int) (map[string]interface{}, error) {
 	start := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 	var totalCents, chargeCents int64
-	r.db.QueryRowContext(ctx,
+	if err := r.db.QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(amount_cents),0) FROM income_records WHERE user_id = $1 AND DATE(created_at) >= $2`,
-		userID, start).Scan(&totalCents)
-	r.db.QueryRowContext(ctx,
+		userID, start).Scan(&totalCents); err != nil {
+		return nil, err
+	}
+	if err := r.db.QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(amount_cents),0) FROM income_records WHERE user_id = $1 AND type = $2 AND DATE(created_at) >= $3`,
-		userID, "custom_charge", start).Scan(&chargeCents)
+		userID, "custom_charge", start).Scan(&chargeCents); err != nil {
+		return nil, err
+	}
 	return map[string]interface{}{
 		"totalAmount":  float64(totalCents) / 100,
 		"chargeAmount": float64(chargeCents) / 100,

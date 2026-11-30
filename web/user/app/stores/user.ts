@@ -11,28 +11,30 @@ import {
 } from '@/utils/auth'
 
 // 用户store
+const emptyUserInfo = () => ({
+  id: '',
+  username: '',
+  nickname: '',
+  avatar: '',
+  email: '',
+  phone: '',
+  gender: 0, // 0: 未知, 1: 男, 2: 女
+  birthdate: '',
+  signature: '',
+  level: 1,
+  followingCount: 0,
+  followerCount: 0,
+  videoCount: 0,
+  likedCount: 0,
+  coinCount: 0,
+  pointCount: 0
+})
+
 export const useUserStore = (defineStore as any)('user', {
   // 状态
   state: () => ({
     // 用户信息
-    userInfo: {
-      id: '',
-      username: '',
-      nickname: '',
-      avatar: '',
-      email: '',
-      phone: '',
-      gender: 0, // 0: 未知, 1: 男, 2: 女
-      birthdate: '',
-      signature: '',
-      level: 1,
-      followingCount: 0,
-      followerCount: 0,
-      videoCount: 0,
-      likedCount: 0,
-      coinCount: 0,
-      pointCount: 0
-    },
+    userInfo: emptyUserInfo(),
     // 登录状态（凭证在 HttpOnly cookie 里，store 里不留任何可读副本）
     isLoggedIn: false,
     // 登录加载状态
@@ -85,6 +87,12 @@ export const useUserStore = (defineStore as any)('user', {
     // 清除令牌
     clearToken() {
       clearAuthSession()
+    },
+
+    // 401 / 会话失效：同步清掉派生状态（持久化由 clearAuthSession 一并删除）
+    resetAuth() {
+      this.userInfo = emptyUserInfo()
+      this.isLoggedIn = false
     },
 
     // 从本地可见的登录态信号恢复（凭证本身在 HttpOnly cookie 里）
@@ -146,31 +154,11 @@ export const useUserStore = (defineStore as any)('user', {
 
     // 退出登录
     logout() {
-      // 清除用户信息
-      this.setUserInfo({
-        id: '',
-        username: '',
-        nickname: '',
-        avatar: '',
-        email: '',
-        phone: '',
-        gender: 0,
-        birthdate: '',
-        signature: '',
-        level: 1,
-        followingCount: 0,
-        followerCount: 0,
-        videoCount: 0,
-        likedCount: 0,
-        coinCount: 0,
-        pointCount: 0
-      })
+      // 清除用户信息（isLoggedIn / userInfo 一起清，避免四份状态不同步）
+      this.resetAuth()
       
       void clearServerSession()
       clearAuthSession()
-      
-      // 设置登录状态
-      this.setLoginStatus(false)
     },
 
     // 获取用户信息

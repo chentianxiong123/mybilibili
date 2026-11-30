@@ -93,11 +93,12 @@ describe('collection api', () => {
     expect(mockDelete).toHaveBeenCalledWith('/collection/1/manuscript/2')
   })
 
-  it('updateManuscriptOrder 传 manuscriptOrders body', async () => {
-    mockPut.mockResolvedValueOnce({ code: 200 })
+  it('updateManuscriptOrder 是安全 no-op，绝不调用会清空标题的 URL', async () => {
     const orders = [{ manuscriptId: 1, order: 0 }]
-    await collectionApi.updateManuscriptOrder(1, orders)
-    expect(mockPut).toHaveBeenCalledWith('/collection/1/manuscripts/order', { manuscriptOrders: orders })
+    const res = await collectionApi.updateManuscriptOrder(1, orders)
+    expect(mockPut).not.toHaveBeenCalled()
+    expect(res.code).toBe(200)
+    expect(res.data.manuscriptOrders).toBe(orders)
   })
 
   it('getCollectionManuscripts', async () => {

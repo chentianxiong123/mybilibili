@@ -52,10 +52,13 @@ describe('auth utils', () => {
       localStorage.setItem('teri_token', 'legacy')
       localStorage.setItem('teri_refresh_token', 'legacy-r')
       localStorage.setItem('token', 'legacy-std')
+      // pinia 持久化的登录态副本：不清会导致刷新后仍是"已登录"
+      localStorage.setItem('userStore', JSON.stringify({ isLoggedIn: true }))
 
       clearAuthSession()
 
       expect(getStoredUser()).toBe(null)
+      expect(localStorage.getItem('userStore')).toBe(null)
       expect(localStorage.getItem('teri_token')).toBe(null)
       expect(localStorage.getItem('teri_refresh_token')).toBe(null)
       expect(localStorage.getItem('token')).toBe(null)

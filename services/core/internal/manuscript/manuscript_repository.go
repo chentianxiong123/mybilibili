@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/lib/pq"
 
@@ -229,11 +230,12 @@ func (r *ManuscriptRepository) ListByUser(ctx context.Context, userID int64, sta
 }
 
 func (r *ManuscriptRepository) ListRecommended(ctx context.Context, seed float64) ([]*Manuscript, error) {
-	// 加权随机抽样：温和线性时间偏好 + 热度微调 + random() 噪声
-	//   - 所有稿件都有非零概率被选中
-	//   - 新视频偏好明显，但与老视频差距不超过 ~2x（不是指数压制）
-	//   - random() 主导决定顺序
-	// setseed 通过 CTE 在同一查询内生效，避免跨连接的 session 问题
+	// 热度主导：热门榜同一套加权分数为主排序因子，随机噪声降到极低权重
+	//   - 加权分数（bigint 列必须先转 double precision 再与浮点相加）
+	//   - 线性时间偏好：30天内 +0.3，30-90天 +0.15，90-180天 +0.05，更老 +0
+	//   - 播放量对数微调 + 流量券曝光加权（对数压缩）
+	//   - random()*0.001 仅用于打破完全同分，不再主导顺序
+	// setseed 通过 CTE 在同一查询内生效，保持 seed 参数语义。
 	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`
 		WITH _seed AS (SELECT setseed(%f) AS _)
 		SELECT m.id, m.title, m.description, m.cover_url, m.user_id, m.category_id,
@@ -244,20 +246,26 @@ func (r *ManuscriptRepository) ListRecommended(ctx context.Context, seed float64
 		FROM manuscripts m, _seed
 		WHERE m.status = 3 AND m.review_status = 1
 		ORDER BY (
+		  -- 热度分数：播放1/点赞5/投币10/收藏3/评论2/分享4，主导排序
+		  (  GREATEST(m.view_count, 0)::double precision * 1
+		   + GREATEST(m.like_count, 0)::double precision * 5
+		   + GREATEST(m.coin_count, 0)::double precision * 10
+		   + GREATEST(m.collect_count, 0)::double precision * 3
+		   + GREATEST(m.comment_count, 0)::double precision * 2
+		   + GREATEST(m.share_count, 0)::double precision * 4
+		  )
+		  + LN(1.0 + GREATEST(m.view_count, 0)::double precision) / 200.0
 		  -- 线性时间偏好：30天内 +0.3，30-90天 +0.15，90-180天 +0.05，更老 +0
-		  CASE
-		    WHEN NOW() - m.upload_time < INTERVAL '30 days' THEN 0.3
-		    WHEN NOW() - m.upload_time < INTERVAL '90 days' THEN 0.15
-		    WHEN NOW() - m.upload_time < INTERVAL '180 days' THEN 0.05
-		    ELSE 0.0
-		  END
-		  -- 热度加成：播放量微弱贡献
-		  + ln(1.0 + GREATEST(m.view_count, 1)::numeric) / 200.0
-		  -- 流量券曝光加权：创作者 redeem 累加到 exposure_weight，对数压缩避免完全压制
-		  --   e.g. 100 点 → ln(101)/10 ≈ 0.46，接近甚至超过强新鲜度加成(0.3)
-		  + ln(1.0 + GREATEST(m.exposure_weight, 0)::numeric) / 10.0
-		  -- 随机噪声：主导因子
-		  + random()
+		  + CASE
+		      WHEN NOW() - m.upload_time < INTERVAL '30 days' THEN 0.3
+		      WHEN NOW() - m.upload_time < INTERVAL '90 days' THEN 0.15
+		      WHEN NOW() - m.upload_time < INTERVAL '180 days' THEN 0.05
+		      ELSE 0.0
+		    END
+		  -- 流量券曝光加权：对数压缩，避免完全压制
+		  + LN(1.0 + GREATEST(m.exposure_weight, 0)::double precision) / 10.0
+		  -- 极小随机噪声：仅打破同分，不主导排序
+		  + random() * 0.001
 		) DESC
 		LIMIT 20`, seed))
 	if err != nil {
@@ -281,21 +289,28 @@ func (r *ManuscriptRepository) ListRecommended(ctx context.Context, seed float64
 }
 
 func (r *ManuscriptRepository) ListHot(ctx context.Context, seed float64, offset int32) ([]*Manuscript, error) {
-	// seed-based deterministic random ordering + offset pagination
-	//   setseed(seed) 用 CTE 在同查询内生效，避免跨连接问题
-	//   ORDER BY random() 给出确定但乱序的排列
-	//   OFFSET 让前端能分页拿完所有视频
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`
-		WITH _seed AS (SELECT setseed(%f))
+	// 热门榜按真实热度排序：播放1/点赞5/投币10/收藏3/评论2/分享4，
+	// 同热度时按上传时间、再按 id 做稳定 tie-break，保证分页不漂移。
+	// seed 参数保留以兼容现有调用方，但排序本身是确定性的，不再 setseed/random。
+	_ = seed
+	rows, err := r.db.QueryContext(ctx, `
 		SELECT m.id, m.title, m.description, m.cover_url, m.user_id, m.category_id,
 		       m.view_count, m.like_count, m.coin_count, m.collect_count, m.share_count,
 		       m.comment_count, m.danmaku_count, m.status, m.review_status, COALESCE(m.review_reason,''),
 		       m.review_time, m.reviewer_id, m.upload_time, m.updated_at, m.duration, m.duration_seconds,
 		       COALESCE(m.source_type,'local'), COALESCE(m.exposure_weight, 0)
-		FROM manuscripts m, _seed
+		FROM manuscripts m
 		WHERE m.status = 3 AND m.review_status = 1
-		ORDER BY random()
-		LIMIT 20 OFFSET %d`, seed, offset))
+		ORDER BY (
+		  (  GREATEST(m.view_count, 0)::double precision * 1
+		   + GREATEST(m.like_count, 0)::double precision * 5
+		   + GREATEST(m.coin_count, 0)::double precision * 10
+		   + GREATEST(m.collect_count, 0)::double precision * 3
+		   + GREATEST(m.comment_count, 0)::double precision * 2
+		   + GREATEST(m.share_count, 0)::double precision * 4
+		  )
+		) DESC, m.upload_time DESC, m.id DESC
+		LIMIT 20 OFFSET $1`, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -453,10 +468,10 @@ func (r *ManuscriptRepository) ToPB(m *Manuscript, catName string, uploader *pb.
 	createdAt := ""
 	updatedAt := ""
 	if m.UploadTime.Valid {
-		createdAt = m.UploadTime.Time.Format("2006-01-02T15:04:05Z")
+		createdAt = m.UploadTime.Time.UTC().Format(time.RFC3339)
 	}
 	if m.UpdatedAt.Valid {
-		updatedAt = m.UpdatedAt.Time.Format("2006-01-02T15:04:05Z")
+		updatedAt = m.UpdatedAt.Time.UTC().Format(time.RFC3339)
 	}
 
 	return &pb.ManuscriptInfo{

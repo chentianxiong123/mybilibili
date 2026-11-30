@@ -26,7 +26,7 @@
 | **镜像体积** | 单二进制静态编译，镜像 **几十 MB 量级**（多阶段构建） | JRE + 依赖 + 类库，镜像 GB 级 |
 | **运行时依赖** | 无 GC 停顿、可预测延迟，天然适合长连接/高并发 IO | JVM GC 停顿 + 内存压力调优复杂 |
 | **基础设施** | PostgreSQL + NATS JetStream（轻量）+ Redis，全主从/集群化 | MySQL + RocketMQ + Nacos，各自常驻内存开销大 |
-| **脚手架** | `go vet` + `go build` 门禁，编译期类型/接口安全 | 运行时较多（反射/代理，MyBatis/Spring 容器） |
+| **脚手架** | golangci-lint + 架构/配置/安全门禁脚本 + 逐模块单测，编译期类型/接口安全 | 运行时较多（反射/代理，MyBatis/Spring 容器） |
 | **演进价值** | 保留 Java 版全部业务模型，去除重运行时 | 全业务域 + AI + 直播全栈的**功能原型**沉淀 |
 
 > **一句话**：功能完整性继承自 Java 版，但要跑在 3 台轻量机上并做多副本高可用，需要 **Go 这种低内存、快启动的静态二进制**——这也是本项目迁移到 Go 的核心动力。
@@ -138,11 +138,14 @@ bash scripts/test.sh backend      # 逐 Go 模块 go test
 ### 部署布局（`deploy/k3s/base/`）
 
 - `infra.yaml`：PostgreSQL 主从、Redis 主从、NATS StatefulSet 集群、MinIO
-- `backend.yaml`：9 个业务 Deployment（core/ai/bili/live/msg-danmaku/search/studio/work/transcoder），全部 `replicas: 2` 跨节点分布
-- `frontend.yaml`:web/admin 双副本
+- `backend.yaml`：8 个业务 Deployment（core/ai/bili/live/msg-danmaku/search/studio/work），多数 `replicas: 2` 跨节点分布（work 为单副本）；transcoder 不容器化，裸跑宿主机
+- `frontend.yaml`：web/admin 双副本；SSR 上游由 `CORE_HOST/SEARCH_HOST/MSG_HOST/LIVE_HOST` 指向集群 Service
 - `ingress.yaml`：Traefik IngressRoute + Middleware（限流、压缩、安全头、静态缓存）
+- `networkpolicy.yaml`：业务 Pod 基础网络隔离（ingress 仅 traefik/同 namespace，egress 到 infra/DNS/外部依赖）
 - `pg-entrypoint.sh` / `pg-entrypoint.yaml`：PG 主从初始化与 pg_hba 授权
-- `kustomization.yaml` + `config/*.env`：配置集中管理（common + prod 差异）
+- `kustomization.yaml` + `config/*.env`：配置集中管理（common + prod 差异）；凭据一律运维手工创建 Secret，不在仓库内
+
+生产用 `kubectl apply -k deploy/k3s/overlays/prod`（含 Traefik CRD）；Secret 创建步骤见 `deploy/k3s/README.md`。
 
 开发环境用 `dev/docker-compose.yml` 一键起 17 个容器（见上文「本地开发」）。
 
@@ -359,28 +362,33 @@ SWAGGER/探活：  GET /api/v1/health
 
 ### 流水线总览（GitHub Actions，`.github/workflows/ci.yml`）
 
-`push` 到 `main` 自动触发（也可 `workflow_dispatch` 手动指定服务），产物全部推送到 **GHCR**（`ghcr.io/chentianxiong123/mybilibili-*`）。
+`push` 到 `main` 自动触发（也可 `workflow_dispatch` 手动指定服务），产物全部推送到 **GHCR**
+（`ghcr.io/chentianxiong123/mybilibili/<service>`，slash 路径）。
 
 ```
-push main ──► test(go vet + go build 门禁) ──► build-backend(8 服务镜像) ──► GHCR
-                          │
-                          └───────────────► build-frontend(web/admin 镜像) ──► GHCR
+push main ──► test(门禁脚本 + golangci-lint + 逐模块单测) ──► build-backend(8 服务镜像) ──► GHCR
+                           │
+                           └───────────────► build-frontend(web/admin 镜像) ──► GHCR
 ```
 
 | Job | 内容 | 说明 |
 |---|---|---|
-| **test** | `go vet` + `go build`（逐模块） | 质量门禁，失败则不构建镜像 |
+| **test** | `scripts/arch-gate.sh` / `resp-gate.sh` / `config-gate.sh` / `security-gate.sh` + golangci-lint（逐 module）+ `scripts/test.sh backend-cov` | 门禁失败则不构建镜像（CI 不跑 `go vet`） |
+| **frontend-test** | `scripts/test.sh frontend`（vitest） | web/user + web/admin |
+| **integration-test / contract-test** | `scripts/test.sh integration` / `contract` | 起 compose 后跑 |
 | **build-backend** | 8 个后端服务镜像 | core / search / msg-danmaku / live / ai / studio / work / bili |
 | **build-frontend** | 2 个前端应用镜像 | web（:3200）/ admin（:3100） |
 
 ### 镜像与版本策略
 
-- **镜像仓库**：`ghcr.io/chentianxiong123/mybilibili-{core,search,msg-danmaku,live,ai,studio,work,bili,web,admin}`
+- **镜像仓库**：`ghcr.io/chentianxiong123/mybilibili/{core,search,msg-danmaku,live,ai,studio,work,bili,web,admin}`
+  （CI 的 `IMAGE_PREFIX=<prefix>/mybilibili` + `/<name>`，不是 `mybilibili-<name>`）
 - **tag 策略（分场景）**：
   - `:latest` —— 仅开发机 compose / 追溯用，不作为生产引用
-  - `:$git-sha` —— CI 随构建推送，仅作版本追溯（GHCR 上偶发不完整，已不用作生产引用）
-  - **生产部署：`@sha256:` 不可变 digest** —— 在 `deploy/k3s/base/kustomization.yaml` 的 `images:` 段**单点锁定**，升级/回滚只改一个 digest
-- **发布流程**：push main → CI 构建并推 `latest`+`git-sha` → 取出新镜像 digest → 更新 `kustomization.yaml` 一处 → `kubectl apply -k` 滚动更新
+  - `:$git-sha` —— CI 随构建推送，生产用它锁定版本；回滚就是改回旧 sha
+  - **生产部署：`overlays/prod/kustomization.yaml` 的 `images[].newTag` 锁 git-sha**（overlay 的仓库名必须带 slash 才能匹配 base manifest，否则 newTag 空转）
+  - 基础设施镜像（PG/MinIO/NATS/Redis/SRS）在 `base/kustomization.yaml` 用不可变 `digest` 锁定，避免 `latest` + `IfNotPresent` 缓存漂移
+- **发布流程**：push main → CI 构建并推 `latest`+`git-sha` → 更新 overlay `newTag` → `kubectl apply -k deploy/k3s/overlays/prod` 滚动更新
 - **构建缓存**：`type=gha` 层缓存（`cache-from/cache-to`），增量构建提速
 - **多阶段构建**：根目录 `Dockerfile` 按 `SERVICE` build-arg + `target` 选服务，复用公共 base
 - **节点绑定**：k3s 两节点拓扑约束——数据层主从按 nodeSelector 钉死节点，业务双副本用 topologySpreadConstraints 强制分散（fnos+laptop 各一）

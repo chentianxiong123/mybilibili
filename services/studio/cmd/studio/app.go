@@ -22,6 +22,7 @@ import (
 // 所有依赖在 NewApp 中一次装配，Run 只负责启动 HTTP 服务。
 type App struct {
 	db        *sql.DB
+	healthH   *observability.HealthHandler
 	handler   *studio.Handler
 	httpAddr  string
 	assetsDir string
@@ -49,7 +50,10 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 	assetsDir := filepath.Join(dataDir, "assets")
 
 	return &App{
-		db:        db,
+		db: db,
+		healthH: observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+			"db": observability.SQLPing(db),
+		}, 0),
 		handler:   h,
 		httpAddr:  config.String("HTTP_ADDR", ":8089"),
 		assetsDir: assetsDir,
@@ -65,9 +69,7 @@ func (a *App) Run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", observability.MetricsHandler())
-	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
+	mux.Handle("/api/v1/health", a.healthH)
 	a.handler.Register(mux)
 	mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir(a.assetsDir))))
 

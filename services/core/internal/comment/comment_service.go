@@ -109,7 +109,7 @@ func (s *CommentService) AddComment(ctx context.Context, req *pb.AddCommentReque
 			ManuscriptID: req.ManuscriptId,
 			UserID:       req.UserId,
 			Content:      req.Content,
-			Status:       1,
+			Status:       commentStatusPending,
 		}
 		id, _ := s.repo.CreateComment(ctx, c)
 		c.ID = id
@@ -133,7 +133,7 @@ func (s *CommentService) AddComment(ctx context.Context, req *pb.AddCommentReque
 	if s.reviewSvc != nil {
 		passed, _ := s.reviewSvc.ReviewComment(ctx, req.Content)
 		if !passed {
-			_ = s.repo.UpdateCommentStatus(ctx, id, 1)
+			_ = s.repo.UpdateCommentStatus(ctx, id, int(commentStatusPending))
 		}
 	}
 
@@ -156,9 +156,13 @@ func (s *CommentService) ListComments(ctx context.Context, req *pb.ListCommentsR
 }
 
 func (s *CommentService) DeleteComment(ctx context.Context, req *pb.DeleteCommentRequest) (*pb.DeleteCommentResponse, error) {
-	if err := s.repo.Delete(ctx, req.Id, req.UserId); err != nil {
+	// 只有此前为 NORMAL 且确实删掉的评论才会返回稿件 id；
+	// 待审核（未计数）与重复删除都不会回退，保证幂等。
+	manuscriptID, err := s.repo.Delete(ctx, req.Id, req.UserId)
+	if err != nil {
 		return nil, errors.ErrPermissionDenied("cannot delete")
 	}
+	_ = s.repo.DecrementManuscriptCount(ctx, "comment_count", manuscriptID)
 	return &pb.DeleteCommentResponse{}, nil
 }
 
@@ -226,9 +230,12 @@ func (s *CommentService) GetReplies(ctx context.Context, req *pb.GetRepliesReque
 }
 
 func (s *CommentService) DeleteReply(ctx context.Context, req *pb.DeleteReplyRequest) (*pb.DeleteReplyResponse, error) {
-	if err := s.repo.DeleteReply(ctx, req.Id, req.UserId); err != nil {
+	// 回复新增时也 +1 了稿件评论数，删除 NORMAL 回复必须对称回退。
+	manuscriptID, err := s.repo.DeleteReply(ctx, req.Id, req.UserId)
+	if err != nil {
 		return nil, errors.ErrPermissionDenied("cannot delete")
 	}
+	_ = s.repo.DecrementManuscriptCount(ctx, "comment_count", manuscriptID)
 	return &pb.DeleteReplyResponse{}, nil
 }
 

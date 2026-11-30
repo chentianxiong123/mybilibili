@@ -259,7 +259,8 @@ func TestListRecommended(t *testing.T) {
 
 	rows := sqlmock.NewRows(manuscriptColsWithExposure)
 	scanManuscriptRowWithExposure(rows, 120)
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).WillReturnRows(rows)
+	// 热度主导，random 只作极低权重噪声；setseed CTE 保留以兼容 seed 参数
+	mock.ExpectQuery(`(?s)WITH _seed AS .* ORDER BY \(.*comment_count.*random\(\) \* 0\.001.*\) DESC`).WillReturnRows(rows)
 
 	list, err := repo.ListRecommended(ctx, 0)
 	require.NoError(t, err)
@@ -284,7 +285,9 @@ func TestListHot(t *testing.T) {
 
 	rows := sqlmock.NewRows(manuscriptColsWithExposure)
 	scanManuscriptRowWithExposure(rows, 0)
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).WillReturnRows(rows)
+	// 热门排序必须是加权热度 DESC，而不是 random()/setseed
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m.+ORDER BY \(.+view_count.+like_count.+coin_count.+collect_count.+comment_count.+share_count.+\) DESC, m.upload_time DESC, m.id DESC.+LIMIT 20 OFFSET \$1`).
+		WithArgs(int32(0)).WillReturnRows(rows)
 
 	list, err := repo.ListHot(ctx, 0, 0)
 	require.NoError(t, err)
@@ -295,7 +298,7 @@ func TestListHot_Error(t *testing.T) {
 	repo, mock := newRepo(t)
 	ctx := context.Background()
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnError(sql.ErrConnDone)
 
 	_, err := repo.ListHot(ctx, 0, 0)

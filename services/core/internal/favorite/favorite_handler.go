@@ -106,8 +106,8 @@ func (h *FavoriteHandler) listFolders(w http.ResponseWriter, r *http.Request, us
 			continue
 		}
 		f.UserID = userID
-		f.CreatedAt = createdAt.Format("2006-01-02T15:04:05Z")
-		f.UpdatedAt = updatedAt.Format("2006-01-02T15:04:05Z")
+		f.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+		f.UpdatedAt = updatedAt.UTC().Format(time.RFC3339)
 		list = append(list, f)
 	}
 	httputil.WriteOK(w, list)
@@ -402,7 +402,7 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 			}
 			it.Info.VID = strconv.FormatInt(manuscriptID, 10)
 			it.Info.FID = folderID
-			it.Info.Time = collectTime.Format("2006-01-02T15:04:05Z")
+			it.Info.Time = collectTime.UTC().Format(time.RFC3339)
 			it.Video.VID = it.Info.VID
 			if coverURL.Valid {
 				it.Video.CoverUrl = coverURL.String
@@ -420,7 +420,7 @@ func (h *FavoriteHandler) handleFolderVideos(w http.ResponseWriter, r *http.Requ
 			default:
 				it.Video.Status = 0
 			}
-			it.Video.UploadDate = uploadTime.Format("2006-01-02T15:04:05Z")
+			it.Video.UploadDate = uploadTime.UTC().Format(time.RFC3339)
 			it.Stats.Play = viewCount
 			it.Stats.Collect = collectCount
 			it.Stats.Like = likeCount
@@ -560,7 +560,7 @@ func (h *FavoriteHandler) handleFlatList(w http.ResponseWriter, r *http.Request)
 		if err := rows.Scan(&f.ManuscriptID, &f.FolderName, &t); err != nil {
 			continue
 		}
-		f.CreatedAt = t.Format("2006-01-02T15:04:05Z")
+		f.CreatedAt = t.UTC().Format(time.RFC3339)
 		list = append(list, f)
 	}
 	httputil.WriteOK(w, map[string]any{"list": list, "page": page, "size": size})

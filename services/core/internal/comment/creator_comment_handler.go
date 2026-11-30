@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"mybilibili/core/internal/user"
 	"mybilibili/pkg/httputil"
@@ -102,7 +103,7 @@ func (h *CreatorCommentHTTPHandler) handleList(w http.ResponseWriter, r *http.Re
 			"likeCount":       c.LikeCount,
 			"replyCount":      c.ReplyCount,
 			"status":          c.Status,
-			"createTime":      c.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			"createTime":      c.CreatedAt.UTC().Format(time.RFC3339),
 			"liked":           liked,
 			"commentType":     "comment",
 		})
@@ -129,7 +130,7 @@ func (h *CreatorCommentHTTPHandler) handleList(w http.ResponseWriter, r *http.Re
 			"likeCount":       rep.LikeCount,
 			"replyCount":      0,
 			"status":          0,
-			"createTime":      rep.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			"createTime":      rep.CreatedAt.UTC().Format(time.RFC3339),
 			"liked":           liked,
 			"commentType":     "reply",
 			"parentCommentId": rep.CommentID,

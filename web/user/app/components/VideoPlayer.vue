@@ -135,7 +135,9 @@ if (import.meta.client) {
         parsed.fontScale = Math.min(1.6, Math.max(0.6, parsed.fontSize / 32))
       }
       subtitleSettings.value = { ...defaultSubtitleSettings, ...parsed }
-    } catch {}
+    } catch (e) {
+      console.warn('读取本地字幕设置失败，使用默认设置:', e)
+    }
   }
 }
 
@@ -143,6 +145,7 @@ const saveSubtitleSettings = () => {
   try {
     safeStorage.setItem(SUBTITLE_SETTINGS_KEY, JSON.stringify(subtitleSettings.value))
   } catch (e) {
+    console.warn('保存字幕设置失败:', e)
   }
 }
 
@@ -632,7 +635,7 @@ const initPlayer = async () => {
             art.resize()
           }
         } catch (e) {
-          // ignore
+          console.warn('播放器 resize 失败:', e)
         }
       }, 100)
     })
@@ -761,6 +764,7 @@ watch(subtitleEnabled, (val) => {
   try {
     safeStorage.setItem(SUBTITLE_ENABLED_KEY, String(val))
   } catch (e) {
+    console.warn('保存字幕开关失败:', e)
   }
 })
 

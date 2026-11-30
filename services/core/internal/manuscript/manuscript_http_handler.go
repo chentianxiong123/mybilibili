@@ -455,6 +455,23 @@ func (h *ManuscriptHTTPHandler) handleUploadSessionByID(w http.ResponseWriter, r
 	}
 }
 
+// playURLFromVideosJSON 从 upload_sessions.videos JSON 中提取可播放的源地址。
+// video_url 优先，但空字符串（或缺失）不得覆盖已有的有效 url（FINDING-021）。
+func playURLFromVideosJSON(videosJSON string) string {
+	var vv []map[string]interface{}
+	_ = json.Unmarshal([]byte(videosJSON), &vv)
+	playURL := ""
+	if len(vv) > 0 {
+		if u, ok := vv[0]["url"].(string); ok {
+			playURL = u
+		}
+		if u, ok := vv[0]["video_url"].(string); ok && u != "" {
+			playURL = u
+		}
+	}
+	return playURL
+}
+
 // handleUploadComplete 从会话创建稿件与视频（URL 导入）。
 func (h *ManuscriptHTTPHandler) handleUploadComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -484,18 +501,7 @@ func (h *ManuscriptHTTPHandler) handleUploadComplete(w http.ResponseWriter, r *h
 		return
 	}
 
-	playURL := ""
-	var vv []map[string]interface{}
-	_ = json.Unmarshal([]byte(videos), &vv)
-	if len(vv) > 0 {
-		if u, ok := vv[0]["url"].(string); ok {
-			playURL = u
-		}
-		// FINDING-021 修复：空/缺失 video_url 不覆盖有效 url（此前误报无播放源）。
-		if u, ok := vv[0]["video_url"].(string); ok && u != "" {
-			playURL = u
-		}
-	}
+	playURL := playURLFromVideosJSON(videos)
 	if playURL == "" {
 		errors.WriteHTTPError(w, errors.ErrInvalidArgument("no playable video source"))
 		return

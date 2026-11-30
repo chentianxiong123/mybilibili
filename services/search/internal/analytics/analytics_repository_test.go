@@ -224,6 +224,8 @@ func TestAccountsDiagnosis_EmptySources(t *testing.T) {
 		sqlmock.NewRows([]string{"client_type", "cnt"}))
 	mock.ExpectQuery(`SELECT MAX\(metric_date\)`).WillReturnRows(
 		sqlmock.NewRows([]string{"d"}).AddRow(nil))
+	mock.ExpectQuery(`FROM manuscript_daily_metrics dm`).WillReturnRows(
+		sqlmock.NewRows([]string{"manuscript_id", "title", "view_count"}))
 
 	result, err := repo.AccountDiagnosis(ctx, 99)
 	require.NoError(t, err)

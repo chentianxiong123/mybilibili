@@ -48,6 +48,7 @@
 <script lang="ts">
 import { ElMessage } from 'element-plus';
 import { getNicknameLength } from '@/shared/utils/utils';
+import { profileUpdateRoute } from '@/api/accountRoutes';
 
 export default {
     name: "AccountInfo",
@@ -79,20 +80,29 @@ export default {
                 return;
             }
             this.isLoading = true;
-            const formData = new FormData();
-            formData.append("nickname", this.nickname);
-            formData.append("description", this.description);
-            formData.append("gender", this.gender);
-            const res = await this.$post("/user/info/update", formData);
-            if (!res.data || res.data.code !== 200) {
+            try {
+                // 后端没有 /user/info/update；真实路由是 PUT /user/{id}，
+                // 且只接受 nickname / signature / bio / gender / cover 等字段。
+                const uid = this.$store.state.user.uid;
+                const res = await this.$put(profileUpdateRoute(uid), {
+                    nickname: this.nickname,
+                    signature: this.description,
+                    gender: this.gender,
+                });
+                if (!res || !res.data || res.data.code !== 200) {
+                    ElMessage.error((res && res.data && res.data.message) || '信息更新失败，请稍后重试');
+                    return;
+                }
+                this.$store.state.user.nickname = this.nickname;
+                this.$store.state.user.description = this.description;
+                this.$store.state.user.gender = this.gender;
+                ElMessage.success("信息更新成功")
+            } catch (e) {
+                console.warn('更新用户信息失败:', e);
+                ElMessage.error('信息更新失败，请稍后重试');
+            } finally {
                 this.isLoading = false;
-                return;
             }
-            this.$store.state.user.nickname = this.nickname;
-            this.$store.state.user.description = this.description;
-            this.$store.state.user.gender = this.gender;
-            this.isLoading = false;
-            ElMessage.success("信息更新成功")
         },
 
         getNicknameLength(name) {

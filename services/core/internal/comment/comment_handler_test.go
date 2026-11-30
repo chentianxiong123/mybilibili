@@ -5,10 +5,11 @@ import (
 	"testing"
 	"time"
 
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	pb "mybilibili/pkg/pb"
 )
 
 func newCommentHandler(t *testing.T) (*CommentHandler, sqlmock.Sqlmock) {
@@ -55,7 +56,11 @@ func TestCommentHandler_ListComments(t *testing.T) {
 
 func TestCommentHandler_DeleteComment(t *testing.T) {
 	h, mock := newCommentHandler(t)
-	mock.ExpectExec(`UPDATE comments SET status = 1`).WithArgs(int64(1), int64(200)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).WithArgs(int64(1), int64(200)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	// 删除成功后回退稿件评论数
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	_, err := h.DeleteComment(context.Background(), &pb.DeleteCommentRequest{Id: 1, UserId: 200})
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
@@ -98,7 +103,10 @@ func TestCommentHandler_GetReplies(t *testing.T) {
 
 func TestCommentHandler_DeleteReply(t *testing.T) {
 	h, mock := newCommentHandler(t)
-	mock.ExpectExec(`UPDATE replies SET status = 'REMOVED'`).WithArgs(int64(1), int64(200)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).WithArgs(int64(1), int64(200)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	_, err := h.DeleteReply(context.Background(), &pb.DeleteReplyRequest{Id: 1, UserId: 200})
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())

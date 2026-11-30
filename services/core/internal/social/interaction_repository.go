@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -108,7 +109,7 @@ func (r *InteractionRepository) GetWatchHistory(ctx context.Context, userID int6
 		if err := rows.Scan(&item.ManuscriptId, &item.Title, &item.CoverUrl, &item.ProgressSeconds, &item.DurationSeconds, &watchedAt); err != nil {
 			return nil, err
 		}
-		item.WatchedAt = watchedAt.Format("2006-01-02T15:04:05Z")
+		item.WatchedAt = watchedAt.UTC().Format(time.RFC3339)
 		items = append(items, item)
 	}
 	return items, nil
@@ -190,4 +191,47 @@ func (r *InteractionRepository) DeductCoin(ctx context.Context, userID int64) er
 		return fmt.Errorf("insufficient coins for user %d", userID)
 	}
 	return nil
+}
+
+// CoinManuscriptAtomic 在一个事务内完成投币：原子扣减用户余额、记录互动、递增稿件计数。
+// 任一步失败全部回滚，杜绝"计数已增但币未扣"的资金不一致。
+// 返回扣减后的用户余额。
+func (r *InteractionRepository) CoinManuscriptAtomic(ctx context.Context, userID, manuscriptID int64, coins int) (int64, error) {
+	if coins <= 0 {
+		coins = 1
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// 条件扣减 + RETURNING：一条语句完成"检查余额 + 扣减"，无 TOCTOU 竞态。
+	var balance int64
+	err = tx.QueryRowContext(ctx,
+		`UPDATE users SET coin_count = coin_count - $1 WHERE id = $2 AND coin_count >= $1 RETURNING coin_count`,
+		coins, userID).Scan(&balance)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("insufficient coins for user %d", userID)
+		}
+		return 0, err
+	}
+
+	if _, err = tx.ExecContext(ctx,
+		`INSERT INTO user_interactions (user_id, target_type, target_id, interaction_type, coin_count)
+		 VALUES ($1, 'MANUSCRIPT', $2, 'COIN', $3)
+		 ON CONFLICT (user_id, target_type, target_id, interaction_type)
+		 DO UPDATE SET coin_count = user_interactions.coin_count + EXCLUDED.coin_count`,
+		userID, manuscriptID, coins); err != nil {
+		return 0, err
+	}
+	if _, err = tx.ExecContext(ctx,
+		`UPDATE manuscripts SET coin_count = coin_count + $1 WHERE id = $2`, coins, manuscriptID); err != nil {
+		return 0, err
+	}
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	return balance, nil
 }

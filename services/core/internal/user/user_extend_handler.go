@@ -790,7 +790,7 @@ func (h *UserExtendHandler) handleMe(w http.ResponseWriter, r *http.Request) {
 			"dynamic_count":    dynamicCount,
 			"coin_count":       user.CoinCount,
 			"gender":           user.Gender,
-			"created_at":       user.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			"created_at":       user.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	case http.MethodPut:
 		var body map[string]interface{}
@@ -973,7 +973,7 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 		"dynamicCount":   dynamicCount,
 		"totalLikeCount": totalLikeCount,
 		"totalViewCount": totalViewCount,
-		"created_at":     user.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		"created_at":     user.CreatedAt.UTC().Format(time.RFC3339),
 	})
 }
 

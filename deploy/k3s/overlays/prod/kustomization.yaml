@@ -1,36 +1,41 @@
 # prod overlay: 生产环境 infra(PG/MinIO/Redis/NATS) 部署在 k3s 集群内（同 namespace）。
-# base configmap 已指向集群内 infra，此 overlay 只覆盖镜像 tag。
-# 部署: kubectl apply -k overlays/prod
+# base configmap 已指向集群内 infra，Traefik(含 CRD) 由 ../../traefik 一起聚合。
+# 部署: kubectl apply -k deploy/k3s/overlays/prod
 # 升级: 改 newTag 为新 git-sha, 重新 apply
 # 回滚: 改 newTag 回旧 git-sha, 重新 apply
+#
+# 注意：这里不能设置 namespace——base 自己的 namespace transformer 已把业务资源
+# 放到 mybilibili；若 overlay 再设一次，Traefik 的 kube-system 资源也会被改写。
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: mybilibili
 
 resources:
   - ../../base
+  - ../../traefik
 
 patches: []
 
-# 锁定镜像版本到 git sha（CI 每次构建推 {latest, git-sha} 两个 tag）
+# 锁定业务镜像版本到 git sha（CI 每次构建推 {latest, git-sha} 两个 tag）。
+# 仓库路径必须与 .github/workflows/ci.yml 的 IMAGE_PREFIX/<name> 一致：
+#   ghcr.io/chentianxiong123/mybilibili/<service>（slash），不是 mybilibili-<service>。
 images:
-  - name: ghcr.io/chentianxiong123/mybilibili-core
+  - name: ghcr.io/chentianxiong123/mybilibili/core
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-search
+  - name: ghcr.io/chentianxiong123/mybilibili/search
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-msg-danmaku
+  - name: ghcr.io/chentianxiong123/mybilibili/msg-danmaku
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-live
+  - name: ghcr.io/chentianxiong123/mybilibili/live
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-ai
+  - name: ghcr.io/chentianxiong123/mybilibili/ai
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-studio
+  - name: ghcr.io/chentianxiong123/mybilibili/studio
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-work
+  - name: ghcr.io/chentianxiong123/mybilibili/work
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-bili
+  - name: ghcr.io/chentianxiong123/mybilibili/bili
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-web
+  - name: ghcr.io/chentianxiong123/mybilibili/web
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili-admin
+  - name: ghcr.io/chentianxiong123/mybilibili/admin
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc

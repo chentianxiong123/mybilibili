@@ -21,11 +21,18 @@ import (
 type JWT = auth.JWT
 
 type HTTPHandler struct {
-	jwt *auth.JWT
+	jwt     *auth.JWT
+	healthH *observability.HealthHandler
 }
 
 func NewHTTPHandler() *HTTPHandler {
 	return &HTTPHandler{}
+}
+
+// SetHealthHandler 注入带依赖检查的 health handler。未注入时 handleHealth
+// 退化为静态 ok，保持既有调用方（含单测）行为不变。
+func (h *HTTPHandler) SetHealthHandler(hh *observability.HealthHandler) {
+	h.healthH = hh
 }
 
 func (h *HTTPHandler) Register(mux *http.ServeMux) {
@@ -104,6 +111,10 @@ func (h *HTTPHandler) handleVideoProcessSSE(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *HTTPHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if h.healthH != nil {
+		h.healthH.ServeHTTP(w, r)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(`{"status":"ok"}`))
 }
@@ -181,9 +192,16 @@ func (p *BiliProxy) Register(mux *http.ServeMux) {
 }
 
 func StartHTTPServer(addr string, jwt *JWT, extras ...LiveHandler) {
+	StartHTTPServerWithHealth(addr, jwt, nil, extras...)
+}
+
+// StartHTTPServerWithHealth 与 StartHTTPServer 相同，但为 /api/v1/health 注入
+// 带依赖检查的 handler（失败返回 503 + degraded），成功响应格式保持不变。
+func StartHTTPServerWithHealth(addr string, jwt *JWT, healthH *observability.HealthHandler, extras ...LiveHandler) {
 	mux := http.NewServeMux()
 	h := NewHTTPHandler()
 	h.SetJWT(jwt)
+	h.SetHealthHandler(healthH)
 	mux.HandleFunc("/api/v1/auth/verify", h.handleAuthVerify)
 	h.Register(mux)
 	for _, e := range extras {

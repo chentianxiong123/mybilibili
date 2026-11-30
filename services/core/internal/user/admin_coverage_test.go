@@ -68,7 +68,7 @@ func TestUserAdminHandler_HandleRoute_ListFallback(t *testing.T) {
 	mock.ExpectQuery(`FROM users u ORDER BY id DESC`).
 		WithArgs(int32(20), int32(0)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "nickname", "email", "avatar", "level", "status", "created_at", "phone", "follower_count", "following_count", "manuscript_count"}).
-			AddRow(1, "u", "nick", "e", "a", 1, 1, now.Format("2006-01-02T15:04:05Z"), "138", 1, 2, 3))
+			AddRow(1, "u", "nick", "e", "a", 1, 1, now.UTC().Format(time.RFC3339), "138", 1, 2, 3))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM users`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	req := httptest.NewRequest("GET", "/api/v1/user/admin/list", nil)

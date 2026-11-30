@@ -34,7 +34,7 @@ func (s *DanmakuService) Send(ctx context.Context, videoID, manuscriptID, userID
 	event := &DanmakuEvent{
 		ID: id, VideoID: videoID, UserID: userID,
 		Content: content, Time: tm, Color: color, Mode: mode,
-		CreatedAt: time.Now().Format("2006-01-02T15:04:05Z"),
+		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 	s.broadcaster.Broadcast(videoID, event)
 	return event, nil
@@ -50,7 +50,7 @@ func (s *DanmakuService) ListByVideo(ctx context.Context, videoID int64) ([]*Dan
 		events = append(events, &DanmakuEvent{
 			ID: d.ID, VideoID: d.VideoID, UserID: d.UserID,
 			Content: d.Content, Time: d.Time, Color: d.Color, Mode: d.Mode,
-			CreatedAt: d.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
 	return events, nil
@@ -66,7 +66,7 @@ func (s *DanmakuService) ListByTimeRange(ctx context.Context, videoID int64, sta
 		events = append(events, &DanmakuEvent{
 			ID: d.ID, VideoID: d.VideoID, UserID: d.UserID,
 			Content: d.Content, Time: d.Time, Color: d.Color, Mode: d.Mode,
-			CreatedAt: d.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
 	return events, nil
@@ -98,7 +98,7 @@ func (s *DanmakuService) CreatorList(ctx context.Context, userID, videoID int64,
 		events = append(events, &DanmakuEvent{
 			ID: d.ID, VideoID: d.VideoID, UserID: d.UserID,
 			Content: d.Content, Time: d.Time, Color: d.Color, Mode: d.Mode,
-			CreatedAt:       d.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt:       d.CreatedAt.UTC().Format(time.RFC3339),
 			UserName:        d.UserName,
 			ManuscriptTitle: d.ManuscriptTitle,
 			ManuscriptCover: d.ManuscriptCover,

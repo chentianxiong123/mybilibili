@@ -51,6 +51,11 @@ CREATE TABLE IF NOT EXISTS ai_chat_messages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 000 转储的 ai_chat_messages 用 conversation_id；013 起统一为 session_id。
+ALTER TABLE ai_chat_messages ADD COLUMN IF NOT EXISTS session_id BIGINT;
+UPDATE ai_chat_messages SET session_id = conversation_id
+ WHERE session_id IS NULL AND conversation_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_ai_messages_session ON ai_chat_messages(session_id);
 
 CREATE TABLE IF NOT EXISTS support_tickets (

@@ -1,0 +1,45 @@
+# 基础网络隔离：只隔离业务 Pod（infra 保持现状，避免一次性锁死数据库访问）。
+# - ingress：允许来自 traefik 所在 namespace（kube-system）的流量；同 namespace
+#   内部互访（web SSR → core/search/msg、srs hook → live、core → 下游 gRPC）也放行。
+# - egress：允许同 namespace（postgres/redis/minio/nats 都在 mybilibili）、
+#   kube-system 的 DNS，以及外部依赖（bili 代理公网 API、AI LLM、裸跑 transcoder）。
+# 基础架构与业务同处 mybilibili namespace，没有独立的 infra namespace。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mybilibili-business
+  namespace: mybilibili
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [core, search, msg-danmaku, live, ai, studio, work, bili, web, admin, srs]
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Traefik（kube-system）→ 业务 HTTP 端口 8080/8084/8086-8089/8091/3100/3200
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector: {matchLabels: {app: traefik}}
+    # 同 namespace 内部调用（含 gRPC 9090/9084/9086/9088、work admin 8090、srs 19854）
+    - from:
+        - podSelector: {}
+  egress:
+    # 同 namespace = infra（postgres/redis/minio/nats）+ 其他业务服务
+    - to:
+        - podSelector: {}
+    # 集群 DNS（CoreDNS 默认标签）
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # 外部依赖（bili-proxy 公网 API / AI LLM 192.168.31.213 / transcoder 192.168.31.225）。
+    # except 排除集群网段，避免绕过上面的同 namespace / DNS 规则。
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [192.168.100.0/22, 192.168.104.0/24]

@@ -43,13 +43,16 @@ func (r *statusRecorder) Flush() {
 	}
 }
 
+// Unwrap 向 http.ResponseController（Go 1.20+）暴露底层 ResponseWriter，
+// 使 Flush / Hijack / Push / EnableFullDuplex 等能力探测可穿透本包装器。
+// 这样 WebSocket upgrade（依赖 http.Hijacker）与 HTTP/2 Server Push 不会因
+// 中间件包装而失效，无需逐一转发所有可选接口。
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 // RequestIDHTTP 生成/透传请求 ID，写入响应头与 context。
 func RequestIDHTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := r.Header.Get(RequestIDHeader)
-		if id == "" {
-			id = newRequestID()
-		}
+		id := requestIDOrNew(r.Header.Get(RequestIDHeader))
 		w.Header().Set(RequestIDHeader, id)
 		next.ServeHTTP(w, r.WithContext(WithRequestID(r.Context(), id)))
 	})
@@ -72,11 +75,12 @@ func AccessLogHTTP(next http.Handler) http.Handler {
 			zap.Duration("cost", cost),
 			zap.String("ip", clientIP(r)),
 		)
-		observe(r.Method, r.URL.Path, rec.status, cost)
+		observe(r.Method, normalizePath(r.URL.Path), rec.status, cost)
 	})
 }
 
 // RecoveryHTTP 捕获 panic，记结构化错误日志并返回 500，避免进程崩溃。
+//
 //nolint:contextcheck // panic 兜底中间件,ctx 由下游持有
 func RecoveryHTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

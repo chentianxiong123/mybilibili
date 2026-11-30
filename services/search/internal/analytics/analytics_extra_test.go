@@ -383,13 +383,24 @@ func TestManuscriptTrend_QueryError(t *testing.T) {
 
 // ---------- Repository: ManuscriptInsights edge paths ----------
 
-func TestManuscriptInsights_ScanErrorAndDenomClamp(t *testing.T) {
+func TestManuscriptInsights_ScanError(t *testing.T) {
 	repo, mock := newMockRepo(t)
-	// 第一行：mid 无法解析为 int64 → Scan 错误 → continue。
-	// 第二行：logged(10) > views(5) → denom 钳制为 logged，guestViews=0。
+	// mid 无法解析为 int64 → Scan 错误必须向上传递，而不是静默跳过这一行。
 	mock.ExpectQuery(`FROM watch_history w`).WillReturnRows(
 		sqlmock.NewRows([]string{"manuscript_id", "logged_viewers", "fan_viewers", "view_count", "avg_progress"}).
-			AddRow("bad", 1, 0, 1, 0.5).
+			AddRow("bad", 1, 0, 1, 0.5))
+
+	_, err := repo.ManuscriptInsights(context.Background(), 1, 7)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "manuscript_id")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestManuscriptInsights_DenomClamp(t *testing.T) {
+	repo, mock := newMockRepo(t)
+	// logged(10) > views(5) → denom 钳制为 logged，guestViews=0。
+	mock.ExpectQuery(`FROM watch_history w`).WillReturnRows(
+		sqlmock.NewRows([]string{"manuscript_id", "logged_viewers", "fan_viewers", "view_count", "avg_progress"}).
 			AddRow(2, 10, 2, 5, 0.5))
 	mock.ExpectQuery(`COUNT\(DISTINCT w\.user_id\)`).WillReturnRows(
 		sqlmock.NewRows([]string{"date", "fans"}))
@@ -438,10 +449,9 @@ func TestFansByManuscript_QueryError(t *testing.T) {
 	repo, mock := newMockRepo(t)
 	mock.ExpectQuery(`SELECT f\.source_manuscript_id, COUNT\(\*\)`).WillReturnError(errors.New("db boom"))
 
-	result, err := repo.FansByManuscript(context.Background(), 1)
-	require.NoError(t, err) // 出错时返回空列表，不向上抛错
-	list := result["list"].([]map[string]interface{})
-	assert.Empty(t, list)
+	_, err := repo.FansByManuscript(context.Background(), 1)
+	require.Error(t, err) // DB 错误必须向上抛，不能伪装成空列表
+	assert.EqualError(t, err, "db boom")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -452,11 +462,9 @@ func TestFansByManuscript_ScanError(t *testing.T) {
 			AddRow("bad", 1).
 			AddRow(3, 7))
 
-	result, err := repo.FansByManuscript(context.Background(), 1)
-	require.NoError(t, err)
-	list := result["list"].([]map[string]interface{})
-	require.Len(t, list, 1) // 坏行被跳过
-	assert.Equal(t, int64(3), list[0]["manuscriptId"])
+	_, err := repo.FansByManuscript(context.Background(), 1)
+	require.Error(t, err) // 坏行不能静默跳过，Scan 错误必须上报
+	assert.Contains(t, err.Error(), "manuscript_id")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -573,11 +581,10 @@ func TestServiceAccountDiagnosis(t *testing.T) {
 
 func TestRepository_ContextCanceled(t *testing.T) {
 	repo, mock := newMockRepo(t)
-	// 模拟底层驱动返回 context.Canceled（FansByManuscript 吞掉错误并返回空列表）。
+	// 底层驱动返回 context.Canceled → 仓库必须把错误传给上层，不能吞掉。
 	mock.ExpectQuery(`SELECT f\.source_manuscript_id, COUNT\(\*\)`).WillReturnError(context.Canceled)
 
-	result, err := repo.FansByManuscript(context.Background(), 1)
-	require.NoError(t, err)
-	assert.Empty(t, result["list"].([]map[string]interface{}))
+	_, err := repo.FansByManuscript(context.Background(), 1)
+	require.ErrorIs(t, err, context.Canceled)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

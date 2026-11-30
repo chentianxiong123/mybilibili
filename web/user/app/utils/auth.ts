@@ -13,6 +13,9 @@ import { safeStorage } from '../utils/safeStorage'
 
 const USER_KEY = 'user'
 const USER_INFO_COOKIE = 'user_info'
+// pinia-plugin-persistedstate 中 user store 的 key：里面含 isLoggedIn，
+// 不清它就会出现「凭证已删、刷新后仍显示已登录」的四态不同步。
+const USER_STORE_PERSIST_KEY = 'userStore'
 
 // 登录态相关的 localStorage key（全部废弃：凭证不落盘）
 const LEGACY_TOKEN_KEY = 'teri_token'
@@ -122,6 +125,7 @@ export function setAuthSession(session: {
  */
 export function clearAuthSession() {
   safeStorage.removeItem(USER_KEY)
+  safeStorage.removeItem(USER_STORE_PERSIST_KEY)
   removeClientCookie(USER_INFO_COOKIE)
   // 顺手清掉升级前留下的凭证副本——它们是遗留的可窃取凭证明文
   safeStorage.removeItem(LEGACY_TOKEN_KEY)

@@ -93,16 +93,36 @@ func TestListByManuscript_Error(t *testing.T) {
 
 func TestDelete_NotOwner(t *testing.T) {
 	repo, mock := newMockCommentRepo(t)
-	mock.ExpectExec(`UPDATE comments SET status = 1`).WillReturnResult(sqlmock.NewResult(0, 0))
-	err := repo.Delete(context.Background(), 1, 999)
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).WillReturnError(sql.ErrNoRows)
+	mid, err := repo.Delete(context.Background(), 1, 999)
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, sql.ErrNoRows)
+	assert.Equal(t, int64(0), mid)
 }
 
 func TestDelete_Success(t *testing.T) {
 	repo, mock := newMockCommentRepo(t)
-	mock.ExpectExec(`UPDATE comments SET status = 1`).WillReturnResult(sqlmock.NewResult(0, 1))
-	require.NoError(t, repo.Delete(context.Background(), 1, 1))
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mid, err := repo.Delete(context.Background(), 1, 1)
+	require.NoError(t, err)
+	assert.Equal(t, int64(9), mid)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestDecrementManuscriptCount_Allowlist(t *testing.T) {
+	repo, mock := newMockCommentRepo(t)
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
+	require.NoError(t, repo.DecrementManuscriptCount(context.Background(), "comment_count", 9))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestDecrementManuscriptCount_RejectsUnknownField(t *testing.T) {
+	repo, _ := newMockCommentRepo(t)
+	err := repo.DecrementManuscriptCount(context.Background(), "password_hash", 9)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "unsupported manuscript count field")
 }
 
 func TestIncrementReplyCount(t *testing.T) {

@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	pb "mybilibili/pkg/pb"
 )
 
 // ==================== 纯函数：parseMentionNames / truncateRunes ====================
@@ -405,8 +406,8 @@ func TestListRepliesByComment_QueryError(t *testing.T) {
 
 func TestDeleteReply_Error(t *testing.T) {
 	svc, mock := newCommentSvc(t)
-	mock.ExpectExec(`UPDATE replies SET status = 'REMOVED'`).WillReturnError(sql.ErrConnDone)
-	err := svc.Repo().DeleteReply(context.Background(), 9, 1)
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).WillReturnError(sql.ErrConnDone)
+	_, err := svc.Repo().DeleteReply(context.Background(), 9, 1)
 	assert.Error(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -519,7 +520,7 @@ func TestHandleList_QueryError(t *testing.T) {
 
 func TestHandleByPath_DELETE_Error(t *testing.T) {
 	h, _, repoMock := newCreatorHandler(t)
-	repoMock.ExpectExec(`DELETE FROM comments WHERE id = \$1 AND manuscript_id IN`).WillReturnError(sql.ErrConnDone)
+	repoMock.ExpectQuery(`DELETE FROM comments`).WillReturnError(sql.ErrConnDone)
 	req := httptest.NewRequest("DELETE", "/api/v1/creator/comments/123", nil)
 	req.Header.Set("X-User-Id", "10")
 	w := httptest.NewRecorder()
@@ -549,7 +550,7 @@ func TestHandleByPath_POST_Success(t *testing.T) {
 
 func TestHandleDeleteReply_Error(t *testing.T) {
 	h, _, repoMock := newCreatorHandler(t)
-	repoMock.ExpectExec(`DELETE FROM replies WHERE id = \$1 AND comment_id IN`).WillReturnError(sql.ErrConnDone)
+	repoMock.ExpectQuery(`DELETE FROM replies`).WillReturnError(sql.ErrConnDone)
 	req := httptest.NewRequest("DELETE", "/api/v1/creator/comments/reply/456", nil)
 	req.Header.Set("X-User-Id", "10")
 	w := httptest.NewRecorder()
@@ -678,8 +679,8 @@ func TestListByManuscript_ScanError(t *testing.T) {
 
 func TestDelete_ExecError(t *testing.T) {
 	svc, mock := newCommentSvc(t)
-	mock.ExpectExec(`UPDATE comments SET status = 1`).WillReturnError(sql.ErrConnDone)
-	err := svc.Repo().Delete(context.Background(), 9, 1)
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).WillReturnError(sql.ErrConnDone)
+	_, err := svc.Repo().Delete(context.Background(), 9, 1)
 	assert.Error(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

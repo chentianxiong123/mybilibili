@@ -66,7 +66,7 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 			list = append(list, map[string]interface{}{
 				"id": id, "manuscript_id": msID, "user_id": userID, "content": content,
 				"like_count": likeCount, "reply_count": replyCount, "status": st,
-				"created_at": createdAt.Format("2006-01-02T15:04:05Z"),
+				"created_at": createdAt.UTC().Format(time.RFC3339),
 			})
 		}
 		var total int64
@@ -97,7 +97,7 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"id": id, "manuscript_id": msID, "user_id": userID, "content": content,
 			"like_count": likeCount, "reply_count": replyCount, "status": st,
-			"created_at": createdAt.Format("2006-01-02T15:04:05Z"),
+			"created_at": createdAt.UTC().Format(time.RFC3339),
 		})
 	case len(parts) >= 2 && parts[1] == "status" && r.Method == "PUT":
 		id, _ := strconv.ParseInt(parts[0], 10, 64)
@@ -108,11 +108,38 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 		h.exec(w, r, `UPDATE comments SET status=$1, updated_at=NOW() WHERE id=$2`, req.Status, id)
 	case len(parts) >= 2 && parts[1] == "delete" && r.Method == "DELETE":
 		id, _ := strconv.ParseInt(parts[0], 10, 64)
-		h.exec(w, r, `DELETE FROM comments WHERE id=$1`, id)
+		h.deleteCommentByID(w, r, id, true)
 	case len(parts) >= 1 && r.Method == "DELETE":
 		id, _ := strconv.ParseInt(parts[0], 10, 64)
-		h.exec(w, r, `UPDATE comments SET status=1, updated_at=NOW() WHERE id=$1`, id)
+		h.deleteCommentByID(w, r, id, false)
 	}
+}
+
+// deleteCommentByID 管理员删除评论：hard=true 物理删除，否则软删除为 -1。
+// 两者都只对此前为 NORMAL 的评论生效并回退稿件评论数，避免与"待审核"(1)混淆。
+func (h *AdminHandler) deleteCommentByID(w http.ResponseWriter, r *http.Request, id int64, hard bool) {
+	query := `UPDATE comments SET status = -1, updated_at = NOW()
+	          WHERE id = $1 AND status = 0
+	          RETURNING manuscript_id`
+	if hard {
+		query = `DELETE FROM comments
+		         WHERE id = $1 AND status = 0
+		         RETURNING manuscript_id`
+	}
+	var manuscriptID int64
+	if err := h.db.QueryRowContext(r.Context(), query, id).Scan(&manuscriptID); err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "comment not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if err := decrementManuscriptCommentCount(r.Context(), h.db, manuscriptID); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Write([]byte(`{"status":"ok"}`))
 }
 
 func (h *AdminHandler) exec(w http.ResponseWriter, r *http.Request, query string, args ...interface{}) {

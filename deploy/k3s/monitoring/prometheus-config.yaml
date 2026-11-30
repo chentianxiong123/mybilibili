@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: mybilibili
+  labels:
+    app: prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+      scrape_timeout: 10s
+
+    rule_files:
+      - /etc/prometheus/rules/*.yaml
+
+    # 静态配置：各业务 Service 的 /metrics 端点（集群内 DNS 名称）。
+    # 探针目标均为各服务 HTTP port，路径 /metrics。
+    scrape_configs:
+      - job_name: mybilibili-services
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - core:8080
+              - search:8084
+              - msg-danmaku:8086
+              - live:8087
+              - ai:8088
+              - studio:8089
+              - bili:8091
+        relabel_configs:
+          # 用 Service DNS 名作为 instance 标签的一部分，便于告警定位。
+          - source_labels: [__address__]
+            target_label: instance
+            regex: '([^:]+):\d+'
+            replacement: '${1}'
+
+      # Prometheus 自身指标。
+      - job_name: prometheus
+        static_configs:
+          - targets: ['localhost:9090']
+
+      # Pod 重启告警的数据源（kube-state-metrics 部署在本目录 exporters.yaml）。
+      - job_name: kube-state-metrics
+        static_configs:
+          - targets: ['kube-state-metrics:8080']
+
+      # DB 连接耗尽告警的数据源（postgres_exporter）。
+      - job_name: postgres-exporter
+        static_configs:
+          - targets: ['postgres-exporter:9187']

@@ -1,8 +1,17 @@
 import axios from 'axios'
 import { clearAuthSession } from '~/utils/auth'
+import { resetAuthState } from '@/utils/authState'
 import { ElMessage } from 'element-plus'
 import type { AxiosRequestConfig, AxiosResponse } from 'axios'
 import { useAppStore } from '@/stores/app'
+
+/**
+ * 旧 teriteri 风格接口统一走 Nuxt 内部代理 /__api_proxy。
+ * 不能用 /api：生产 ingress 把 PathPrefix(`/api/`) 直连 core（priority 5），
+ * 请求根本到不了 server/api/[...path].ts 的 PATH_MAP，必然 404。
+ * /__api_proxy/* 落到默认 web 路由，由 server/routes/__api_proxy/[...path].ts 改写转发。
+ */
+export const LEGACY_API_BASE_URL = '/__api_proxy'
 
 function getStore() {
   try {
@@ -372,20 +381,24 @@ function adaptResponse(originalUrl: string, data: any) {
 
 function handleAuthFailure(err: any) {
   const store = getStore()
-  if (err.response && err.response.headers && err.response.headers.message === 'not login') {
-    if (store) {
-      store.initData()
-      if (store.ws) {
-        store.ws.close()
-        store.setWebSocket(null)
-      }
-    }
-    if (typeof window !== 'undefined') clearAuthSession()
-    ElMessage.error('请登录后查看')
-  } else {
-    ElMessage.error('操作失败，请稍后重试')
+  const is401 = Boolean(err?.response && (err.response.status === 401 || (err.response.headers && err.response.headers.message === 'not login')))
+  if (is401) {
+    // 登录后各副本必须一起失效：hasAuthSession() 是权威来源，
+    // Pinia store（含 persist 的 userStore）只是派生状态。
+    clearAllAuthState()
+    ElMessage.error('登录已过期，请重新登录')
+    if (store) store.isLoading = false
+    return
   }
+  ElMessage.error('操作失败，请稍后重试')
   if (store) store.isLoading = false
+}
+
+/** 401 时同时清可读凭证、cookie 展示信息和所有 Pinia 登录态副本（含持久化）。 */
+function clearAllAuthState() {
+  if (typeof window === 'undefined') return
+  clearAuthSession()
+  resetAuthState()
 }
 
 export interface RequestConfig extends AxiosRequestConfig {
@@ -394,7 +407,7 @@ export interface RequestConfig extends AxiosRequestConfig {
 
 export function get<T = any>(url: string, config?: RequestConfig): Promise<AxiosResponse<T>> {
   const instance = axios.create({
-    baseURL: '/api',
+    baseURL: LEGACY_API_BASE_URL,
     timeout: 30000,
     withCredentials: true
   })
@@ -412,6 +425,8 @@ export function get<T = any>(url: string, config?: RequestConfig): Promise<Axios
       // 未登录(401)：与 client.ts 一致，仅读接口优雅降级为空数据，避免 Uncaught (in promise)
       const isRead = (err.config && err.config.method || 'get').toLowerCase() === 'get'
       if (err.response && err.response.status === 401 && isRead) {
+        // 读接口优雅降级为空数据，但会话状态仍要清，否则刷新后出现"已登录"幻觉
+        clearAllAuthState()
         return Promise.resolve({ ...err.response, data: { code: 401, data: [], message: '请先登录' } })
       }
       console.error(err)
@@ -438,7 +453,7 @@ export function get<T = any>(url: string, config?: RequestConfig): Promise<Axios
 
 export function post<T = any>(url: string, data?: any, headers?: any): Promise<AxiosResponse<T>> {
   const instance = axios.create({
-    baseURL: '/api',
+    baseURL: LEGACY_API_BASE_URL,
     timeout: 30000,
     withCredentials: true
   })
@@ -465,7 +480,7 @@ export function post<T = any>(url: string, data?: any, headers?: any): Promise<A
 
 export function del<T = any>(url: string, config?: RequestConfig): Promise<AxiosResponse<T>> {
   const instance = axios.create({
-    baseURL: '/api',
+    baseURL: LEGACY_API_BASE_URL,
     timeout: 30000,
     withCredentials: true
   })
@@ -492,7 +507,7 @@ export function del<T = any>(url: string, config?: RequestConfig): Promise<Axios
 
 export function put<T = any>(url: string, data?: any, headers?: any): Promise<AxiosResponse<T>> {
   const instance = axios.create({
-    baseURL: '/api',
+    baseURL: LEGACY_API_BASE_URL,
     timeout: 30000,
     withCredentials: true
   })
@@ -521,7 +536,7 @@ export function put<T = any>(url: string, data?: any, headers?: any): Promise<Ax
 // 与 post/del 相同的错误处理，但把响应 body 原样返回（不包一层 adapt）
 export function request<T = any>(config: RequestConfig & { method?: string; data?: any }): Promise<AxiosResponse<T>> {
   const instance = axios.create({
-    baseURL: '/api',
+    baseURL: LEGACY_API_BASE_URL,
     timeout: 30000,
     withCredentials: true
   })

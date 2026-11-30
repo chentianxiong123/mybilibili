@@ -2,11 +2,14 @@ package social
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"mybilibili/pkg/pb"
 )
@@ -198,11 +201,15 @@ func TestInteractionService_CoinManuscript_Success(t *testing.T) {
 	svc, mock := newInteractionSvc(t)
 	ctx := context.Background()
 
-	mock.ExpectQuery(`SELECT coin_count FROM users`).WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(5))
+	// 原子投币：事务内先条件扣减 + RETURNING，再写互动与计数。
+	mock.ExpectBegin()
+	mock.ExpectQuery(`UPDATE users SET coin_count = coin_count - \$1 WHERE id = \$2 AND coin_count >= \$1 RETURNING coin_count`).
+		WithArgs(int64(1), int64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(4))
 	mock.ExpectExec(`INSERT INTO user_interactions`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE manuscripts SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 	mock.ExpectExec(`INSERT INTO manuscript_daily_metrics`).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`UPDATE users SET coin_count = coin_count - 1`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	resp, err := svc.CoinManuscript(ctx, &pb.CoinManuscriptRequest{UserId: 1, ManuscriptId: 9})
 	require.NoError(t, err)
@@ -212,7 +219,11 @@ func TestInteractionService_CoinManuscript_Success(t *testing.T) {
 
 func TestInteractionService_CoinManuscript_Insufficient(t *testing.T) {
 	svc, mock := newInteractionSvc(t)
-	mock.ExpectQuery(`SELECT coin_count FROM users`).WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(0))
+	// 原子条件扣减：余额不足 → UPDATE ... RETURNING 无行。
+	mock.ExpectBegin()
+	mock.ExpectQuery(`UPDATE users SET coin_count = coin_count - \$1 WHERE id = \$2 AND coin_count >= \$1 RETURNING coin_count`).
+		WillReturnError(sql.ErrNoRows)
+	mock.ExpectRollback()
 
 	_, err := svc.CoinManuscript(context.Background(), &pb.CoinManuscriptRequest{UserId: 1, ManuscriptId: 9})
 	assert.Error(t, err)
@@ -279,8 +290,10 @@ func TestInteractionService_GetInteractionStatus(t *testing.T) {
 func TestInteractionService_FollowUser_WithoutFollowService(t *testing.T) {
 	svc, mock := newInteractionSvc(t)
 	resp, err := svc.FollowUser(context.Background(), &pb.FollowUserRequest{UserId: 1, TargetUserId: 2})
-	require.NoError(t, err)
-	assert.True(t, resp.Following)
+	// 没有 followSvc 时不能伪造成功：应当返回错误，且没有任何 DB 副作用。
+	require.Error(t, err)
+	assert.Nil(t, resp)
+	assert.Equal(t, codes.Internal, status.Code(err))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -331,5 +344,32 @@ func TestInteractionService_WatchHistory(t *testing.T) {
 	mock.ExpectExec(`DELETE FROM watch_history`).WithArgs(int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
 	_, err = svc.ClearWatchHistory(ctx, &pb.ClearWatchHistoryRequest{UserId: 1})
 	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+// TestInteractionService_CoinManuscript_MultipleCoins 回归：请求投 2 币必须真实扣 2 币，
+// 计数也加 2（此前只校验 2 币余额，实际恒扣 1 币）。
+func TestInteractionService_CoinManuscript_MultipleCoins(t *testing.T) {
+	svc, mock := newInteractionSvc(t)
+	mock.ExpectBegin()
+	// 关键断言：扣减参数必须是请求的 2 币
+	mock.ExpectQuery(`UPDATE users SET coin_count`).
+		WithArgs(int64(2), int64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(3))
+	mock.ExpectExec(`INSERT INTO user_interactions`).
+		WithArgs(int64(1), int64(9), int64(2)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	// 稿件计数也必须 +2
+	mock.ExpectExec(`UPDATE manuscripts SET coin_count`).
+		WithArgs(int64(2), int64(9)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	mock.ExpectExec(`INSERT INTO manuscript_daily_metrics`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	resp, err := svc.CoinManuscript(context.Background(),
+		&pb.CoinManuscriptRequest{UserId: 1, ManuscriptId: 9, CoinCount: 2})
+	require.NoError(t, err)
+	assert.True(t, resp.Success)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

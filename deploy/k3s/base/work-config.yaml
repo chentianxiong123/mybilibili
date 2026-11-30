@@ -1,0 +1,11 @@
+# 业务 Deployment 的转码池配置文件（与 services/work/configs/transcoders.yaml 同源）。
+# 初始为空池；运维可修改本 ConfigMap 预置节点，或通过 work 的 admin API
+# （:8090 /api/v1/admin/transcoders）在运行时注册节点。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: work-config
+  namespace: mybilibili
+data:
+  transcoders.yaml: |
+    nodes: []

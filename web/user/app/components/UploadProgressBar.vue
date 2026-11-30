@@ -63,7 +63,10 @@ const handleCancelUpload = async () => {
     )
     emit('cancel')
     ElMessage.info('上传已取消')
-  } catch {}
+  } catch (e) {
+    // 用户点"继续上传"也会走到这里，保留日志便于区分取消和真实错误
+    console.warn('取消上传流程结束:', e)
+  }
 }
 </script>
 

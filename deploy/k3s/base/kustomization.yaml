@@ -6,42 +6,39 @@ resources:
   - namespace.yaml
   - infra.yaml
   - srs.yaml
-  - secret.yaml
   - pg-entrypoint.yaml
+  - work-config.yaml
+  - networkpolicy.yaml
   - backend.yaml
   - pdb.yaml
   - frontend.yaml
   - pvc.yaml
   - service.yaml
   - ingress.yaml
+  # Secret 刻意不在 resources 中：凭据由运维用 kubectl create secret 创建，
+  # apply -k 绝不覆盖真实凭证。所需 key 见 secret.example.yaml + ../README.md。
+  # Traefik 及其 CRD 由 overlays/prod 单独聚合（base 的 namespace transformer
+  # 会把 kube-system 重写成 mybilibili，故不能放进 base resources）。
 
-# 配置统一来自 deploy/config/*.env（与 docker compose 同源）
-# common.env = 两机一致；prod.env = 部署机差异（Service 名 + 部署机 IP）
+# 非敏感配置统一来自 base/config/*.env（与 docker compose 同源）
+# common.env = 两机一致；prod.env = 部署机差异（Service 名 + 安全/CORS/OTEL/LLM）
 configMapGenerator:
   - name: mybilibili-config
     envs:
       - config/common.env
       - config/prod.env
 
-# ===== 生产镜像版本(唯一修改点：升级时改 digest 或改用 sha tag) =====
+# 基础设施镜像：用不可变 digest 锁定（这些镜像在 GHCR 只有 latest / 5 / 7-alpine
+# 这类可变 tag，latest + IfNotPresent 会缓存旧层），不再依赖可变 tag。
+# 业务镜像的 git-sha pin 在 overlays/prod/kustomization.yaml 的 images.newTag。
 images:
-  - name: ghcr.io/chentianxiong123/mybilibili/admin
-    digest: sha256:7128092289487ea9d716cc4f7f1da37ea231dfb70d06ec46341451ce00a96f0a
-  - name: ghcr.io/chentianxiong123/mybilibili/ai
-    digest: sha256:703426b82972c80611286f5853fcf73201a3043d5495733953b16e3d63c214c5
-  - name: ghcr.io/chentianxiong123/mybilibili/bili
-    digest: sha256:4ddc241e4520b270d9c31fea6f0f736755d4d03f66d2e03c36617bd191c6393b
-  - name: ghcr.io/chentianxiong123/mybilibili/core
-    digest: sha256:77fe330f97c421fb3a849d720d1a34ba8876e82ef578cd710c398600625c608b
-  - name: ghcr.io/chentianxiong123/mybilibili/live
-    digest: sha256:ad82331a6cc5b2b7c50a1476f6c564adbfce143de8c8d32989fc472ae37d961d
-  - name: ghcr.io/chentianxiong123/mybilibili/msg-danmaku
-    digest: sha256:65d55b5797bc42830b320b4917164358a3ce3adcdc867bafa670bc3491d2f812
-  - name: ghcr.io/chentianxiong123/mybilibili/search
-    digest: sha256:c4130720f916e5a023c44cf866416634d64002b48100ce7e0a8fc4f8fb0fc925
-  - name: ghcr.io/chentianxiong123/mybilibili/studio
-    digest: sha256:70bf11cb8b10d4934841acfc92a19aa6853ba53accc400639434472fe2b22370
-  - name: ghcr.io/chentianxiong123/mybilibili/web
-    digest: sha256:51b843a516cd866b2ca9a85bbf1bc790c3b3454586b64c4e23275a72af768471
-  - name: ghcr.io/chentianxiong123/mybilibili/work
-    digest: sha256:76275a9ee58df27006c55d35b2fc6cd3f04d4364edf9ddb52e0fad85b3c97810
+  - name: ghcr.io/chentianxiong123/pg16-zhparser
+    digest: sha256:231d94835f1a6b68a3236fa13dd128fbfa089c0ad509a59105f352cd4f34fbbc
+  - name: ghcr.io/chentianxiong123/minio
+    digest: sha256:a9fed8ca84d0c15a13ed48f9e5d869a95de8a55d1af122442145c717f032ea8a
+  - name: ghcr.io/chentianxiong123/nats
+    digest: sha256:c22ae6b3320940bcec01b28a003815bf6eccd368725d6c6164e2692368c15233
+  - name: ghcr.io/chentianxiong123/redis
+    digest: sha256:f599ff96b91d35035d7648b65a7264f2e6913edde0976b2b6fb56c6e7a17d317
+  - name: ghcr.io/chentianxiong123/srs
+    digest: sha256:9ab006239792cee1773288322fc85ada070ee0953dfe5835f37e41737f04b466

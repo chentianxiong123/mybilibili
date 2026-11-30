@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"mybilibili/pkg/auth"
+	"mybilibili/pkg/observability"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -537,4 +539,20 @@ func TestSSEInvalidIDViaMux(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+// 注入带失败依赖的 health handler 后，/api/v1/health 应返回 503 + degraded。
+func TestHealthWithFailingDependency(t *testing.T) {
+	h := NewHTTPHandler()
+	h.SetHealthHandler(observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+		"db": func(ctx context.Context) error { return errors.New("db unreachable") },
+	}, 0))
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/health", nil))
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	assert.Contains(t, rec.Body.String(), "degraded")
+	assert.Contains(t, rec.Body.String(), "db")
 }

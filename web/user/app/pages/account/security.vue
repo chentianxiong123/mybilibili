@@ -6,9 +6,16 @@
         </div>
         <div class="info-wrap">
             <div class="form-item password-input">
-                <label class="form-item__label">旧密码:</label>
+                <label class="form-item__label">邮箱:</label>
                 <div class="form-item__content">
-                    <el-input type="password" show-password placeholder="输入旧密码" v-model="password" maxlength="50" />
+                    <el-input type="text" placeholder="注册邮箱" v-model="email" maxlength="100" />
+                    <span class="code-btn" :class="{'enable': email !== '' && !sendingCode}" @click="sendCode">发送验证码</span>
+                </div>
+            </div>
+            <div class="form-item password-input">
+                <label class="form-item__label">验证码:</label>
+                <div class="form-item__content">
+                    <el-input type="text" placeholder="邮箱验证码" v-model="code" maxlength="20" />
                 </div>
             </div>
             <div class="form-item password-input">
@@ -40,47 +47,84 @@
 
 <script lang="ts">
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { EMAIL_CODE_ROUTE, PASSWORD_RESET_ROUTE, passwordFormError } from '@/api/accountRoutes';
 
 export default {
     name: "AccountSecurity",
     data() {
         return {
-            password: "",
+            email: "",
+            code: "",
             newPassword: "",
             confirmPassword: "",
             isLoading: false,
+            sendingCode: false,
         }
     },
     computed: {
         enable() {
-            return this.password !== "" && this.newPassword !== "" && this.confirmPassword !== "";
+            return this.email !== "" && this.code !== "" && this.newPassword !== "" && this.confirmPassword !== "";
         }
     },
     methods: {
+        async sendCode() {
+            if (!this.email || this.sendingCode) {
+                ElMessage.warning("请先填写邮箱");
+                return;
+            }
+            this.sendingCode = true;
+            try {
+                const res = await this.$post(EMAIL_CODE_ROUTE, { email: this.email });
+                if (res && res.data && res.data.code === 200) {
+                    ElMessage.success("验证码已发送，请查收邮件");
+                } else {
+                    ElMessage.error((res && res.data && res.data.message) || "验证码发送失败，请稍后重试");
+                }
+            } catch (e) {
+                console.warn('发送邮箱验证码失败:', e);
+                ElMessage.error("验证码发送失败，请稍后重试");
+            } finally {
+                this.sendingCode = false;
+            }
+        },
+
         async submit() {
             if (!this.enable || this.isLoading) return;
-            if (this.newPassword !== this.confirmPassword) {
-                ElMessage.warning("两次输入的新密码不一致")
+            // 两次密码不一致（或字段缺失）必须阻断提交（此前只提示不 return，仍然发了请求）
+            const formError = passwordFormError({
+                email: this.email,
+                code: this.code,
+                newPassword: this.newPassword,
+                confirmPassword: this.confirmPassword,
+            });
+            if (formError) {
+                ElMessage.warning(formError)
+                return;
             }
             this.isLoading = true;
-            const formData = new FormData();
-            formData.append("pw", this.password);
-            formData.append("npw", this.newPassword);
-            const res = await this.$post("/user/password/update", formData);
-            if (!res.data) {
+            try {
+                // 后端没有 /user/password/update；真实路由是邮箱验证码重置
+                const res = await this.$post(PASSWORD_RESET_ROUTE, {
+                    email: this.email,
+                    code: this.code,
+                    newPassword: this.newPassword,
+                });
+                if (!res || !res.data || res.data.code !== 200) {
+                    ElMessage.error((res && res.data && res.data.message) || "密码重置失败，请检查验证码");
+                    return;
+                }
+                ElMessageBox.alert('你需要重新登录', '密码重置成功', {
+                    confirmButtonText: '确认',
+                    callback: () => {
+                        this.$store.dispatch("logout");
+                    },
+                })
+            } catch (e) {
+                console.warn('重置密码失败:', e);
+                ElMessage.error("密码重置失败，请稍后重试");
+            } finally {
                 this.isLoading = false;
-                return;
             }
-            if (res.data.code !== 200) {
-                this.isLoading = false;
-                return;
-            }
-            ElMessageBox.alert('你需要重新登录', '密码重置成功', {
-                confirmButtonText: '确认',
-                callback: () => {
-                    this.$store.dispatch("logout");
-                },
-            })
         },
 
         noPage() {
@@ -151,6 +195,17 @@ export default {
 .el-input {
     position: relative;
     font-size: 14px;
+}
+
+.code-btn {
+    font-size: 12px;
+    color: #99a2aa;
+    cursor: default;
+}
+
+.code-btn.enable {
+    color: #00a1d6;
+    cursor: pointer;
 }
 
 .password-input .el-input {

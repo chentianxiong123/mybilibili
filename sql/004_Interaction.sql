@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS follows (
     UNIQUE(follower_id, following_id)
 );
 
-CREATE INDEX idx_follows_follower ON follows(follower_id);
-CREATE INDEX idx_follows_following ON follows(following_id);
+CREATE INDEX IF NOT EXISTS idx_follows_follower ON follows(follower_id);
+CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id);
 
 CREATE TABLE IF NOT EXISTS watch_history (
     id BIGSERIAL PRIMARY KEY,
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS watch_history (
     UNIQUE(user_id, manuscript_id)
 );
 
-CREATE INDEX idx_watch_history_user ON watch_history(user_id, watched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_watch_history_user ON watch_history(user_id, watched_at DESC);
 
 CREATE TABLE IF NOT EXISTS favorite_folders (
     id BIGSERIAL PRIMARY KEY,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS favorite_folders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_favorite_folders_user ON favorite_folders(user_id);
+CREATE INDEX IF NOT EXISTS idx_favorite_folders_user ON favorite_folders(user_id);
 
 CREATE TABLE IF NOT EXISTS favorite_folder_videos (
     id BIGSERIAL PRIMARY KEY,
@@ -38,5 +38,5 @@ CREATE TABLE IF NOT EXISTS favorite_folder_videos (
     UNIQUE(folder_id, manuscript_id)
 );
 
-CREATE INDEX idx_fav_folder_videos_folder ON favorite_folder_videos(folder_id);
-CREATE INDEX idx_fav_folder_videos_manuscript ON favorite_folder_videos(manuscript_id);
+CREATE INDEX IF NOT EXISTS idx_fav_folder_videos_folder ON favorite_folder_videos(folder_id);
+CREATE INDEX IF NOT EXISTS idx_fav_folder_videos_manuscript ON favorite_folder_videos(manuscript_id);

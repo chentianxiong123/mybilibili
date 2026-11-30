@@ -230,7 +230,7 @@ func (h *MessageHTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) 
 	}
 	h.notif.Send(req.ReceiverID, &NotificationEvent{
 		Type: "message", Content: req.Content, FromUID: userID,
-		CreatedAt: msg.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt: msg.CreatedAt.UTC().Format(time.RFC3339),
 	})
 	h.pushUnread(r.Context(), req.ReceiverID)
 	if h.cache != nil {
@@ -725,7 +725,7 @@ func (h *MessageHTTPHandler) handleAdminBroadcast(w http.ResponseWriter, r *http
 			continue
 		}
 		sent++
-		h.notif.Send(uid, &NotificationEvent{Type: "system", Content: req.Content, CreatedAt: msg.CreatedAt.Format("2006-01-02T15:04:05Z")})
+		h.notif.Send(uid, &NotificationEvent{Type: "system", Content: req.Content, CreatedAt: msg.CreatedAt.UTC().Format(time.RFC3339)})
 		h.pushUnread(r.Context(), uid)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"status": "broadcast_sent", "sent": sent, "failed": failed})

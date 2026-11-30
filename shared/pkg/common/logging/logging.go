@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Options 日志初始化选项。
@@ -138,7 +139,10 @@ func parseLevel(s string) slog.Level {
 }
 
 // rotator 按大小轮转文件: <name>.log -> <name>.log.1 -> ... -> <name>.log.N。
+// mu 保护 Write 与 rotate：多 goroutine 并发写日志时，轮转过程（关闭旧文件、
+// 重命名、打开新文件）必须与其他写入互斥，否则会写已关闭的 fd 或丢失日志。
 type rotator struct {
+	mu    sync.Mutex
 	f     *os.File
 	path  string
 	max   int64
@@ -146,13 +150,23 @@ type rotator struct {
 }
 
 func (r *rotator) Write(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if st, err := r.f.Stat(); err == nil && st.Size()+int64(len(p)) > r.max {
-		r.rotate()
+		r.rotateLocked()
 	}
 	return r.f.Write(p)
 }
 
+// rotate 供测试/外部显式轮转使用，同样受 mu 保护。
 func (r *rotator) rotate() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rotateLocked()
+}
+
+// rotateLocked 要求调用方持有 r.mu。
+func (r *rotator) rotateLocked() {
 	for i := r.count; i >= 1; i-- {
 		src := r.path
 		if i > 1 {

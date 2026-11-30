@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"mybilibili/pkg/abstraction"
+	pb "mybilibili/pkg/pb"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"mybilibili/pkg/abstraction"
-	pb "mybilibili/pkg/pb"
 )
 
 func newCommentSvc(t *testing.T) (*CommentService, sqlmock.Sqlmock) {
@@ -227,7 +228,7 @@ func TestAddComment_CreateError(t *testing.T) {
 
 func TestDeleteComment_NotFound(t *testing.T) {
 	svc, mock := newCommentSvc(t)
-	mock.ExpectExec(`UPDATE comments SET status = 1`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).WillReturnError(sql.ErrNoRows)
 
 	_, err := svc.DeleteComment(context.Background(), &pb.DeleteCommentRequest{Id: 1, UserId: 1})
 	assert.Error(t, err)
@@ -236,9 +237,24 @@ func TestDeleteComment_NotFound(t *testing.T) {
 
 func TestDeleteComment_Success(t *testing.T) {
 	svc, mock := newCommentSvc(t)
-	mock.ExpectExec(`UPDATE comments SET status = 1`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	_, err := svc.DeleteComment(context.Background(), &pb.DeleteCommentRequest{Id: 1, UserId: 1})
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestDeleteReply_SuccessRollsBackCount(t *testing.T) {
+	svc, mock := newCommentSvc(t)
+	mock.ExpectQuery(`UPDATE replies r SET status = 'REMOVED'`).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	_, err := svc.DeleteReply(context.Background(), &pb.DeleteReplyRequest{Id: 2, UserId: 1})
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

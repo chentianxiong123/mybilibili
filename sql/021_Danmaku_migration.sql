@@ -1,3 +1,20 @@
+-- 一次性种子数据：按自然键建唯一索引（存量无重复时），配合下方 ON CONFLICT DO NOTHING，
+-- 让本脚本重跑不会重复插入弹幕。
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM (
+            SELECT video_id, manuscript_id, user_id, content, time, color, mode, created_at
+            FROM danmaku
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8 HAVING COUNT(*) > 1
+        ) d
+    ) THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_danmaku_seed_dedupe
+            ON danmaku (video_id, manuscript_id, user_id, content, time, color, mode, created_at);
+    END IF;
+END
+$$;
+
 INSERT INTO danmaku (video_id, manuscript_id, user_id, content, time, color, mode, created_at) VALUES
 (31, 14, 4, '你好', 0, '#ffffff', 0, '2026-03-18T06:40:36.562Z'),
 (25, 10, 4, '小龙虾', 0, '#ffffff', 0, '2026-03-20T03:45:24.479Z'),
@@ -10,4 +27,5 @@ INSERT INTO danmaku (video_id, manuscript_id, user_id, content, time, color, mod
 (36, 29, 4, '乒乓球', 23.073065, '#ffffff', 0, '2026-05-08T15:24:27.633Z'),
 (34, 27, 5, 'basketball', 8.52862, '#ffffff', 0, '2026-05-09T11:53:19.826Z'),
 (34, 27, 5, '一段式投篮', 38.903784, '#A0EE00', 0, '2026-05-09T11:53:50.861Z'),
-(25, 10, 4, '你好', 2.217859, '#ffffff', 0, '2026-05-10T01:30:37.023Z');
+(25, 10, 4, '你好', 2.217859, '#ffffff', 0, '2026-05-10T01:30:37.023Z')
+ON CONFLICT DO NOTHING;

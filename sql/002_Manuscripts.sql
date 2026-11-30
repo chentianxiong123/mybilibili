@@ -1,4 +1,4 @@
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(50) NOT NULL,
     icon TEXT NOT NULL DEFAULT '',
@@ -7,7 +7,7 @@ CREATE TABLE categories (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE manuscripts (
+CREATE TABLE IF NOT EXISTS manuscripts (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(100) NOT NULL,
     description TEXT NOT NULL DEFAULT '',
@@ -32,12 +32,12 @@ CREATE TABLE manuscripts (
     duration_seconds INT NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_manuscripts_user_id ON manuscripts(user_id);
-CREATE INDEX idx_manuscripts_category_id ON manuscripts(category_id);
-CREATE INDEX idx_manuscripts_status ON manuscripts(status);
-CREATE INDEX idx_manuscripts_upload_time ON manuscripts(upload_time DESC);
+CREATE INDEX IF NOT EXISTS idx_manuscripts_user_id ON manuscripts(user_id);
+CREATE INDEX IF NOT EXISTS idx_manuscripts_category_id ON manuscripts(category_id);
+CREATE INDEX IF NOT EXISTS idx_manuscripts_status ON manuscripts(status);
+CREATE INDEX IF NOT EXISTS idx_manuscripts_upload_time ON manuscripts(upload_time DESC);
 
-CREATE TABLE videos (
+CREATE TABLE IF NOT EXISTS videos (
     id BIGSERIAL PRIMARY KEY,
     manuscript_id BIGINT NOT NULL REFERENCES manuscripts(id) ON DELETE CASCADE,
     video_order INT NOT NULL DEFAULT 0,
@@ -58,21 +58,24 @@ CREATE TABLE videos (
     duration_seconds INT NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_videos_manuscript_id ON videos(manuscript_id);
-CREATE INDEX idx_videos_upload_time ON videos(upload_time DESC);
+CREATE INDEX IF NOT EXISTS idx_videos_manuscript_id ON videos(manuscript_id);
+CREATE INDEX IF NOT EXISTS idx_videos_upload_time ON videos(upload_time DESC);
 
-CREATE TABLE tags (
+CREATE TABLE IF NOT EXISTS tags (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(30) UNIQUE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE video_tags (
+CREATE TABLE IF NOT EXISTS video_tags (
     video_id BIGINT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
     tag_id BIGINT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
     UNIQUE(video_id, tag_id)
 );
+
+-- 000 转储里的 categories 没有 icon 列；补列后 INSERT 才能在已灌数据的库上执行。
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS icon TEXT NOT NULL DEFAULT '';
 
 INSERT INTO categories (id, name, icon, sort_order) VALUES
     (1, '人工智能', '', 1),
@@ -88,7 +91,7 @@ INSERT INTO categories (id, name, icon, sort_order) VALUES
     (11, '科技', '', 11),
     (12, '政治', '', 12),
     (13, '历史', '', 13),
-    (14, '经济', '', 14);
+    (14, '经济', '', 14) ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS upload_sessions (
     id VARCHAR(32) PRIMARY KEY,
     user_id BIGINT NOT NULL,

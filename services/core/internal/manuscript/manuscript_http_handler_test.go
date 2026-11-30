@@ -11,13 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"mybilibili/core/internal/comment"
 	"mybilibili/core/internal/social"
 	"mybilibili/core/internal/user"
 	pb "mybilibili/pkg/pb"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func newHTTPHandler(t *testing.T) (*ManuscriptHTTPHandler, sqlmock.Sqlmock) {
@@ -240,7 +241,7 @@ func TestHTTPHandler_Hot(t *testing.T) {
 	h, mock := newHTTPHandler(t)
 	now := time.Now()
 
-	mock.ExpectQuery(`WITH _seed AS .+ SELECT .+ FROM manuscripts`).
+	mock.ExpectQuery(`SELECT .+ FROM manuscripts m`).
 		WillReturnRows(sqlmock.NewRows(manuscriptColsWithExposure).
 			AddRow(1, "t", "d", "c.jpg", int64(10), int64(1),
 				int64(100), int64(0), int64(0), int64(0), int64(0),
@@ -876,11 +877,14 @@ func TestHTTPHandler_Like_MethodNotAllowed(t *testing.T) {
 func TestHTTPHandler_Coin(t *testing.T) {
 	m := newHTTPHandlerWithInteract(t)
 
-	m.interact.ExpectQuery(`SELECT coin_count FROM users WHERE id`).WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(int64(100)))
+	// 原子投币：事务内条件扣减 + RETURNING，再写互动与计数
+	m.interact.ExpectBegin()
+	m.interact.ExpectQuery(`UPDATE users SET coin_count`).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(int64(98)))
 	m.interact.ExpectExec(`INSERT INTO user_interactions`).WillReturnResult(sqlmock.NewResult(0, 1))
 	m.interact.ExpectExec(`UPDATE manuscripts SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
+	m.interact.ExpectCommit()
 	m.interact.ExpectExec(`INSERT INTO manuscript_daily_metrics`).WillReturnResult(sqlmock.NewResult(0, 1))
-	m.interact.ExpectExec(`UPDATE users SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := newReq("POST", "/api/v1/manuscript/1/coin?coinCount=2")
 	w := httptest.NewRecorder()
@@ -1008,11 +1012,14 @@ func TestHTTPHandler_Collect_UnknownMethod(t *testing.T) {
 func TestHTTPHandler_Coin_Body(t *testing.T) {
 	m := newHTTPHandlerWithInteract(t)
 
-	m.interact.ExpectQuery(`SELECT coin_count FROM users WHERE id`).WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(int64(100)))
+	// 原子投币：事务内条件扣减 + RETURNING，再写互动与计数
+	m.interact.ExpectBegin()
+	m.interact.ExpectQuery(`UPDATE users SET coin_count`).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(int64(98)))
 	m.interact.ExpectExec(`INSERT INTO user_interactions`).WillReturnResult(sqlmock.NewResult(0, 1))
 	m.interact.ExpectExec(`UPDATE manuscripts SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
+	m.interact.ExpectCommit()
 	m.interact.ExpectExec(`INSERT INTO manuscript_daily_metrics`).WillReturnResult(sqlmock.NewResult(0, 1))
-	m.interact.ExpectExec(`UPDATE users SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	body := `{"count":3}`
 	req := newReq("POST", "/api/v1/manuscript/1/coin", body)
@@ -1032,11 +1039,14 @@ func TestHTTPHandler_Share_MethodNotAllowed(t *testing.T) {
 func TestHTTPHandler_Coin_CoinCountFromQuery(t *testing.T) {
 	m := newHTTPHandlerWithInteract(t)
 
-	m.interact.ExpectQuery(`SELECT coin_count FROM users WHERE id`).WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(int64(100)))
+	// 原子投币：事务内条件扣减 + RETURNING，再写互动与计数
+	m.interact.ExpectBegin()
+	m.interact.ExpectQuery(`UPDATE users SET coin_count`).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(int64(98)))
 	m.interact.ExpectExec(`INSERT INTO user_interactions`).WillReturnResult(sqlmock.NewResult(0, 1))
 	m.interact.ExpectExec(`UPDATE manuscripts SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
+	m.interact.ExpectCommit()
 	m.interact.ExpectExec(`INSERT INTO manuscript_daily_metrics`).WillReturnResult(sqlmock.NewResult(0, 1))
-	m.interact.ExpectExec(`UPDATE users SET coin_count`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := newReq("POST", "/api/v1/manuscript/1/coin?coinCount=5")
 	w := httptest.NewRecorder()

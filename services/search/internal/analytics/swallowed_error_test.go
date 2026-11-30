@@ -7,17 +7,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-// FINDING C1 (swallowed error): analytics handlers ignore the error returned by
-// the repository (analytics_handler.go:39,50,62,...: `data, _ := h.svc.Overview(...)`).
-// When the backing DB query fails, Overview still returns (zeros, nil), so the
-// handler responds 200 with an all-zero payload instead of 500. This pins that
-// a DB error surfaces as HTTP 200.
-func TestCorrectness_Overview_DBError_Returns200(t *testing.T) {
+// 回归测试：仓库层必须把 DB 错误向上传递，handler 才能把错误转成 HTTP 500，
+// 而不是用一份全零数据伪装成功（原先此处吞掉错误，测试反过来钉死 200）。
+func TestCorrectness_Overview_DBError_Returns500(t *testing.T) {
 	h, mock := newTestHandler(t)
 
-	// First (aggregate) query fails -> repository swallows the error.
+	// 首个（聚合）查询失败 -> 仓库返回错误 -> handler 返回 500。
 	mock.ExpectQuery(`SELECT COALESCE\(SUM\(view_count\)`).WillReturnError(sql.ErrConnDone)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/creator/stats/overview?days=7", nil)
@@ -26,6 +24,6 @@ func TestCorrectness_Overview_DBError_Returns200(t *testing.T) {
 
 	h.handleOverview(rr, req)
 
-	// A correct handler surfaces the DB error as 500. Observed: 200 => swallowed.
-	assert.Equal(t, http.StatusOK, rr.Code, "DB error in Overview must NOT return 200")
+	require.Equal(t, http.StatusInternalServerError, rr.Code, "DB error in Overview must surface as 500")
+	assert.NoError(t, mock.ExpectationsWereMet())
 }

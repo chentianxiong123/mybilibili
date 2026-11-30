@@ -99,18 +99,14 @@ func (s *InteractionService) CoinManuscript(ctx context.Context, req *pb.CoinMan
 	if coins <= 0 {
 		coins = 1
 	}
-	coinCount, err := s.repo.GetUserCoinCount(ctx, req.UserId)
-	if err != nil || coinCount < int64(coins) {
+	// 原子投币：余额扣减 + 互动记录 + 稿件计数在同一事务内完成，
+	// 且按 req.CoinCount 真实扣 N 币（此前只扣 1 币却校验 N 币）。
+	if _, err := s.repo.CoinManuscriptAtomic(ctx, req.UserId, req.ManuscriptId, int(coins)); err != nil {
 		return nil, errors.ErrResourceExhausted("insufficient coins")
 	}
-	_ = s.repo.AddInteraction(ctx, req.UserId, "MANUSCRIPT", "COIN", req.ManuscriptId)
-	_ = s.repo.IncrementManuscriptCount(ctx, "coin_count", req.ManuscriptId)
-	_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "coin_count", 1)
-	s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_COIN", "coin_count", 1)
-	// FINDING-063 修复：检查 DeductCoin 错误（余额不足/扣减失败 → 报错，避免计数已增但币未扣）。
-	if err := s.repo.DeductCoin(ctx, req.UserId); err != nil {
-		return nil, errors.ErrResourceExhausted("insufficient coins")
-	}
+	// 以下为事务外的副作用（指标/分析），失败不影响资金正确性。
+	_ = repository.UpsertDailyMetric(ctx, s.db, req.ManuscriptId, req.UserId, "coin_count", coins)
+	s.publishAnalytics(ctx, req.ManuscriptId, req.UserId, "MANUSCRIPT_COIN", "coin_count", int64(coins))
 	return &pb.CoinManuscriptResponse{Success: true}, nil
 }
 
@@ -157,8 +153,13 @@ func (s *InteractionService) GetInteractionStatus(ctx context.Context, req *pb.G
 }
 
 func (s *InteractionService) FollowUser(ctx context.Context, req *pb.FollowUserRequest) (*pb.FollowUserResponse, error) {
-	if s.followSvc != nil {
-		_ = s.followSvc.Follow(ctx, req.UserId, req.TargetUserId)
+	if s.followSvc == nil {
+		// 没有可用的关注服务时不能伪造 Following=true：零副作用却报成功
+		// 会让调用方误以为关注已落库。明确返回错误，由上层决定降级展示。
+		return nil, errors.ErrInternal("follow service unavailable")
+	}
+	if err := s.followSvc.Follow(ctx, req.UserId, req.TargetUserId); err != nil {
+		return nil, err
 	}
 	return &pb.FollowUserResponse{Following: true}, nil
 }
@@ -183,7 +184,7 @@ func (s *InteractionService) GetFollowCount(ctx context.Context, req *pb.GetFoll
 	if s.followSvc != nil {
 		f, _ := s.followSvc.FollowingCount(ctx, req.UserId)
 		fol, _ := s.followSvc.FollowerCount(ctx, req.UserId)
-		following = int32(f) //nolint:gosec // G115: 粉丝计数不可能超 int32
+		following = int32(f)   //nolint:gosec // G115: 粉丝计数不可能超 int32
 		followers = int32(fol) //nolint:gosec // G115: 同上
 	}
 	return &pb.GetFollowCountResponse{FollowingCount: following, FollowerCount: followers}, nil

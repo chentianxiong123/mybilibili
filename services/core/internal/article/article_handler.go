@@ -115,7 +115,7 @@ func fmtTime(t sql.NullTime) string {
 	if !t.Valid {
 		return ""
 	}
-	return t.Time.Format("2006-01-02T15:04:05Z")
+	return t.Time.UTC().Format(time.RFC3339)
 }
 
 const articleCols = `a.id, a.user_id, a.title, a.content, a.summary, a.cover_url, a.topics,
@@ -555,13 +555,39 @@ func (h *Handler) addCoin(w http.ResponseWriter, r *http.Request, id int64) {
 	if cur+add > 2 {
 		add = 2 - cur
 	}
-	_, _ = h.db.ExecContext(r.Context(),
+	// 事务：条件扣减用户余额 + 记录投币 + 更新计数，原子完成。
+	// 此前完全不扣用户余额，专栏币凭空产生。
+	tx, err := h.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "投币失败")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+	var balance int64
+	err = tx.QueryRowContext(r.Context(),
+		`UPDATE users SET coin_count = coin_count - $1 WHERE id = $2 AND coin_count >= $1 RETURNING coin_count`,
+		add, uid).Scan(&balance)
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "余额不足")
+		return
+	}
+	if _, err = tx.ExecContext(r.Context(),
 		`INSERT INTO article_coins (article_id, user_id, count) VALUES ($1,$2,$3)
 		 ON CONFLICT (article_id, user_id) DO UPDATE SET count = article_coins.count + EXCLUDED.count, updated_at = NOW()`,
-		id, uid, add)
-	_, _ = h.db.ExecContext(r.Context(), `UPDATE articles SET coin_count = coin_count + $1 WHERE id=$2`, add, id)
+		id, uid, add); err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "投币失败")
+		return
+	}
+	if _, err = tx.ExecContext(r.Context(), `UPDATE articles SET coin_count = coin_count + $1 WHERE id=$2`, add, id); err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "投币失败")
+		return
+	}
+	if err = tx.Commit(); err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "投币失败")
+		return
+	}
 	var total int64
-	h.db.QueryRowContext(r.Context(), `SELECT coin_count FROM articles WHERE id=$1`, id).Scan(&total)
+	_ = h.db.QueryRowContext(r.Context(), `SELECT coin_count FROM articles WHERE id=$1`, id).Scan(&total)
 	httputil.WriteOK(w, map[string]any{"my_coin": cur + add, "count": total})
 }
 
@@ -786,7 +812,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 		}
 		httputil.WriteOK(w, commentNode{
 			ID: newID, ArticleID: id, UserID: uid, ParentID: pid, ReplyToUserID: replyTo,
-			Content: content, CreatedAt: created.Format("2006-01-02T15:04:05Z"),
+			Content: content, CreatedAt: created.UTC().Format(time.RFC3339),
 			AuthorName: nickname, AuthorAvatar: avatar, ReplyToName: replyName, Replies: []commentNode{},
 		})
 

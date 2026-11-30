@@ -89,7 +89,10 @@ func TestAdminHandler_handleRoute_StatusUpdate(t *testing.T) {
 
 func TestAdminHandler_handleRoute_Delete(t *testing.T) {
 	h, mock := newAdminHandler(t)
-	mock.ExpectExec(`DELETE FROM comments WHERE id=\$1`).WithArgs(int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`DELETE FROM comments`).WithArgs(int64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	w := doReq(muxForAdmin(h), "DELETE", "/api/v1/admin/comments/1/delete", "", nil)
 	assert.Equal(t, http.StatusOK, w.Code)
 	require.NoError(t, mock.ExpectationsWereMet())
@@ -97,7 +100,10 @@ func TestAdminHandler_handleRoute_Delete(t *testing.T) {
 
 func TestAdminHandler_handleRoute_SoftDelete(t *testing.T) {
 	h, mock := newAdminHandler(t)
-	mock.ExpectExec(`UPDATE comments SET status=1, updated_at=NOW\(\) WHERE id=\$1`).WithArgs(int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`UPDATE comments SET status = -1`).WithArgs(int64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	mock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
+		WithArgs(int64(9)).WillReturnResult(sqlmock.NewResult(0, 1))
 	w := doReq(muxForAdmin(h), "DELETE", "/api/v1/admin/comments/1", "", nil)
 	assert.Equal(t, http.StatusOK, w.Code)
 	require.NoError(t, mock.ExpectationsWereMet())

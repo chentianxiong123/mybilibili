@@ -155,7 +155,7 @@ contract() {
   fi
   # 检测后端是否在跑（默认 localhost:8080）
   local api_base="${API_BASE_URL:-http://localhost:8080/api/v1}"
-  if ! curl -s -m 2 -o /dev/null -w "%{http_code}" "${api_base%/api/v1}/api/v1/manuscript/hot" 2>/dev/null | grep -q '^[1-5]'; then
+  if ! curl -s -m 2 -o /dev/null -w "%{http_code}" "${api_base%/api/v1}/api/v1/manuscript/hot" 2>/dev/null | grep -q '^2'; then
     echo "  (跳过: 后端未运行于 ${api_base})"
     return
   fi

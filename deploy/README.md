@@ -36,9 +36,11 @@ kubectl apply -k deploy/k3s/overlays/prod
 | `deploy/k3s/base/config/common.env` | deploy/k3s/base/config/ | k3s `configMapGenerator` |
 | `deploy/k3s/base/config/prod.env` | deploy/k3s/base/config/ | k3s `configMapGenerator` |
 
-敏感项（JWT/MinIO 凭据）**不落配置文件**：
-- compose 走 `dev/.env`（示例看 `dev/.env.example`，**待补**）
-- k3s 走 `deploy/k3s/base/secret.yaml`
+敏感项（JWT / PG_DSN / MinIO / AI_LLM_API_KEY）**不落配置文件**：
+- compose 走 `dev/.env`（模板看 `deploy/.env.example`）
+- k3s 走运维手工创建的 Secret（`mybilibili-secret` / `infra-secret` / `pg-repl-secret` / `ghcr-secret`），
+  仓库里只有 `deploy/k3s/base/secret.example.yaml` 作为 key 清单模板，**不在 apply -k 中**，
+  创建步骤见 `deploy/k3s/README.md`。
 
 改配置只需编辑对应的 `.env` 文件：compose 改动后 `docker compose up -d` 自动生效；k3s 改动后 `kubectl apply -k deploy/k3s/overlays/prod` 重建 ConfigMap。
 

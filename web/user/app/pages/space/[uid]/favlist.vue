@@ -354,7 +354,9 @@ export default {
                         formData.append('fid', String(item.info.fid));
                         const res = await this.$post('/video/cancel-collect', formData);
                         if (res.data && res.data.code === 200) success++;
-                    } catch (e) { /* skip */ }
+                    } catch (e) {
+                        console.warn(`删除视频 ${vid} 失败:`, e);
+                    }
                 }
                 ElMessage.success(`成功删除 ${success} 个视频`);
                 this.exitBatchMode();

@@ -595,7 +595,9 @@ const handleCommentAvatarMouseEnter = async (event, comment) => {
           currentCommentUser.value = fullInfo
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('补全评论用户信息失败:', e)
+    }
   }
 }
 

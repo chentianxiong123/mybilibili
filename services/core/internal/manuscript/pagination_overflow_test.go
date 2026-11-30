@@ -1,35 +1,60 @@
 package manuscript
 
-import "testing"
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
 
-// TestManuscriptPagination_KnownOverflowBug 钉住 FINDING-012：
-// handleMyCollections/Likes/Coins 的分页 start := int((page-1)*size) 为 int32 乘法，
-// 当 page 极大（ParsePageParams 允许到 2^31-1）时溢出为负，导致 ids[start:end] 切片
-// panic（slice bounds out of range）。此测试在 bug 修复前应通过（断言溢出+panic）；
-// 修复后应更新（改为断言正确分页）。
-func TestManuscriptPagination_KnownOverflowBug(t *testing.T) {
-	// 复刻 handler 的分页计算（int32 乘法 + 切片），验证 FINDING-012 溢出。
-	page := int32(2147483647) // ParsePageParams 允许的最大值
-	size := int32(50)         // 默认/最大 page_size
-	start := int((page - 1) * size)
-	if start >= 0 {
-		t.Fatalf("未复现 FINDING-012：start=%d（期望为负，int32 溢出）", start)
-	}
-	t.Logf("FINDING-012 确认：page=%d size=%d -> start=%d（int32 溢出为负）", page, size, start)
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
 
-	// 复刻切片（handler 的 ids[start:end]），断言 panic。
-	ids := []int64{1, 2, 3}
-	end := start + int(size)
-	if start > len(ids) {
-		start = len(ids)
+// TestManuscriptPagination_HugePageNoPanic 回归 FINDING-012：
+// 不再本地复刻分页算式，而是直接调用真实 handler。page=2^31-1 时
+// ParsePageParams/SafePage 必须把 page 钳制到 1e6，避免 int32 乘法溢出
+// 产生负的切片下标；响应应为 200、空列表、被钳制后的 page。
+func TestManuscriptPagination_HugePageNoPanic(t *testing.T) {
+	cases := []struct {
+		name string
+		call func(h *ManuscriptHTTPHandler, w http.ResponseWriter, r *http.Request)
+		url  string
+	}{
+		{"collections", (*ManuscriptHTTPHandler).handleMyCollections, "/api/v1/manuscript/user/collections?page=2147483647&page_size=50"},
+		{"likes", (*ManuscriptHTTPHandler).handleMyLikes, "/api/v1/manuscript/user/likes?page=2147483647&page_size=50"},
+		{"coins", (*ManuscriptHTTPHandler).handleMyCoins, "/api/v1/manuscript/user/coins?page=2147483647&page_size=50"},
 	}
-	if end > len(ids) {
-		end = len(ids)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newHTTPHandlerWithInteract(t)
+			m.interact.ExpectQuery(`SELECT target_id FROM user_interactions`).
+				WillReturnRows(sqlmock.NewRows([]string{"target_id"}).AddRow(int64(3)))
+
+			req := httptest.NewRequest(http.MethodGet, tc.url, nil)
+			req.Header.Set("X-User-Id", "10")
+			w := httptest.NewRecorder()
+
+			require.NotPanics(t, func() { tc.call(m.h, w, req) }, "huge page must not panic")
+			require.Equal(t, http.StatusOK, w.Code)
+
+			var resp struct {
+				Code int `json:"code"`
+				Data struct {
+					List  []json.RawMessage `json:"list"`
+					Total int               `json:"total"`
+					Page  int32             `json:"page"`
+					Size  int32             `json:"size"`
+				} `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+			assert.Equal(t, 200, resp.Code)
+			assert.Empty(t, resp.Data.List, "page far beyond the data must be empty")
+			assert.Equal(t, int32(1_000_000), resp.Data.Page, "page must be clamped")
+			assert.Equal(t, int32(50), resp.Data.Size)
+			assert.Equal(t, 1, resp.Data.Total)
+			require.NoError(t, m.interact.ExpectationsWereMet())
+		})
 	}
-	defer func() {
-		if r := recover(); r == nil {
-			t.Fatalf("FINDING-012 期望 panic（负 start 切片）但未发生")
-		}
-	}()
-	_ = ids[start:end]
 }

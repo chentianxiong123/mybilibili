@@ -253,10 +253,10 @@ func (r *Repository) GetAdminStatistics(ctx context.Context) (map[string]any, er
 		}
 	}
 	return map[string]any{
-		"稿件总数": manuscripts,
-		"用户总数": users,
+		"稿件总数":  manuscripts,
+		"用户总数":  users,
 		"待处理工单": pendingTickets,
-		"评论总数": comments,
+		"评论总数":  comments,
 	}, nil
 }
 
@@ -311,7 +311,7 @@ func (r *Repository) ListAdminUsers(ctx context.Context, q string, limit int) ([
 	out := []map[string]any{}
 	for rows.Next() {
 		var (
-			id, level, status     int64
+			id, level, status         int64
 			username, nickname, email string
 		)
 		if err := rows.Scan(&id, &username, &nickname, &email, &level, &status); err != nil {
@@ -463,7 +463,7 @@ func (r *Repository) ListPendingSessions(ctx context.Context) ([]map[string]any,
 		}
 		result = append(result, map[string]any{
 			"id": id, "user_id": userID, "title": title,
-			"status": status, "created_at": createdAt.Format("2006-01-02T15:04:05Z"),
+			"status": status, "created_at": createdAt.UTC().Format(time.RFC3339),
 		})
 	}
 	return result, nil
@@ -487,7 +487,7 @@ func (r *Repository) GetSessionMessages(ctx context.Context, sessionID int64) ([
 		}
 		result = append(result, map[string]any{
 			"id": id, "role": role, "content": content, "token_count": tokens,
-			"created_at": createdAt.Format("2006-01-02T15:04:05Z"),
+			"created_at": createdAt.UTC().Format(time.RFC3339),
 		})
 	}
 	return result, nil

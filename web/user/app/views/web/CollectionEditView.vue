@@ -275,7 +275,9 @@ const handleDragOver = (e, index) => {
   draggedIndex.value = index
 }
 
-// 保存排序
+// 保存排序：后端没有排序接口，manuscripts.value 已由拖拽/上下移乐观更新；
+// collectionApi.updateManuscriptOrder 是安全 no-op，绝不能调用
+// PUT /collection/{id}/manuscripts/order（会被后端当成更新合集并清空标题）。
 const saveOrder = async () => {
   try {
     const manuscriptOrders = manuscripts.value.map((m, index) => ({

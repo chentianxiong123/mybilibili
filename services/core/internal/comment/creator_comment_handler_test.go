@@ -91,8 +91,8 @@ func TestCreatorCommentHTTPHandler_HandleByPath_InvalidID(t *testing.T) {
 
 func TestCreatorCommentHTTPHandler_HandleByPath_DELETE_NotFound(t *testing.T) {
 	h, _, repoMock := newCreatorHandler(t)
-	repoMock.ExpectExec(`DELETE FROM comments WHERE id = \$1 AND manuscript_id IN`).
-		WillReturnResult(sqlmock.NewResult(0, 0))
+	repoMock.ExpectQuery(`DELETE FROM comments`).
+		WillReturnError(sql.ErrNoRows)
 
 	req := httptest.NewRequest("DELETE", "/api/v1/creator/comments/123", nil)
 	req.Header.Set("X-User-Id", "10")
@@ -103,7 +103,9 @@ func TestCreatorCommentHTTPHandler_HandleByPath_DELETE_NotFound(t *testing.T) {
 
 func TestCreatorCommentHTTPHandler_HandleByPath_DELETE_Success(t *testing.T) {
 	h, _, repoMock := newCreatorHandler(t)
-	repoMock.ExpectExec(`DELETE FROM comments WHERE id = \$1 AND manuscript_id IN`).
+	repoMock.ExpectQuery(`DELETE FROM comments`).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	repoMock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := httptest.NewRequest("DELETE", "/api/v1/creator/comments/123", nil)
@@ -171,8 +173,8 @@ func TestCreatorCommentHTTPHandler_HandleDeleteReply_InvalidID(t *testing.T) {
 
 func TestCreatorCommentHTTPHandler_HandleDeleteReply_NotFound(t *testing.T) {
 	h, _, repoMock := newCreatorHandler(t)
-	repoMock.ExpectExec(`DELETE FROM replies WHERE id = \$1 AND comment_id IN`).
-		WillReturnResult(sqlmock.NewResult(0, 0))
+	repoMock.ExpectQuery(`DELETE FROM replies`).
+		WillReturnError(sql.ErrNoRows)
 
 	req := httptest.NewRequest("DELETE", "/api/v1/creator/comments/reply/456", nil)
 	req.Header.Set("X-User-Id", "10")
@@ -183,7 +185,9 @@ func TestCreatorCommentHTTPHandler_HandleDeleteReply_NotFound(t *testing.T) {
 
 func TestCreatorCommentHTTPHandler_HandleDeleteReply_Success(t *testing.T) {
 	h, _, repoMock := newCreatorHandler(t)
-	repoMock.ExpectExec(`DELETE FROM replies WHERE id = \$1 AND comment_id IN`).
+	repoMock.ExpectQuery(`DELETE FROM replies`).
+		WillReturnRows(sqlmock.NewRows([]string{"manuscript_id"}).AddRow(9))
+	repoMock.ExpectExec(`UPDATE manuscripts SET comment_count = GREATEST\(comment_count - 1, 0\)`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := httptest.NewRequest("DELETE", "/api/v1/creator/comments/reply/456", nil)

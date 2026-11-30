@@ -21,9 +21,10 @@ const defaultListen = ":8091"
 
 // App 聚合 bili-proxy 服务依赖：db → client → handler。
 type App struct {
-	db     *sql.DB
-	proxyH *proxy.Handler
-	listen string
+	db      *sql.DB
+	healthH *observability.HealthHandler
+	proxyH  *proxy.Handler
+	listen  string
 }
 
 // NewApp 一次装配全部依赖，返回 cleanup 释放 db 资源。
@@ -43,7 +44,10 @@ func NewApp(ctx context.Context) (*App, func(), error) {
 	proxyH := proxy.NewHandler(db, client)
 
 	return &App{
-		db:     db,
+		db: db,
+		healthH: observability.NewHealthHandler(map[string]observability.HealthCheckFunc{
+			"db": observability.SQLPing(db),
+		}, 0),
 		proxyH: proxyH,
 		listen: listen,
 	}, func() { _ = db.Close() }, nil
@@ -54,8 +58,18 @@ func (a *App) Run() error {
 	mux := http.NewServeMux()
 	a.proxyH.Register(mux)
 
+	// /api/v1/bili/health 由 proxyH 静态注册；在 cmd 层拦截该路径，
+	// 改为带 DB 依赖检查的 health handler（不修改 internal/proxy）。
+	root := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/bili/health" {
+			a.healthH.ServeHTTP(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+
 	// 可观测性中间件链：RequestID → 访问日志/指标 → panic 兜底。
-	handler := observability.Chain(mux,
+	handler := observability.Chain(root,
 		observability.RequestIDHTTP,
 		observability.AccessLogHTTP,
 		observability.RecoveryHTTP,

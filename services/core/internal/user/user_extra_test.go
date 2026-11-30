@@ -150,7 +150,7 @@ func TestUserAdminHandler_List_Success(t *testing.T) {
 	mock.ExpectQuery(`FROM users u ORDER BY id DESC`).
 		WithArgs(int32(20), int32(0)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "nickname", "email", "avatar", "level", "status", "created_at", "phone", "follower_count", "following_count", "manuscript_count"}).
-			AddRow(1, "u", "nick", "e", "a", 1, 1, now.Format("2006-01-02T15:04:05Z"), "138", 1, 2, 3))
+			AddRow(1, "u", "nick", "e", "a", 1, 1, now.UTC().Format(time.RFC3339), "138", 1, 2, 3))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM users`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	w := doRequest(t, muxForUserAdmin(h), "GET", "/api/v1/user/admin/list", nil, map[string]string{"X-Admin-Id": "1"})
@@ -173,7 +173,7 @@ func TestUserAdminHandler_handleRoute_InvalidID(t *testing.T) {
 
 func TestUserAdminHandler_handleGet(t *testing.T) {
 	h, mock := newUserAdminHandler(t, &fakePerm{allowed: map[string]bool{"user:manage": true}, adminID: 1}, nil)
-	now := time.Now().Format("2006-01-02T15:04:05Z")
+	now := time.Now().UTC().Format(time.RFC3339)
 	mock.ExpectQuery(`FROM users u WHERE id=\$1`).
 		WithArgs(int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "nickname", "email", "avatar", "level", "status", "created_at", "phone", "gender", "birthdate", "bio", "signature", "announcement", "follower_count", "following_count", "manuscript_count"}).

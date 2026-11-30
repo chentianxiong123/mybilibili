@@ -193,12 +193,17 @@ func TestAddCoin_DefaultCount(t *testing.T) {
 	mock.ExpectQuery(`SELECT COALESCE\(count,0\) FROM article_coins`).
 		WithArgs(int64(9), int64(7)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectBegin()
+	mock.ExpectQuery(`UPDATE users SET coin_count`).
+		WithArgs(1, int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(5))
 	mock.ExpectExec(`INSERT INTO article_coins \(article_id, user_id, count\) VALUES \(\$1,\$2,\$3\)`).
 		WithArgs(int64(9), int64(7), 1).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE articles SET coin_count = coin_count \+ \$1 WHERE id=\$2`).
 		WithArgs(1, int64(9)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 	mock.ExpectQuery(`SELECT coin_count FROM articles WHERE id=\$1`).
 		WithArgs(int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(1))
@@ -219,12 +224,17 @@ func TestAddCoin_PartialRemaining(t *testing.T) {
 	mock.ExpectQuery(`SELECT COALESCE\(count,0\) FROM article_coins`).
 		WithArgs(int64(9), int64(7)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+	mock.ExpectBegin()
+	mock.ExpectQuery(`UPDATE users SET coin_count`).
+		WithArgs(1, int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(5))
 	mock.ExpectExec(`INSERT INTO article_coins \(article_id, user_id, count\) VALUES \(\$1,\$2,\$3\)`).
 		WithArgs(int64(9), int64(7), 1).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE articles SET coin_count = coin_count \+ \$1 WHERE id=\$2`).
 		WithArgs(1, int64(9)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 	mock.ExpectQuery(`SELECT coin_count FROM articles WHERE id=\$1`).
 		WithArgs(int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(2))

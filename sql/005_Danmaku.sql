@@ -1,4 +1,4 @@
-CREATE TABLE danmaku (
+CREATE TABLE IF NOT EXISTS danmaku (
     id BIGSERIAL PRIMARY KEY,
     video_id BIGINT NOT NULL,
     manuscript_id BIGINT NOT NULL,
@@ -10,9 +10,9 @@ CREATE TABLE danmaku (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_danmaku_video ON danmaku(video_id, time);
+CREATE INDEX IF NOT EXISTS idx_danmaku_video ON danmaku(video_id, time);
 
-CREATE TABLE conversations (
+CREATE TABLE IF NOT EXISTS conversations (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     target_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -23,9 +23,14 @@ CREATE TABLE conversations (
     UNIQUE(user_id, target_user_id)
 );
 
-CREATE INDEX idx_conversations_user ON conversations(user_id, last_message_at DESC);
+-- 000 转储的 conversations 用 last_message_time；005 起统一为 last_message_at。
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS last_message_at TIMESTAMPTZ;
+UPDATE conversations SET last_message_at = last_message_time
+ WHERE last_message_at IS NULL AND last_message_time IS NOT NULL;
 
-CREATE TABLE messages (
+CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, last_message_at DESC);
+
+CREATE TABLE IF NOT EXISTS messages (
     id BIGSERIAL PRIMARY KEY,
     sender_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     receiver_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -36,6 +41,6 @@ CREATE TABLE messages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_messages_sender ON messages(sender_id);
-CREATE INDEX idx_messages_receiver ON messages(receiver_id);
-CREATE INDEX idx_messages_conversation ON messages(conversation_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id);
+CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_id);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, created_at);

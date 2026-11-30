@@ -545,12 +545,18 @@ func TestAddCoin_ClampToTwo(t *testing.T) {
 	mock.ExpectQuery(`SELECT COALESCE\(count,0\) FROM article_coins WHERE article_id=\$1 AND user_id=\$2`).
 		WithArgs(int64(9), int64(7)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	// 事务内先条件扣减用户余额（此前专栏投币完全不扣余额）
+	mock.ExpectBegin()
+	mock.ExpectQuery(`UPDATE users SET coin_count`).
+		WithArgs(int64(2), int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(3))
 	mock.ExpectExec(`INSERT INTO article_coins \(article_id, user_id, count\) VALUES \(\$1,\$2,\$3\)`).
 		WithArgs(int64(9), int64(7), 2).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE articles SET coin_count = coin_count \+ \$1 WHERE id=\$2`).
 		WithArgs(2, int64(9)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 	mock.ExpectQuery(`SELECT coin_count FROM articles WHERE id=\$1`).
 		WithArgs(int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"coin_count"}).AddRow(2))

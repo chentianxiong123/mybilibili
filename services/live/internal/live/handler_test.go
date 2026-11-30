@@ -1486,8 +1486,8 @@ func TestHandleCoverUpload_NoFile(t *testing.T) {
 	req.Header.Set("Content-Type", "multipart/form-data; boundary=xxx")
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
-	// parse form fails or file missing
-	assert.True(t, rr.Code == http.StatusBadRequest || rr.Code == http.StatusOK)
+	// 非法 multipart 必须被明确拒绝，不能误报成功。
+	assert.Equal(t, http.StatusBadRequest, rr.Code)
 }
 
 func TestHandleCoverUpload_WithFile(t *testing.T) {
@@ -1554,5 +1554,5 @@ func TestHandleCoverUpload_BadMultipart(t *testing.T) {
 	req.Header.Set("Content-Type", "multipart/form-data; boundary=xxx")
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
-	assert.True(t, rr.Code == http.StatusBadRequest || rr.Code == http.StatusOK)
+	assert.Equal(t, http.StatusBadRequest, rr.Code)
 }

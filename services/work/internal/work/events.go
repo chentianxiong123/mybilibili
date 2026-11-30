@@ -47,7 +47,7 @@ type ProgressEvent struct {
 	Done         bool   `json:"done"`
 	OccurredAt   string `json:"occurred_at"`
 	// IsVertical 视频方向：0=横屏 1=竖屏；-1 表示未设置（非转码类事件默认值）
-	IsVertical   int32  `json:"is_vertical"`
+	IsVertical int32 `json:"is_vertical"`
 }
 
 type PublishEvent struct {
@@ -70,7 +70,7 @@ func marshal(v any) []byte {
 func now() string {
 	// FINDING-049 修复：用 UTC 时间（此前 time.Now() 本地时间标注 "Z" 声明 UTC，
 	// 非 UTC 服务器时间戳偏差（UTC+8 差 8h））。
-	return time.Now().UTC().Format("2006-01-02T15:04:05Z")
+	return time.Now().UTC().Format(time.RFC3339)
 }
 
 var _ = marshal

@@ -23,5 +23,8 @@ export async function refreshUserWithNotify() {
       ElMessage.success(`获得经验 +${newExp - oldExp}`)
     }
     setAuthSession({ user: r.data })
-  } catch {}
+  } catch (e) {
+    // 刷新经验/等级失败不应阻断主流程，但也不能完全吞掉错误
+    console.warn('刷新用户信息失败:', e)
+  }
 }

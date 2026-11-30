@@ -16,13 +16,37 @@ import (
 // RequestIDHeader 是请求 ID 的传递头。
 const RequestIDHeader = "X-Request-ID"
 
+// 请求 ID 安全约束：客户端透传值过长或含控制字符会污染结构化日志
+// （如注入换行伪造日志行），因此只接受 <=128 字节且仅含 [A-Za-z0-9._-] 的值。
+const maxRequestIDLen = 128
+
+func validRequestID(id string) bool {
+	if id == "" || len(id) > maxRequestIDLen {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+			(c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// requestIDOrNew 复用合法客户端 ID，其余一律生成新 ID（防日志注入/超长标签）。
+func requestIDOrNew(id string) string {
+	if validRequestID(id) {
+		return id
+	}
+	return newRequestID()
+}
+
 // RequestID 生成/透传请求 ID 并写入响应头与 context。
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id := c.GetHeader(RequestIDHeader)
-		if id == "" {
-			id = newRequestID()
-		}
+		id := requestIDOrNew(c.GetHeader(RequestIDHeader))
 		c.Set(RequestIDHeader, id)
 		c.Writer.Header().Set(RequestIDHeader, id)
 		ctx := WithRequestID(c.Request.Context(), id)
@@ -54,7 +78,8 @@ func AccessLog() gin.HandlerFunc {
 			zap.Duration("cost", time.Since(start)),
 			zap.String("ip", c.ClientIP()),
 		)
-		observe(c.Request.Method, c.Request.URL.Path, c.Writer.Status(), time.Since(start))
+		// 用路由模板作为指标 label，避免把动态 ID 当独立序列（高基数炸弹）。
+		observe(c.Request.Method, normalizePath(c.FullPath()), c.Writer.Status(), time.Since(start))
 	}
 }
 

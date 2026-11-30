@@ -1,4 +1,9 @@
 # 前端：web(Nuxt SSR,bun:3200) + admin(Vite SPA,nginx:3100)
+# web 的 SSR 代理从 CORE_HOST/SEARCH_HOST/MSG_HOST/LIVE_HOST 读取上游主机名
+# （代码自行拼 http://<host>:<port>，所以这里只填 Service 名，不带 scheme/port），
+# 缺省 127.0.0.1 会导致生产 502，必须与 dev/docker-compose.yml 对齐。
+# 两个镜像都未声明非 root USER，故只对容器做 capabilities drop，
+# 不强制 runAsNonRoot（避免 kubelet 无法校验非数字 USER 导致 Pod 被拒）。
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -9,6 +14,7 @@ spec:
   template:
     metadata: {labels: {app: web}}
     spec:
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -23,12 +29,21 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - {name: NITRO_PORT, value: "3200"}
+            - {name: HOST, value: "0.0.0.0"}
+            - {name: CORE_HOST, value: core}
+            - {name: SEARCH_HOST, value: search}
+            - {name: MSG_HOST, value: msg-danmaku}
+            - {name: LIVE_HOST, value: live}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
           ports: [{containerPort: 3200}]
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {cpu: 500m, memory: 512Mi}
-          readinessProbe: {httpGet: {path: /, port: 3200}, initialDelaySeconds: 5, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /, port: 3200}, initialDelaySeconds: 15, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /, port: 3200}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /, port: 3200}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /, port: 3200}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: v1
 kind: Service
@@ -47,6 +62,7 @@ spec:
   template:
     metadata: {labels: {app: admin}}
     spec:
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -59,12 +75,16 @@ spec:
         - name: admin
           image: ghcr.io/chentianxiong123/mybilibili/admin
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
           ports: [{containerPort: 3100}]
           resources:
             requests: {cpu: 25m, memory: 32Mi}
             limits: {cpu: 200m, memory: 128Mi}
-          readinessProbe: {httpGet: {path: /admin/, port: 3100}, initialDelaySeconds: 3, periodSeconds: 10}
-          livenessProbe: {httpGet: {path: /admin/, port: 3100}, initialDelaySeconds: 10, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /admin/, port: 3100}, periodSeconds: 5, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /admin/, port: 3100}, periodSeconds: 10, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /admin/, port: 3100}, periodSeconds: 20, failureThreshold: 3}
 ---
 apiVersion: v1
 kind: Service
