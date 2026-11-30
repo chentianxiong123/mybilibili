@@ -47,6 +47,14 @@ import (
 	pb "mybilibili/pkg/pb"
 )
 
+// core 服务启动流程分四阶段：
+//  1. 基础设施：日志 / 可观测性 / DB / 外部客户端
+//  2. 依赖装配：repo → service → handler（setUp 注入外部依赖）
+//  3. 路由注册：ServeMux + gin 中间件链
+//  4. 服务启动：gRPC（后台） + HTTP（阻塞）
+//
+// 小型服务已抽出 app.go 的 App struct 做依赖聚合；本服务构造链较长，
+// 保留在 main 内但用阶段注释分段，避免大范围改写引入回归。
 func main() {
 	// 统一日志: LOG_DIR 未设置则 stdout(dev 不落盘), 设置则写 <LOG_DIR>/core.log(部署落盘)。
 	logWriter := logging.New(logging.Options{Name: "core"})

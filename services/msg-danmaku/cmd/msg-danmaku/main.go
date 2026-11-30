@@ -2,26 +2,11 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"log"
-	"net"
-	"net/http"
-	"strings"
 
-	_ "github.com/lib/pq"
-	"github.com/redis/go-redis/v9"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/reflection"
-
-	"mybilibili/msg-danmaku/internal/danmaku"
-	"mybilibili/msg-danmaku/internal/message"
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/common/logging"
-	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
-	pb "mybilibili/pkg/pb"
-
-	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -35,85 +20,17 @@ func main() {
 		log.Printf("observability init degraded: %v", err)
 	}
 	defer cleanupObs()
-	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 
-	httpAddr := config.String("HTTP_ADDR", ":8086")
-
-	grpcAddr := config.String("GRPC_ADDR", ":9086")
-
-	db, err := sql.Open("postgres", dsn)
-	if err != nil {
-		log.Fatalf("failed to open database: %v", err)
-	}
-	defer db.Close()
-
-	if err := db.Ping(); err != nil {
-		log.Fatalf("failed to ping database: %v", err)
-	}
-
-	danmakuRepo := danmaku.NewDanmakuRepository(db)
-	danmakuBroadcaster := danmaku.NewDanmakuBroadcaster()
-	danmakuSvc := danmaku.NewDanmakuService(danmakuRepo, danmakuBroadcaster)
-	danmakuH := danmaku.NewHTTPHandler(danmakuSvc, danmakuBroadcaster)
-
-	messageRepo := message.NewMessageRepository(db)
-	notifBroadcaster := message.NewNotificationBroadcaster()
-
-	// Redis 未读红点缓存（DB 仍为源真相）
-	redisAddr := config.String("REDIS_ADDR", "localhost:6379")
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
-	defer rdb.Close() //nolint:errcheck // defer 关闭,忽略返回
-	unreadCache := message.NewUnreadCache(rdb, messageRepo, 0)
-
-	jwtSecret := config.String("JWT_SECRET", "dev-secret-change-in-production")
-	jwt := auth.NewJWT(jwtSecret)
-
-	messageH := message.NewMessageHTTPHandler(messageRepo, notifBroadcaster, unreadCache, jwt)
-
-	go func() {
-		lis, err := net.Listen("tcp", grpcAddr)
-		if err != nil {
-			log.Fatalf("failed to listen gRPC: %v", err)
-		}
-		srv := grpc.NewServer()
-		pb.RegisterMsgDanmakuServiceServer(srv, message.NewGrpcServer(messageRepo, notifBroadcaster, unreadCache))
-		reflection.Register(srv)
-		log.Printf("MsgDanmaku gRPC listening on %s", grpcAddr)
-		log.Fatal(srv.Serve(lis))
-	}()
-
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", observability.MetricsHandler())
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
-	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
-	danmakuH.Register(mux)
-	messageH.Register(mux)
-	var handler http.Handler = mux
 	// 吊销名单 / 刷新令牌防重放：Redis 抖动时降级为进程内，不影响可用性
 	auth.LogSetupWarning(auth.SetupStoresFromEnv())
 
-	handler = auth.IdentityMiddleware(jwt)(auth.AdminPathGuard(mux))
-	log.Printf("MsgDanmaku HTTP listening on %s", httpAddr)
-	// gin 引擎：复用已注册的 ServeMux（路由零改造），由 gin 提供标准中间件链。
-	gin.SetMode(ginMode())
-	engine := gin.New()
-	engine.Use(gin.Recovery())
-	engine.Use(observability.RequestID(), observability.AccessLog(), observability.CORSMiddleware())
-	engine.Any("/*path", func(c *gin.Context) {
-		p := c.Param("path")
-		if p == "" {
-			p = "/"
-		}
-		c.Request.URL.Path = p
-		gin.WrapH(handler)(c)
-	})
-	log.Fatal(observability.NewServer(httpAddr, engine).ListenAndServe())
-}
-
-// ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
-func ginMode() string {
-	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
-		return gin.DebugMode
+	app, cleanup, err := NewApp(context.Background())
+	if err != nil {
+		log.Fatalf("init app: %v", err)
 	}
-	return gin.ReleaseMode
+	defer cleanup()
+
+	if err := app.Run(); err != nil {
+		log.Fatalf("http server: %v", err)
+	}
 }

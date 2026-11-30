@@ -2,20 +2,11 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"log"
-	"net/http"
-	"strings"
 
-	_ "github.com/lib/pq"
-
-	"mybilibili/live/internal/live"
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/common/logging"
-	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
-
-	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -29,68 +20,17 @@ func main() {
 		log.Printf("observability init degraded: %v", err)
 	}
 	defer cleanupObs()
-	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 
-	httpAddr := config.String("HTTP_ADDR", ":8087")
-
-	db, err := sql.Open("postgres", dsn)
-	if err != nil {
-		log.Fatalf("failed to open database: %v", err)
-	}
-	defer db.Close()
-
-	if err := db.Ping(); err != nil {
-		log.Fatalf("failed to ping database: %v", err)
-	}
-
-	liveRepo := live.NewRepository(db)
-	liveHub := live.NewHub()
-	liveSvc := live.NewService(liveRepo, liveHub)
-	liveH := live.NewHTTPHandler(liveSvc, liveHub)
-
-	linkmicRepo := live.NewLinkmicRepository(db)
-	linkmicSvc := live.NewLinkmicService(linkmicRepo, liveHub, liveRepo)
-	linkmicH := live.NewLinkmicHandler(linkmicSvc)
-
-	liveAdminH := live.NewAdminHandler(db)
-
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", observability.MetricsHandler())
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
-	liveH.Register(mux)
-	linkmicH.Register(mux)
-	liveAdminH.Register(mux)
-
-	log.Printf("Live service HTTP listening on %s", httpAddr)
-	// 吊销名单 / 刷新令牌防重放：Redis 抖动时降级为进程内，不影响可用性
+	// 吊销名单 / 刷新令牌防重放：Redis 抖动时降级为进程内，不影响可用性。
 	auth.LogSetupWarning(auth.SetupStoresFromEnv())
 
-	// gin 引擎：复用已注册的 ServeMux（路由零改造），由 gin 提供标准中间件链。
-	gin.SetMode(ginMode())
-	engine := gin.New()
-	engine.Use(gin.Recovery())
-	engine.Use(observability.RequestID(), observability.AccessLog(), observability.CORSMiddleware())
-	engine.Any("/*path", func(c *gin.Context) {
-		p := c.Param("path")
-		if p == "" {
-			p = "/"
-		}
-		c.Request.URL.Path = p
-		gin.WrapH(auth.IdentityMiddleware(newJWT())(auth.AdminPathGuard(mux)))(c)
-	})
-	log.Fatal(observability.NewServer(httpAddr, engine).ListenAndServe())
-}
-
-// newJWT 构造验签器。secret 与 core 保持一致，缺失时回退开发默认值。
-func newJWT() *auth.JWT {
-	secret := config.String("JWT_SECRET", "dev-secret-change-in-production")
-	return auth.NewJWT(secret)
-}
-
-// ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
-func ginMode() string {
-	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
-		return gin.DebugMode
+	app, cleanup, err := NewApp(context.Background())
+	if err != nil {
+		log.Fatalf("init app: %v", err)
 	}
-	return gin.ReleaseMode
+	defer cleanup()
+
+	if err := app.Run(); err != nil {
+		log.Fatalf("http server: %v", err)
+	}
 }

@@ -2,21 +2,10 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"log"
-	"net/http"
-	"strings"
 
-	"mybilibili/bili-proxy/internal/bilibili"
-	"mybilibili/bili-proxy/internal/proxy"
-	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
-
-	"github.com/gin-gonic/gin"
-	_ "github.com/lib/pq"
 )
-
-const defaultListen = ":8091"
 
 func main() {
 	// 可观测性基座：zap 日志（stderr）、OTEL 链路、Prometheus 指标。
@@ -26,53 +15,13 @@ func main() {
 	}
 	defer cleanupObs()
 
-	listen := config.String("LISTEN", defaultListen)
-	pgDSN := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
-	db, err := sql.Open("postgres", pgDSN)
+	app, cleanup, err := NewApp(context.Background())
 	if err != nil {
-		log.Fatalf("open db: %v", err)
+		log.Fatalf("init app: %v", err)
 	}
-	defer db.Close()
-	if err := db.Ping(); err != nil {
-		log.Fatalf("ping db: %v", err)
-	}
+	defer cleanup()
 
-	client := bilibili.NewClient(config.String("BILI_SESSDATA", ""))
-
-	mux := http.NewServeMux()
-	proxy.NewHandler(db, client).Register(mux)
-
-	// 可观测性中间件链：RequestID → 访问日志/指标 → panic 兜底。
-	handler := observability.Chain(mux,
-		observability.RequestIDHTTP,
-		observability.AccessLogHTTP,
-		observability.RecoveryHTTP,
-	)
-
-	// gin 引擎：复用已注册的 ServeMux（路由零改造），由 gin 提供标准中间件链。
-	gin.SetMode(ginMode())
-	engine := gin.New()
-	engine.Use(gin.Recovery())
-	engine.Use(observability.RequestID(), observability.AccessLog(), observability.CORSMiddleware())
-	engine.Any("/*path", func(c *gin.Context) {
-		p := c.Param("path")
-		if p == "" {
-			p = "/"
-		}
-		c.Request.URL.Path = p
-		gin.WrapH(handler)(c)
-	})
-
-	log.Printf("bili-proxy listening on %s", listen)
-	if err := observability.NewServer(listen, engine).ListenAndServe(); err != nil {
+	if err := app.Run(); err != nil {
 		log.Fatalf("http server: %v", err)
 	}
-}
-
-// ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
-func ginMode() string {
-	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
-		return gin.DebugMode
-	}
-	return gin.ReleaseMode
 }
