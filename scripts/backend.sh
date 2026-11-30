@@ -68,11 +68,20 @@ infra_up() {
 }
 
 migrate() {
-    echo "== 执行 SQL 迁移（逐文件，出错继续）=="
+    # 逐文件执行 SQL 迁移。失败即报错退出（原 ON_ERROR_STOP=0 会静默 SKIP，
+    # 导致 045 这类"代码引用了但库里没有"的漂移无人发现 → 首页/推荐 500）。
+    local failed=0
+    echo "== 执行 SQL 迁移（逐文件，失败即停）=="
     for f in "$GO_DIR"/sql/*.sql; do
-        docker exec -i pg16 psql -v ON_ERROR_STOP=0 -q -U postgres -d mybilibili < "$f" \
-            && echo "  ok  $(basename "$f")" || echo "  SKIP $(basename "$f")"
+        if docker exec -i pg16 psql -v ON_ERROR_STOP=1 -q -U postgres -d mybilibili < "$f"; then
+            echo "  ok  $(basename "$f")"
+        else
+            echo "  FAIL $(basename "$f")" >&2
+            failed=1
+            break
+        fi
     done
+    [ "$failed" -eq 0 ] || { echo "迁移失败，中止启动" >&2; exit 1; }
 }
 
 start() {
