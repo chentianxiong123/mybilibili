@@ -145,8 +145,7 @@ func (h *Handler) handleHotKeyword(w http.ResponseWriter, r *http.Request) {
 		Score   int    `json:"score"`
 		Rank    int    `json:"rank"`
 	}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if err := h.svc.SetKeyword(r.Context(), req.Keyword, req.Score, req.Rank); err != nil {
@@ -165,8 +164,7 @@ func (h *Handler) handleHotRank(w http.ResponseWriter, r *http.Request) {
 		Keyword string `json:"keyword"`
 		Rank    int    `json:"rank"`
 	}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if err := h.svc.SetRank(r.Context(), req.Keyword, req.Rank); err != nil {
@@ -185,8 +183,7 @@ func (h *Handler) handleHotScore(w http.ResponseWriter, r *http.Request) {
 		Keyword string `json:"keyword"`
 		Score   int    `json:"score"`
 	}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if err := h.svc.SetScore(r.Context(), req.Keyword, req.Score); err != nil {
@@ -220,8 +217,7 @@ func (h *Handler) handleHotDelete(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Keyword string `json:"keyword"`
 	}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if err := h.svc.DeleteOne(r.Context(), req.Keyword); err != nil {
@@ -374,8 +370,7 @@ func (h *Handler) handleRecommendConfig(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, data)
 	case "PUT":
 		var data map[string]interface{}
-		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &data) {
 			return
 		}
 		b, _ := json.Marshal(data)

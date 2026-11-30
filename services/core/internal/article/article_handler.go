@@ -292,8 +292,7 @@ func (h *Handler) handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req saveReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	title := strings.TrimSpace(req.Title)
@@ -719,8 +718,7 @@ func (h *Handler) handleComments(w http.ResponseWriter, r *http.Request, id int6
 			ParentID      int64  `json:"parent_id"`
 			ReplyToUserID int64  `json:"reply_to_user_id"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &body) {
 			return
 		}
 		content := strings.TrimSpace(body.Content)
@@ -939,8 +937,7 @@ func (h *Handler) collectFolders(w http.ResponseWriter, r *http.Request, id int6
 		Adds    []int64 `json:"adds"`
 		Removes []int64 `json:"removes"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &body) {
 		return
 	}
 	var status int

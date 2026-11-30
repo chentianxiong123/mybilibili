@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -209,8 +208,7 @@ func (h *UserAdminHandler) handleGet(w http.ResponseWriter, r *http.Request, id 
 
 func (h *UserAdminHandler) handleUpdate(w http.ResponseWriter, r *http.Request, id int64) {
 	var body map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &body) {
 		return
 	}
 	for k, v := range body {
@@ -250,8 +248,7 @@ func (h *UserAdminHandler) handleStatus(w http.ResponseWriter, r *http.Request, 
 	var body struct {
 		Status int32 `json:"status"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &body) {
 		return
 	}
 	res, err := h.db.ExecContext(r.Context(),
@@ -278,8 +275,7 @@ func (h *UserAdminHandler) handlePassword(w http.ResponseWriter, r *http.Request
 	var body struct {
 		NewPassword string `json:"newPassword"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &body) {
 		return
 	}
 	if body.NewPassword == "" {

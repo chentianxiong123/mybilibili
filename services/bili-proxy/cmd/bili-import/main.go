@@ -4,19 +4,20 @@ import (
 	"database/sql"
 	"flag"
 	"log"
-	"os"
 	"strings"
 
-	_ "github.com/lib/pq"
 	"mybilibili/bili-proxy/internal/importer"
+	"mybilibili/pkg/config"
+
+	_ "github.com/lib/pq"
 )
 
 func main() {
 	var (
-		chrome   = flag.String("chrome", "/usr/bin/google-chrome", "chrome 可执行文件路径")
-		target   = flag.Int("target", 30, "目标导入条数")
-		sessdata = flag.String("sessdata", os.Getenv("BILI_SESSDATA"), "B站 SESSDATA（可选）")
-		prefix   = flag.String("prefix", "/api/v1/bili/stream", "写入DB的play_url前缀")
+		chrome     = flag.String("chrome", "/usr/bin/google-chrome", "chrome 可执行文件路径")
+		target     = flag.Int("target", 30, "目标导入条数")
+		sessdata   = flag.String("sessdata", config.String("BILI_SESSDATA", ""), "B站 SESSDATA（可选）")
+		prefix     = flag.String("prefix", "/api/v1/bili/stream", "写入DB的play_url前缀")
 		partitions = flag.String("partitions",
 			"https://www.bilibili.com/v/popular/rank/all,"+
 				"https://www.bilibili.com/v/knowledge,"+
@@ -28,10 +29,7 @@ func main() {
 	)
 	flag.Parse()
 
-	pgDSN := os.Getenv("PG_DSN")
-	if pgDSN == "" {
-		pgDSN = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
-	}
+	pgDSN := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 	db, err := sql.Open("postgres", pgDSN)
 	if err != nil {
 		log.Fatalf("open db: %v", err)

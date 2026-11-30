@@ -11,9 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lib/pq"
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/httputil"
+
+	"github.com/lib/pq"
 )
 
 type MessageHTTPHandler struct {
@@ -208,8 +209,7 @@ func (h *MessageHTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) 
 		Content    string `json:"content"`
 		MsgType    int32  `json:"messageType"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if req.Content == "" {

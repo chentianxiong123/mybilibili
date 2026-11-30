@@ -2,7 +2,6 @@ package moderation
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -93,8 +92,7 @@ func (h *AdminHandler) handleRoute(w http.ResponseWriter, r *http.Request) {
 			Action string           `json:"action"`
 			Items  []map[string]any `json:"items"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &req) {
 			return
 		}
 		for _, item := range req.Items {

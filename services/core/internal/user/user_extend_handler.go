@@ -725,8 +725,7 @@ func (h *UserExtendHandler) handleMe(w http.ResponseWriter, r *http.Request) {
 		})
 	case http.MethodPut:
 		var body map[string]interface{}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &body) {
 			return
 		}
 		for k, v := range body {
@@ -819,8 +818,7 @@ func (h *UserExtendHandler) handleUserByID(w http.ResponseWriter, r *http.Reques
 			}
 		}
 		var req map[string]interface{}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &req) {
 			return
 		}
 		allowed := []string{"signature", "announcement", "bio", "gender", "nickname", "cover"}

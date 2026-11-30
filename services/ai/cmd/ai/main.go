@@ -7,7 +7,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 
 	_ "github.com/lib/pq"
@@ -18,9 +17,11 @@ import (
 	"mybilibili/ai/internal/subtitle"
 	"mybilibili/pkg/abstraction"
 	"mybilibili/pkg/auth"
-	"mybilibili/pkg/observability"
 	"mybilibili/pkg/common/logging"
+	"mybilibili/pkg/config"
+	"mybilibili/pkg/observability"
 	pb "mybilibili/pkg/pb"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -35,20 +36,11 @@ func main() {
 		log.Printf("observability init degraded: %v", err)
 	}
 	defer cleanupObs()
-	dsn := os.Getenv("PG_DSN")
-	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
-	}
+	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 
-	httpAddr := os.Getenv("HTTP_ADDR")
-	if httpAddr == "" {
-		httpAddr = ":8088"
-	}
+	httpAddr := config.String("HTTP_ADDR", ":8088")
 
-	grpcAddr := os.Getenv("GRPC_ADDR")
-	if grpcAddr == "" {
-		grpcAddr = ":9088"
-	}
+	grpcAddr := config.String("GRPC_ADDR", ":9088")
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
@@ -90,10 +82,7 @@ func main() {
 	}
 	summarySvc := ai.NewSummaryService(caller)
 	summarySvc.SetDatabase(db)
-	minioEndpoint := os.Getenv("MINIO_ENDPOINT")
-	if minioEndpoint == "" {
-		minioEndpoint = "127.0.0.1:9000"
-	}
+	minioEndpoint := config.String("MINIO_ENDPOINT", "127.0.0.1:9000")
 	// minio-go 不接受带 scheme 的 endpoint，剥掉 http(s):// 前缀。
 	minioEndpoint = stripScheme(minioEndpoint)
 	if storage, serr := abstraction.NewMinioStorageService(abstraction.MinioConfig{
@@ -114,7 +103,7 @@ func main() {
 
 	// 真实写入 AI 用量日志（FINDING-085：ai_usage_logs 此前从未写入，用量端点恒 0）。
 	ai.SetUsageLog(caller, func(feature string, userID int64, tokenCount, durationMs int) {
-		if err := aiRepo.LogUsage(context.Background(), feature, userID, os.Getenv("AI_LLM_MODEL"), tokenCount, durationMs); err != nil {
+		if err := aiRepo.LogUsage(context.Background(), feature, userID, config.String("AI_LLM_MODEL", ""), tokenCount, durationMs); err != nil {
 			log.Printf("WARN: ai usage log: %v", err)
 		}
 	})
@@ -125,7 +114,7 @@ func main() {
 	// 复用同一 langchaingo 模型；未配置真实 LLM 时 agent.Chat 返回显式"未配置"错误。
 	if model := ai.ModelFromCaller(caller); model != nil {
 		// 语义技能检索：配置 AI_PGVECTOR_URL 且模型支持嵌入时启用 pgvector，否则回退关键词。
-		skillIndex, _ := ai.NewSkillIndex(model, os.Getenv("AI_PGVECTOR_URL"))
+		skillIndex, _ := ai.NewSkillIndex(model, config.String("AI_PGVECTOR_URL", ""))
 		if skillIndex != nil {
 			log.Printf("ai: 技能语义检索已启用（langchaingo pgvector + embeddings）")
 		} else {
@@ -159,12 +148,16 @@ func main() {
 				b, _ := json.Marshal(out)
 				return string(b), nil
 			},
-			CreateTicket:  func(ctx context.Context, userID int64, content string) (string, error) { return aiRepo.CreateTicket(ctx, userID, content) },
-			TransferHuman: func(ctx context.Context, userID int64) (string, error) { return aiRepo.CreateTicket(ctx, userID, "用户申请转人工客服") },
+			CreateTicket: func(ctx context.Context, userID int64, content string) (string, error) {
+				return aiRepo.CreateTicket(ctx, userID, content)
+			},
+			TransferHuman: func(ctx context.Context, userID int64) (string, error) {
+				return aiRepo.CreateTicket(ctx, userID, "用户申请转人工客服")
+			},
 		}))
 		// 统一用量管理：agent 与调用器共享同一 ai_usage_logs 写入回调。
 		customerAgent.SetUsageLog(func(feature string, userID int64, tokenCount, durationMs int) {
-			if err := aiRepo.LogUsage(context.Background(), feature, userID, os.Getenv("AI_LLM_MODEL"), tokenCount, durationMs); err != nil {
+			if err := aiRepo.LogUsage(context.Background(), feature, userID, config.String("AI_LLM_MODEL", ""), tokenCount, durationMs); err != nil {
 				log.Printf("WARN: ai usage log (agent): %v", err)
 			}
 		})
@@ -172,27 +165,45 @@ func main() {
 		log.Printf("ai: 多轮客服 agent 已启用（langchaingo conversational agent + 工具）")
 		// 管理后台 AI 助手（FINDING-088）：多轮工具调用 agent，产出表格/指标卡渲染。
 		adminAssistant := ai.NewAdminAssistant(model, ai.AdminTools(&ai.AdminToolEnv{
-			Statistics:      func(ctx context.Context) (map[string]any, error) { return aiRepo.GetAdminStatistics(ctx) },
-			ListManuscripts: func(ctx context.Context, q string, limit int) ([]map[string]any, error) { return aiRepo.ListAdminManuscripts(ctx, q, limit) },
-			ListUsers:       func(ctx context.Context, q string, limit int) ([]map[string]any, error) { return aiRepo.ListAdminUsers(ctx, q, limit) },
-			ListTickets:     func(ctx context.Context, limit int) ([]map[string]any, error) { return aiRepo.ListAdminTickets(ctx, limit) },
-			GetManuscript:   func(ctx context.Context, id int64) (map[string]any, error) { return aiRepo.GetManuscriptByID(ctx, id) },
-			GetUser:         func(ctx context.Context, id int64) (map[string]any, error) { return aiRepo.GetUserByID(ctx, id) },
-			ListComments:    func(ctx context.Context, q string, limit int) ([]map[string]any, error) { return aiRepo.ListComments(ctx, q, limit) },
-			ListReviews:     func(ctx context.Context, status string, limit int) ([]map[string]any, error) { return aiRepo.ListReviews(ctx, status, limit) },
-			ListAuditLogs:   func(ctx context.Context, limit int) ([]map[string]any, error) { return aiRepo.ListAuditLogs(ctx, limit) },
-			ListConfigs:     func(ctx context.Context) ([]map[string]any, error) { return aiRepo.ListAIConfigs(ctx) },
-			ListSkills:      func(ctx context.Context) ([]map[string]any, error) { return aiRepo.ListAISkills(ctx) },
-			ManuscriptMetrics: func(ctx context.Context, id int64, days int) (map[string]any, error) { return aiRepo.GetManuscriptMetrics(ctx, id, days) },
-			UserGrowth:      func(ctx context.Context, days int) (map[string]any, error) { return aiRepo.GetUserGrowth(ctx, days) },
-			UpdateManuscriptStatus: func(ctx context.Context, id, status int64) error { return aiRepo.UpdateManuscriptStatus(ctx, id, status) },
+			Statistics: func(ctx context.Context) (map[string]any, error) { return aiRepo.GetAdminStatistics(ctx) },
+			ListManuscripts: func(ctx context.Context, q string, limit int) ([]map[string]any, error) {
+				return aiRepo.ListAdminManuscripts(ctx, q, limit)
+			},
+			ListUsers: func(ctx context.Context, q string, limit int) ([]map[string]any, error) {
+				return aiRepo.ListAdminUsers(ctx, q, limit)
+			},
+			ListTickets: func(ctx context.Context, limit int) ([]map[string]any, error) {
+				return aiRepo.ListAdminTickets(ctx, limit)
+			},
+			GetManuscript: func(ctx context.Context, id int64) (map[string]any, error) { return aiRepo.GetManuscriptByID(ctx, id) },
+			GetUser:       func(ctx context.Context, id int64) (map[string]any, error) { return aiRepo.GetUserByID(ctx, id) },
+			ListComments: func(ctx context.Context, q string, limit int) ([]map[string]any, error) {
+				return aiRepo.ListComments(ctx, q, limit)
+			},
+			ListReviews: func(ctx context.Context, status string, limit int) ([]map[string]any, error) {
+				return aiRepo.ListReviews(ctx, status, limit)
+			},
+			ListAuditLogs: func(ctx context.Context, limit int) ([]map[string]any, error) {
+				return aiRepo.ListAuditLogs(ctx, limit)
+			},
+			ListConfigs: func(ctx context.Context) ([]map[string]any, error) { return aiRepo.ListAIConfigs(ctx) },
+			ListSkills:  func(ctx context.Context) ([]map[string]any, error) { return aiRepo.ListAISkills(ctx) },
+			ManuscriptMetrics: func(ctx context.Context, id int64, days int) (map[string]any, error) {
+				return aiRepo.GetManuscriptMetrics(ctx, id, days)
+			},
+			UserGrowth: func(ctx context.Context, days int) (map[string]any, error) { return aiRepo.GetUserGrowth(ctx, days) },
+			UpdateManuscriptStatus: func(ctx context.Context, id, status int64) error {
+				return aiRepo.UpdateManuscriptStatus(ctx, id, status)
+			},
 			UpdateUserStatus: func(ctx context.Context, id, status int64) error { return aiRepo.UpdateUserStatus(ctx, id, status) },
-			ReplyTicket:     func(ctx context.Context, ticketNo, reply string) error { return aiRepo.ReplyTicket(ctx, ticketNo, reply) },
-			CloseTicket:     func(ctx context.Context, ticketNo string) error { return aiRepo.CloseTicket(ctx, ticketNo) },
-			DeleteComment:   func(ctx context.Context, id int64) error { return aiRepo.DeleteComment(ctx, id) },
+			ReplyTicket: func(ctx context.Context, ticketNo, reply string) error {
+				return aiRepo.ReplyTicket(ctx, ticketNo, reply)
+			},
+			CloseTicket:   func(ctx context.Context, ticketNo string) error { return aiRepo.CloseTicket(ctx, ticketNo) },
+			DeleteComment: func(ctx context.Context, id int64) error { return aiRepo.DeleteComment(ctx, id) },
 		}))
 		adminAssistant.SetUsageLog(func(feature string, userID int64, tokenCount, durationMs int) {
-			if err := aiRepo.LogUsage(context.Background(), feature, userID, os.Getenv("AI_LLM_MODEL"), tokenCount, durationMs); err != nil {
+			if err := aiRepo.LogUsage(context.Background(), feature, userID, config.String("AI_LLM_MODEL", ""), tokenCount, durationMs); err != nil {
 				log.Printf("WARN: ai usage log (admin assistant): %v", err)
 			}
 		})
@@ -246,15 +257,12 @@ func main() {
 
 // newJWT 构造验签器。secret 与 core 保持一致，缺失时回退开发默认值。
 func newJWT() *auth.JWT {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "dev-secret-change-in-production"
-	}
+	secret := config.String("JWT_SECRET", "dev-secret-change-in-production")
 	return auth.NewJWT(secret)
 }
 
 func getEnvDefault(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v := config.String(key, ""); v != "" {
 		return v
 	}
 	return def
@@ -272,7 +280,7 @@ func stripScheme(s string) string {
 
 // ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
 func ginMode() string {
-	if strings.EqualFold(os.Getenv("APP_ENV"), "dev") || strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
 		return gin.DebugMode
 	}
 	return gin.ReleaseMode

@@ -932,8 +932,7 @@ func (h *ManuscriptHTTPHandler) handleUpdateManuscript(w http.ResponseWriter, r 
 			req.Tags = tags
 		}
 	} else {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &req) {
 			return
 		}
 	}

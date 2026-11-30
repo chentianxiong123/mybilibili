@@ -1,20 +1,22 @@
 package main
 
 import (
-	"strings"
 	"context"
 	"database/sql"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "github.com/lib/pq"
 
 	"mybilibili/pkg/auth"
-	"mybilibili/pkg/observability"
 	"mybilibili/pkg/common/logging"
+	"mybilibili/pkg/config"
+	"mybilibili/pkg/observability"
 	"mybilibili/studio/internal/studio"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -29,18 +31,9 @@ func main() {
 		log.Printf("observability init degraded: %v", err)
 	}
 	defer cleanupObs()
-	dsn := os.Getenv("PG_DSN")
-	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
-	}
-	httpAddr := os.Getenv("HTTP_ADDR")
-	if httpAddr == "" {
-		httpAddr = ":8089"
-	}
-	dataDir := os.Getenv("STUDIO_DATA_DIR")
-	if dataDir == "" {
-		dataDir = "/tmp/studio-data"
-	}
+	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
+	httpAddr := config.String("HTTP_ADDR", ":8089")
+	dataDir := config.String("STUDIO_DATA_DIR", "/tmp/studio-data")
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
@@ -91,16 +84,13 @@ func main() {
 
 // newJWT 构造验签器。secret 与 core 保持一致，缺失时回退开发默认值。
 func newJWT() *auth.JWT {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "dev-secret-change-in-production"
-	}
+	secret := config.String("JWT_SECRET", "dev-secret-change-in-production")
 	return auth.NewJWT(secret)
 }
 
 // ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
 func ginMode() string {
-	if strings.EqualFold(os.Getenv("APP_ENV"), "dev") || strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
 		return gin.DebugMode
 	}
 	return gin.ReleaseMode

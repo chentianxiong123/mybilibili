@@ -50,8 +50,7 @@ func (h *HTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) {
 		Color        string  `json:"color"`
 		Mode         int32   `json:"mode"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if req.VideoID <= 0 || strings.TrimSpace(req.Content) == "" {

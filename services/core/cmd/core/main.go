@@ -17,7 +17,6 @@ import (
 	"encoding/json"
 	"log"
 	"net"
-	"os"
 	"strings"
 	"time"
 
@@ -43,6 +42,7 @@ import (
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/common/logging"
 	"mybilibili/pkg/common/middleware"
+	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
 	pb "mybilibili/pkg/pb"
 )
@@ -61,25 +61,13 @@ func main() {
 	}
 	defer cleanupObs()
 
-	dsn := os.Getenv("PG_DSN")
-	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
-	}
+	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "dev-secret-change-in-production"
-	}
+	jwtSecret := config.String("JWT_SECRET", "dev-secret-change-in-production")
 
-	grpcAddr := os.Getenv("GRPC_ADDR")
-	if grpcAddr == "" {
-		grpcAddr = ":9090"
-	}
+	grpcAddr := config.String("GRPC_ADDR", ":9090")
 
-	httpAddr := os.Getenv("HTTP_ADDR")
-	if httpAddr == "" {
-		httpAddr = ":8080"
-	}
+	httpAddr := config.String("HTTP_ADDR", ":8080")
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
@@ -150,20 +138,20 @@ func main() {
 	minioCfg := abstraction.DefaultMinioConfig()
 	// minio-go 不接受带 scheme 的 endpoint，剥掉 http(s):// 前缀。
 	stripScheme := func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") }
-	if v := os.Getenv("MINIO_ENDPOINT"); v != "" {
+	if v := config.String("MINIO_ENDPOINT", ""); v != "" {
 		minioCfg.Endpoint = stripScheme(v)
 		minioCfg.PublicEndpoint = stripScheme(v)
 	} else {
 		minioCfg.Endpoint = stripScheme(minioCfg.Endpoint)
 		minioCfg.PublicEndpoint = stripScheme(minioCfg.PublicEndpoint)
 	}
-	if v := os.Getenv("MINIO_ACCESS_KEY"); v != "" {
+	if v := config.String("MINIO_ACCESS_KEY", ""); v != "" {
 		minioCfg.AccessKey = v
 	}
-	if v := os.Getenv("MINIO_SECRET_KEY"); v != "" {
+	if v := config.String("MINIO_SECRET_KEY", ""); v != "" {
 		minioCfg.SecretKey = v
 	}
-	if v := os.Getenv("MINIO_BUCKET"); v != "" {
+	if v := config.String("MINIO_BUCKET", ""); v != "" {
 		minioCfg.BucketName = v
 	}
 	videoStorage, storageErr := abstraction.NewMinioStorageService(minioCfg)
@@ -227,28 +215,16 @@ func main() {
 	favoriteH := favorite.NewFavoriteHandler(db)
 	genericInteractionH := social.NewGenericInteractionHandler(interactionRepo)
 
-	mqType := os.Getenv("MQ_TYPE")
-	if mqType == "" {
-		mqType = "nats"
-	}
-	mqPath := os.Getenv("MQ_PATH")
-	if mqPath == "" {
-		mqPath = "/tmp/mybilibili-mq"
-	}
-	natsURL := os.Getenv("NATS_URL")
-	if natsURL == "" {
-		natsURL = "nats://127.0.0.1:4222"
-	}
+	mqType := config.String("MQ_TYPE", "nats")
+	mqPath := config.String("MQ_PATH", "/tmp/mybilibili-mq")
+	natsURL := config.String("NATS_URL", "nats://127.0.0.1:4222")
 	mq, err := abstraction.NewMessageQueue(abstraction.MessageQueueConfig{Type: mqType, Path: mqPath, NATSURL: natsURL})
 	if err != nil {
 		log.Printf("message queue %q unavailable (fallback to file): %v", mqType, err)
 		mq, _ = abstraction.NewMessageQueue(abstraction.MessageQueueConfig{Type: "file", Path: mqPath})
 	}
 
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		redisAddr = "127.0.0.1:6379"
-	}
+	redisAddr := config.String("REDIS_ADDR", "127.0.0.1:6379")
 	cacheStore, err := abstraction.NewCacheStore(abstraction.CacheStoreConfig{Type: "redis", Addr: redisAddr})
 	if err != nil {
 		log.Printf("redis cache unavailable (fallback to memory): %v", err)

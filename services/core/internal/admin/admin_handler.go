@@ -430,7 +430,7 @@ func (h *Handler) handleRolesByID(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(missing) > 0 {
-			httputil.WriteError(w, http.StatusBadRequest, "权限码不存在: " + strings.Join(missing, ", "))
+			httputil.WriteError(w, http.StatusBadRequest, "权限码不存在: "+strings.Join(missing, ", "))
 			return
 		}
 		ids := []int64{}
@@ -649,8 +649,7 @@ func (h *Handler) handleSecuritySettings(w http.ResponseWriter, r *http.Request)
 		httputil.WriteOK(w, h.loadSecuritySettings(r))
 	case "PUT":
 		var incoming map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&incoming); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &incoming) {
 			return
 		}
 		// 读-合并-写：前端只提交它认识的那几个字段，直接覆盖会把 password_policy 之类抹掉
@@ -867,8 +866,7 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteOK(w, map[string]any{"list": list})
 	case "POST":
 		var t ScheduledTask
-		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &t) {
 			return
 		}
 		if err := h.svc.CreateScheduledTask(r.Context(), &t); err != nil {
@@ -878,8 +876,7 @@ func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteOK(w, t)
 	case "PUT":
 		var t ScheduledTask
-		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
-			httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+		if !httputil.BindJSON(w, r, &t) {
 			return
 		}
 		if err := h.svc.UpdateScheduledTask(r.Context(), &t); err != nil {
@@ -912,8 +909,7 @@ func (h *Handler) handleScheduledTaskToggle(w http.ResponseWriter, r *http.Reque
 		ID      int64 `json:"id"`
 		Enabled int32 `json:"enabled"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	_ = h.svc.ToggleScheduledTask(r.Context(), req.ID, req.Enabled)

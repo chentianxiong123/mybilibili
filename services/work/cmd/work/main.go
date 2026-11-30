@@ -10,12 +10,14 @@ import (
 	"syscall"
 	"time"
 
-	_ "github.com/lib/pq"
 	"mybilibili/pkg/abstraction"
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/common/logging"
-	"mybilibili/work/internal/work"
+	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
+	"mybilibili/work/internal/work"
+
+	_ "github.com/lib/pq"
 )
 
 func main() {
@@ -43,18 +45,18 @@ func main() {
 	minioCfg := abstraction.DefaultMinioConfig()
 	minioCfg.Endpoint = "127.0.0.1:9000"
 	minioCfg.PublicEndpoint = "127.0.0.1:9000"
-	if v := os.Getenv("MINIO_ENDPOINT"); v != "" {
+	if v := config.String("MINIO_ENDPOINT", ""); v != "" {
 		// minio-go 不接受带 scheme 的 endpoint，剥掉 http(s):// 前缀。
 		minioCfg.Endpoint = stripScheme(v)
 		minioCfg.PublicEndpoint = stripScheme(v)
 	}
-	if v := os.Getenv("MINIO_ACCESS_KEY"); v != "" {
+	if v := config.String("MINIO_ACCESS_KEY", ""); v != "" {
 		minioCfg.AccessKey = v
 	}
-	if v := os.Getenv("MINIO_SECRET_KEY"); v != "" {
+	if v := config.String("MINIO_SECRET_KEY", ""); v != "" {
 		minioCfg.SecretKey = v
 	}
-	if v := os.Getenv("MINIO_BUCKET"); v != "" {
+	if v := config.String("MINIO_BUCKET", ""); v != "" {
 		minioCfg.BucketName = v
 	}
 	storage, err := abstraction.NewMinioStorageService(minioCfg)
@@ -149,7 +151,7 @@ func main() {
 }
 
 func getEnv(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v := config.String(key, ""); v != "" {
 		return v
 	}
 	return def

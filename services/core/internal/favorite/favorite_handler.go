@@ -118,8 +118,7 @@ func (h *FavoriteHandler) createFolder(w http.ResponseWriter, r *http.Request, u
 		Name    string `json:"name"`
 		Visible *int   `json:"visible"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	if strings.TrimSpace(req.Name) == "" {

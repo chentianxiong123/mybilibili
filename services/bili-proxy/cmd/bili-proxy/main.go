@@ -5,14 +5,15 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 
-	_ "github.com/lib/pq"
 	"mybilibili/bili-proxy/internal/bilibili"
 	"mybilibili/bili-proxy/internal/proxy"
-	"github.com/gin-gonic/gin"
+	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
+
+	"github.com/gin-gonic/gin"
+	_ "github.com/lib/pq"
 )
 
 const defaultListen = ":8091"
@@ -25,14 +26,8 @@ func main() {
 	}
 	defer cleanupObs()
 
-	listen := os.Getenv("LISTEN")
-	if listen == "" {
-		listen = defaultListen
-	}
-	pgDSN := os.Getenv("PG_DSN")
-	if pgDSN == "" {
-		pgDSN = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
-	}
+	listen := config.String("LISTEN", defaultListen)
+	pgDSN := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 	db, err := sql.Open("postgres", pgDSN)
 	if err != nil {
 		log.Fatalf("open db: %v", err)
@@ -42,7 +37,7 @@ func main() {
 		log.Fatalf("ping db: %v", err)
 	}
 
-	client := bilibili.NewClient(os.Getenv("BILI_SESSDATA"))
+	client := bilibili.NewClient(config.String("BILI_SESSDATA", ""))
 
 	mux := http.NewServeMux()
 	proxy.NewHandler(db, client).Register(mux)
@@ -76,7 +71,7 @@ func main() {
 
 // ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
 func ginMode() string {
-	if strings.EqualFold(os.Getenv("APP_ENV"), "dev") || strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
 		return gin.DebugMode
 	}
 	return gin.ReleaseMode

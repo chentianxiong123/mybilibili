@@ -1,7 +1,6 @@
 package creator
 
 import (
-	"encoding/json"
 	"net/http"
 
 	myerr "mybilibili/pkg/errors"
@@ -78,8 +77,7 @@ func (h *Handler) handleRedeem(w http.ResponseWriter, r *http.Request) {
 		CouponID     int64 `json:"coupon_id"`
 		ManuscriptID int64 `json:"manuscript_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	amount, err := h.svc.Redeem(r.Context(), uid, req.CouponID, req.ManuscriptID)
@@ -108,8 +106,7 @@ func (h *Handler) handleGrant(w http.ResponseWriter, r *http.Request) {
 		Amount int    `json:"amount"`
 		Reason string `json:"reason"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	id, err := h.svc.Grant(r.Context(), req.UserID, req.Amount, req.Reason)
@@ -143,8 +140,7 @@ func (h *Handler) handleTaskProgress(w http.ResponseWriter, r *http.Request) {
 		TaskID int64 `json:"task_id"`
 		Delta  int   `json:"delta"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid body")
+	if !httputil.BindJSON(w, r, &req) {
 		return
 	}
 	reward, err := h.svc.RecordTaskProgress(r.Context(), uid, req.TaskID, req.Delta)

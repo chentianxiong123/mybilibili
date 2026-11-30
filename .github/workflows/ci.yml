@@ -52,6 +52,8 @@ test:
       run: bash ./scripts/arch-gate.sh
     - name: 响应规范化门禁（手写 error map 计数）
       run: bash ./scripts/resp-gate.sh
+    - name: 配置规范化门禁（cmd 裸 os.Getenv）
+      run: bash ./scripts/config-gate.sh
 
     # ---------- Lint 门禁 ----------
     # 多 module 仓库：根目录无 go.mod，必须逐模块跑（根目录跑会报

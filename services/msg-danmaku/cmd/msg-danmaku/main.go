@@ -1,13 +1,12 @@
 package main
 
 import (
-	"strings"
 	"context"
 	"database/sql"
 	"log"
 	"net"
 	"net/http"
-	"os"
+	"strings"
 
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
@@ -17,9 +16,11 @@ import (
 	"mybilibili/msg-danmaku/internal/danmaku"
 	"mybilibili/msg-danmaku/internal/message"
 	"mybilibili/pkg/auth"
-	"mybilibili/pkg/observability"
 	"mybilibili/pkg/common/logging"
+	"mybilibili/pkg/config"
+	"mybilibili/pkg/observability"
 	pb "mybilibili/pkg/pb"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -34,20 +35,11 @@ func main() {
 		log.Printf("observability init degraded: %v", err)
 	}
 	defer cleanupObs()
-	dsn := os.Getenv("PG_DSN")
-	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable"
-	}
+	dsn := config.String("PG_DSN", "postgres://postgres:postgres@localhost:5432/mybilibili?sslmode=disable")
 
-	httpAddr := os.Getenv("HTTP_ADDR")
-	if httpAddr == "" {
-		httpAddr = ":8086"
-	}
+	httpAddr := config.String("HTTP_ADDR", ":8086")
 
-	grpcAddr := os.Getenv("GRPC_ADDR")
-	if grpcAddr == "" {
-		grpcAddr = ":9086"
-	}
+	grpcAddr := config.String("GRPC_ADDR", ":9086")
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
@@ -68,18 +60,12 @@ func main() {
 	notifBroadcaster := message.NewNotificationBroadcaster()
 
 	// Redis 未读红点缓存（DB 仍为源真相）
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		redisAddr = "localhost:6379"
-	}
+	redisAddr := config.String("REDIS_ADDR", "localhost:6379")
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close() //nolint:errcheck // defer 关闭,忽略返回
 	unreadCache := message.NewUnreadCache(rdb, messageRepo, 0)
 
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "dev-secret-change-in-production"
-	}
+	jwtSecret := config.String("JWT_SECRET", "dev-secret-change-in-production")
 	jwt := auth.NewJWT(jwtSecret)
 
 	messageH := message.NewMessageHTTPHandler(messageRepo, notifBroadcaster, unreadCache, jwt)
@@ -126,7 +112,7 @@ func main() {
 
 // ginMode 返回 gin 运行模式：dev 用 debug，其余 release。
 func ginMode() string {
-	if strings.EqualFold(os.Getenv("APP_ENV"), "dev") || strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+	if strings.EqualFold(config.String("APP_ENV", ""), "dev") || strings.EqualFold(config.String("APP_ENV", ""), "development") {
 		return gin.DebugMode
 	}
 	return gin.ReleaseMode
