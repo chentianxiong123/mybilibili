@@ -81,3 +81,6 @@ external/cf-whisper-worker/.wrangler/
 # 一次性 filter-repo 备份（170M），保留在本地作 emergency restore 用，不进仓库
 .git.bak-before-filter-repo
 
+
+# 历史存档：物理保留，历史/贡献由 archive/* 分支 + mybilibili-project org 仓库承载
+experimental/
