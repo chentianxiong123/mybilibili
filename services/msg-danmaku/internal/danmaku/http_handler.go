@@ -201,8 +201,13 @@ func (h *HTTPHandler) handleSSE(w http.ResponseWriter, r *http.Request) {
 	videoIDStr := r.URL.Query().Get("video_id")
 	videoID, err := strconv.ParseInt(videoIDStr, 10, 64)
 	if err != nil {
-		http.Error(w, "invalid video_id", 400)
-		return
+		// bvid（BV 号）回退解码
+		if id, derr := bvidpkg.Decode(videoIDStr); derr == nil {
+			videoID = id
+		} else {
+			http.Error(w, "invalid video_id", 400)
+			return
+		}
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
