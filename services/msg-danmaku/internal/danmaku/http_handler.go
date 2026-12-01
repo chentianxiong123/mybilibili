@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	bvidpkg "mybilibili/pkg/bvid"
 	"mybilibili/pkg/httputil"
 )
 
@@ -70,6 +71,11 @@ func (h *HTTPHandler) handleSend(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) handleListByVideo(w http.ResponseWriter, r *http.Request) {
 	videoIDStr := strings.TrimPrefix(r.URL.Path, "/api/v1/danmaku/video/")
 	videoID, _ := strconv.ParseInt(videoIDStr, 10, 64)
+	if videoID == 0 { // bvid（BV 号）回退解码
+		if id, err := bvidpkg.Decode(videoIDStr); err == nil {
+			videoID = id
+		}
+	}
 	startTimeStr := r.URL.Query().Get("start_time")
 	endTimeStr := r.URL.Query().Get("end_time")
 	if startTimeStr != "" && endTimeStr != "" {

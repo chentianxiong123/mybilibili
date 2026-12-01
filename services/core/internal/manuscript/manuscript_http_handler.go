@@ -828,6 +828,12 @@ func (h *ManuscriptHTTPHandler) handleHot(w http.ResponseWriter, r *http.Request
 func (h *ManuscriptHTTPHandler) handleManuscriptDetail(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(httputil.PathValue(r, "id"), 10, 64)
 	if id <= 0 {
+		// bvid（视频 BV 号）回退解码 → video id，随后按 video id 兜底查 manuscript。
+		if vid, err := bvidpkg.Decode(httputil.PathValue(r, "id")); err == nil {
+			id = vid
+		}
+	}
+	if id <= 0 {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid manuscript id")
 		return
 	}
