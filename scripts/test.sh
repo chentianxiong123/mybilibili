@@ -43,7 +43,7 @@ backend() {
     shared/pkg
     services/core
     services/search
-    services/msg-danmaku
+    services/messaging
     services/live
     services/ai
     services/studio
@@ -64,7 +64,7 @@ backend_cov() {
     shared/pkg
     services/core
     services/search
-    services/msg-danmaku
+    services/messaging
     services/live
     services/ai
     services/studio

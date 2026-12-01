@@ -10,12 +10,12 @@ import (
 )
 
 func main() {
-	// 统一日志: LOG_DIR 未设置则 stdout(dev 不落盘), 设置则写 <LOG_DIR>/msg-danmaku.log(部署落盘)。
-	logWriter := logging.New(logging.Options{Name: "msg-danmaku"})
+	// 统一日志: LOG_DIR 未设置则 stdout(dev 不落盘), 设置则写 <LOG_DIR>/messaging.log(部署落盘)。
+	logWriter := logging.New(logging.Options{Name: "messaging"})
 	defer logWriter.Close()
 
 	// 可观测性基座：zap 结构化日志（复用文件轮转 writer）、OTEL 链路、Prometheus 指标。
-	cleanupObs, err := observability.InitWithWriter(context.Background(), "msg-danmaku", logWriter.Writer())
+	cleanupObs, err := observability.InitWithWriter(context.Background(), "messaging", logWriter.Writer())
 	if err != nil {
 		log.Printf("observability init degraded: %v", err)
 	}

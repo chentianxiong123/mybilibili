@@ -575,7 +575,7 @@ func (r *Repository) ManuscriptTrend(ctx context.Context, userID int64) (map[str
 	}
 
 	// 弹幕日指标按稿件汇总，再按与 views 相同的顺序累加成累计曲线。
-	// 表 manuscript_daily_metrics.danmaku_count 由 msg-danmaku 服务每日 UPSERT 写入。
+	// 表 manuscript_daily_metrics.danmaku_count 由 messaging 服务每日 UPSERT 写入。
 	danmakuByManuscript := map[int64]int64{}
 	drows, err := r.db.QueryContext(ctx, `
 		SELECT manuscript_id, COALESCE(SUM(danmaku_count),0)

@@ -4,7 +4,7 @@ name: build-and-push
 # wap 不做镜像（将打包为 App）。
 # 触发方式: push main 自动触发（transcoder 不做容器，裸跑宿主机用系统 ffmpeg）。
 # 镜像 tag: git-sha (精确回滚) + latest (默认拉取)。
-# 仓库: ghcr.io/chentianxiong123/mybilibili-{core,search,msg-danmaku,live,ai,studio,work,bili,web,admin}
+# 仓库: ghcr.io/chentianxiong123/mybilibili-{core,search,messaging,live,ai,studio,work,bili,web,admin}
 
 on:
   push:
@@ -192,7 +192,7 @@ integration-test:
         include:
           - {service: core,          name: core,        target: runtime}
           - {service: search,        name: search,      target: runtime}
-          - {service: msg-danmaku,   name: msg-danmaku, target: runtime}
+          - {service: messaging,   name: messaging, target: runtime}
           - {service: live,          name: live,        target: runtime}
           - {service: ai,            name: ai,          target: runtime}
           - {service: studio,        name: studio,      target: runtime}

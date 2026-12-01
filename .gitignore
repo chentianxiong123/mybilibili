@@ -11,7 +11,7 @@
 # 注意：路径必须以 / 开头才匹配根目录
 /core
 /search
-/msg-danmaku
+/messaging
 /ai
 /studio
 /work

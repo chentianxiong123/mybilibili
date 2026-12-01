@@ -107,7 +107,7 @@ export default {
         },
 
         ///////// 实时推送 /////////
-        // 连后端 /sse/notification（网关已指到 msg-danmaku:8086）。
+        // 连后端 /sse/notification（网关已指到 messaging:8086）。
         // EventSource 设不了请求头，靠同源 HttpOnly cookie 鉴权（与 videoProcess.ts 同理）。
         // 事件：connected（忽略）、unread_init/unread_counts（校准红点）、
         // message（新私信，增量进会话）。断线浏览器自动重连，无需自建逻辑

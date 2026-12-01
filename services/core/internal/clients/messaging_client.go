@@ -25,7 +25,7 @@ func NewMsgDanmakuClient() (*MsgDanmakuClient, error) {
 	}
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		return nil, fmt.Errorf("msg-danmaku gRPC dial: %w", err)
+		return nil, fmt.Errorf("messaging gRPC dial: %w", err)
 	}
 	return &MsgDanmakuClient{conn: conn, client: pb.NewMsgDanmakuServiceClient(conn)}, nil
 }
@@ -55,6 +55,6 @@ func (c *MsgDanmakuClient) SendNotification(ctx context.Context, senderID, recei
 		TargetId: targetID, CommentId: commentID,
 	})
 	if err != nil {
-		log.Printf("msg-danmaku gRPC SendMessage error: %v", err)
+		log.Printf("messaging gRPC SendMessage error: %v", err)
 	}
 }

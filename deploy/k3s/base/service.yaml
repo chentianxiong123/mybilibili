@@ -20,9 +20,9 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: msg-danmaku, namespace: mybilibili}
+metadata: {name: messaging, namespace: mybilibili}
 spec:
-  selector: {app: msg-danmaku}
+  selector: {app: messaging}
   ports:
     - {name: http, port: 8086, targetPort: 8086}
     - {name: grpc, port: 9086, targetPort: 9086}

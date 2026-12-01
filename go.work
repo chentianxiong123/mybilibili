@@ -11,7 +11,7 @@ use (
 	./services/bili-proxy
 	./services/core
 	./services/live
-	./services/msg-danmaku
+	./services/messaging
 	./services/search
 	./services/studio
 	./services/work

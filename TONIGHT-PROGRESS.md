@@ -43,7 +43,7 @@
    配 `AI_PGVECTOR_URL` 并考虑本地 embedding-llamacpp-vulkan(8081) 或 cpa embedding 模型。
 4. ⚠️ **这是 go.work workspace**，`./services/...` 目录前缀 pattern 不可用（会报
    "directory prefix does not contain modules listed in go.work"）。逐 module 测：
-   `cd services/ai && go test -race ./...`（ai/core/search/live/msg-danmaku/studio/work/bili-proxy 各自）。
+   `cd services/ai && go test -race ./...`（ai/core/search/live/messaging/studio/work/bili-proxy 各自）。
    ai 服务已验证启动健康（langchaingo caller 用 agnes3.0 初始化成功，HTTP:8088/gRPC:9088）。
 5. web/user vitest 全绿
 6. git commit（不推送）
@@ -79,7 +79,7 @@
 > 本轮无源码改动（空壳早已打通并 commit 898a342d），本轮补空 commit b7501695 作标记。
 
 ## 1. 服务（docker compose，dev/）
-- 全部 Up（无容器退出）：core=8080 / ai=8088 / search=8084 / msg-danmaku=8086 / live=8087 / studio=8089 / bili=8091 /
+- 全部 Up（无容器退出）：core=8080 / ai=8088 / search=8084 / messaging=8086 / live=8087 / studio=8089 / bili=8091 /
   work / bili-proxy / pg16-zhparser / redis / nats / minio / srs / traefik。
 - ai 容器 env 确认：`AI_LLM_BASE_URL=http://192.168.31.213:8317/v1`、`AI_LLM_MODEL=agnes-3.0-flash`、`AI_LLM_API_KEY` 已注入。
 
@@ -106,9 +106,9 @@
   （agnes 是 chat 模型，真向量检索需另配独立 embedding 端点，超出今晚范围）。
 
 ## 4. 测试结果
-- **go build**：workspace 逐 module（services/{ai,bili-proxy,core,live,msg-danmaku,search,studio,work}、shared/pkg）全部 OK。
+- **go build**：workspace 逐 module（services/{ai,bili-proxy,core,live,messaging,search,studio,work}、shared/pkg）全部 OK。
   （go.work 多 module，`./...` 顶层 pattern 不可用，逐 module 构建。）
-- **go test -race ./...**（逐 module）：services/{ai,core,search,live,msg-danmaku,studio,work,bili-proxy}、shared/pkg **全绿（0 失败）**。
+- **go test -race ./...**（逐 module）：services/{ai,core,search,live,messaging,studio,work,bili-proxy}、shared/pkg **全绿（0 失败）**。
 - **tests/integration**：带 `-tags integration` 编译通过（本轮未跑集成用例，无 live 集成环境）。
 - **前端 vitest**（web/user）：`bun run test -- --run` → **949 passed (949) / 63 files passed**，匹配基线。
 

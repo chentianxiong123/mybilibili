@@ -5,7 +5,7 @@
 #   docker build --build-arg SERVICE=bili-proxy --build-arg CMD_DIR=bili-proxy -t mybilibili-bili .
 #
 # SERVICE 取值（与 services/ 下目录名一致）:
-#   core ai search msg-danmaku live studio work bili-proxy
+#   core ai search messaging live studio work bili-proxy
 # CMD_DIR: 服务 cmd 下的子目录名（默认与 SERVICE 相同）。
 #   bili-proxy 服务需 --build-arg CMD_DIR=bili-proxy
 

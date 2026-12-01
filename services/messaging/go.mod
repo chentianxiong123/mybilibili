@@ -1,4 +1,4 @@
-module mybilibili/msg-danmaku
+module mybilibili/messaging
 
 go 1.26.5
 

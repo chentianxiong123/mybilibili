@@ -95,7 +95,7 @@ kubectl apply -k deploy/k3s/overlays/prod
 ## 镜像与升级
 
 - CI（`.github/workflows/ci.yml`）push main 自动构建推 GHCR，仓库路径为
-  `ghcr.io/chentianxiong123/mybilibili/{core,search,msg-danmaku,live,ai,studio,work,bili,web,admin}`
+  `ghcr.io/chentianxiong123/mybilibili/{core,search,messaging,live,ai,studio,work,bili,web,admin}`
   （**slash** 路径，不是 `mybilibili-core` 这种 hyphen 名），同时推 `latest` 和 `git-sha`。
 - 业务镜像：`overlays/prod/kustomization.yaml` 的 `images[].newTag` 锁 git-sha。
   **升级**：改 `newTag` 为新 git-sha → `kubectl apply -k deploy/k3s/overlays/prod`；**回滚**同理改回旧值。

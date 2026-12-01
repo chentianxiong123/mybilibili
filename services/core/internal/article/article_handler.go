@@ -22,7 +22,7 @@ type Handler struct {
 	notifier MessageNotifier
 }
 
-// MessageNotifier 写站内信的通知出口。生产环境由 msg-danmaku gRPC 客户端实现，
+// MessageNotifier 写站内信的通知出口。生产环境由 messaging gRPC 客户端实现，
 // 负责落库、失效未读缓存并推送 SSE；测试环境未注入时退回直写 messages 表。
 type MessageNotifier interface {
 	SendNotification(ctx context.Context, senderID, receiverID int64, content string, msgType int32, targetID, commentID int64)

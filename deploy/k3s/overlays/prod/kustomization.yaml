@@ -26,7 +26,7 @@ images:
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
   - name: ghcr.io/chentianxiong123/mybilibili/search
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
-  - name: ghcr.io/chentianxiong123/mybilibili/msg-danmaku
+  - name: ghcr.io/chentianxiong123/mybilibili/messaging
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc
   - name: ghcr.io/chentianxiong123/mybilibili/live
     newTag: b7863aa4b9e67e8efb9836f28dfa49b3eb4f97dc

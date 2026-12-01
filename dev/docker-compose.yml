@@ -17,8 +17,8 @@
 #   /wap/*              → wap:5174        (Vite SPA)
 #   /api/v1/search/*    → search:8084
 #   /api/v1/recommend/* → search:8084
-#   /api/v1/danmaku/*   → msg-danmaku:8086
-#   /api/v1/message/*   → msg-danmaku:8086
+#   /api/v1/danmaku/*   → messaging:8086
+#   /api/v1/message/*   → messaging:8086
 #   /api/v1/live/*      → live:8087
 #   /api/v1/ai/*        → ai:8088
 #   /api/v1/subtitle/*  → ai:8088
@@ -26,7 +26,7 @@
 #   /api/v1/bili/*      → bili:8091
 #   /api/v1/* (default) → core:8080
 #   /uploads /covers /videos → core:8080
-#   /sse/notification   → msg-danmaku:8086 (私信/通知推送，后端 handleNotificationSSE)
+#   /sse/notification   → messaging:8086 (私信/通知推送，后端 handleNotificationSSE)
 #   /sse/* (其他)        → core:8080
 #   /ws/*               → live:8087
 #   /                   → web:3200       (Nuxt SSR, default catch-all)
@@ -199,19 +199,19 @@ services:
       pg16: {condition: service_started}
     networks: [mylib]
 
-  msg-danmaku:
-    image: mybilibili-msg-danmaku:dev
+  messaging:
+    image: mybilibili-messaging:dev
     build:
       <<: *go-build
       args:
-        SERVICE: msg-danmaku
-    container_name: mybilibili-msg-danmaku
+        SERVICE: messaging
+    container_name: mybilibili-messaging
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
     environment:
       - HTTP_ADDR=:8086
       - GRPC_ADDR=:9086
-      - SERVICE=msg-danmaku
+      - SERVICE=messaging
     ports: ["8086:8086"]
     volumes:
       - ../:/app
@@ -388,7 +388,7 @@ services:
       - HOST=0.0.0.0
       - CORE_HOST=mybilibili-core
       - SEARCH_HOST=mybilibili-search
-      - MSG_HOST=mybilibili-msg-danmaku
+      - MSG_HOST=mybilibili-messaging
       - LIVE_HOST=mybilibili-live
     volumes:
       - ../web/user:/app

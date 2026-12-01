@@ -18,7 +18,7 @@ echo "========== Go 模块覆盖率 =========="
 TOTAL_LINES=0
 TOTAL_COVERED=0
 
-for d in shared/pkg services/core services/search services/ai services/msg-danmaku services/live services/studio services/work services/bili-proxy; do
+for d in shared/pkg services/core services/search services/ai services/messaging services/live services/studio services/work services/bili-proxy; do
   if [ -f "$d/go.mod" ]; then
     name=$(echo "$d" | tr '/' '_')
     out="$COVERAGE_DIR/${name}.out"

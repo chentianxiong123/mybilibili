@@ -35,7 +35,7 @@
 
 ```
 mybilibili/
-├── services/                 # Go 后端（core/search/msg-danmaku/live/ai/work/bili-proxy/transcoder；studio 已废弃仍在链路）
+├── services/                 # Go 后端（core/search/messaging/live/ai/work/bili-proxy/transcoder；studio 已废弃仍在链路）
 ├── shared/                   # Go 公共包（auth/httputil/pb 客户端等）
 ├── proto/                    # gRPC 定义
 ├── contracts/                # OpenAPI 契约
@@ -111,7 +111,7 @@ bash scripts/test.sh backend      # 逐 Go 模块 go test
 |---|---|---|
 | **core-service** | 核心服务 | 用户/鉴权/分类/稿件/视频/评论/弹幕管理/动态/收藏/关注/历史/互动/分享/审核/举报/违禁词/客服工单/运营统计/定时与运营任务/SSE，HTTP :8080 + gRPC :9090 |
 | **search-service** | 搜索/推荐/画像 | 视频/用户搜索、搜索建议、热搜榜、推荐(for-you/热门/相关)、创作者统计、用户画像、搜索引擎索引管理，:8084/:9084 |
-| **msg-danmaku-service** | 弹幕/消息 | 弹幕(发送/获取/趋势/管理)、私信会话、@/点赞/回复/系统通知、未读数、SSE 弹幕与通知推送，:8086/:9086 |
+| **messaging-service** | 弹幕/消息 | 弹幕(发送/获取/趋势/管理)、私信会话、@/点赞/回复/系统通知、未读数、SSE 弹幕与通知推送，:8086/:9086 |
 | **live-service** | 直播 | 直播间 CRUD/开播停播状态/定时开播、SRS hook、WebSocket 房间会话、连麦(麦位/音视频)，:8087 |
 | **ai-service** | 字幕/AI 中心 | 字幕(生成/上传/SRT导入/扫描/默认)、AI 摘要、AI 审核(评论/回复/举报/内容)、AI 助手对话、AI 客服技能与路由、用量统计，:8088/:9088 |
 | **studio-service** | 创作中心 | 素材上传、导出任务，:8089。**已废弃，不再维护**（功能极简 298 行，仍可构建/部署但无后续开发） |
@@ -138,7 +138,7 @@ bash scripts/test.sh backend      # 逐 Go 模块 go test
 ### 部署布局（`deploy/k3s/base/`）
 
 - `infra.yaml`：PostgreSQL 主从、Redis 主从、NATS StatefulSet 集群、MinIO
-- `backend.yaml`：8 个业务 Deployment（core/ai/bili/live/msg-danmaku/search/studio/work），多数 `replicas: 2` 跨节点分布（work 为单副本）；transcoder 不容器化，裸跑宿主机
+- `backend.yaml`：8 个业务 Deployment（core/ai/bili/live/messaging/search/studio/work），多数 `replicas: 2` 跨节点分布（work 为单副本）；transcoder 不容器化，裸跑宿主机
 - `frontend.yaml`：web/admin 双副本；SSR 上游由 `CORE_HOST/SEARCH_HOST/MSG_HOST/LIVE_HOST` 指向集群 Service
 - `ingress.yaml`：Traefik IngressRoute + Middleware（限流、压缩、安全头、静态缓存）
 - `networkpolicy.yaml`：业务 Pod 基础网络隔离（ingress 仅 traefik/同 namespace，egress 到 infra/DNS/外部依赖）
@@ -210,14 +210,14 @@ bash scripts/test.sh backend      # 逐 Go 模块 go test
   - 创作者总览（`/creator/stats/overview`）、粉丝排行（`fans-ranking`）、粉丝趋势（`fans-trend`）、稿件趋势（`manuscript-trend`）、最新评论（`latest-comments`）、总趋势（`trend`）、榜单（`ranking`）
 - **用户画像**（`/profile/`、`/profile/record/`，`clients/profile_recorder.go`）
 
-### 7. 消息与通知（msg-danmaku-service）
+### 7. 消息与通知（messaging-service）
 - **私信会话**：会话列表（`/message/conversations`）、会话内消息（`/message/conversations/`）、指定用户会话（`/message/user/`）、发送（`/message/send`）
 - 未读：未读数（`/message/unread`）、未读统计（`/message/unread/counts`）、按会话未读（`/message/conversation/unread/`）、批量已读（`/message/batch/read`）
 - **通知类型**：@提及（`/message/at`）、点赞（`/message/likes`）、回复（`/message/replies`）、系统通知（`/message/system`）、通知落库（`notifications` 表）
 - 消息设置（`/message/settings`，开关各类型通知）
 - **SSE 实时推送**：弹幕流（`/sse/danmaku`）、通知流（`/sse/notification`）、视频处理进度（core `/video/process/sse/`）
 - 弹幕：发送（`/danmaku/send`）、按视频获取（`/danmaku/video/`）、批量计数（`/danmaku/batch-count`）、趋势（`/danmaku/trend`）、创作者弹幕管理（`/creator/danmaku/`）
-- 管理端点：弹幕审核（msg-danmaku 的 `/message/admin/`）
+- 管理端点：弹幕审核（messaging 的 `/message/admin/`）
 
 ### 8. 直播（live-service + 前端全量 composables）
 - 直播间管理：创建/详情/按主播查询/分页列表/更新/开播-停播状态（`/live/room*`）
@@ -395,12 +395,12 @@ push main ──► test(门禁脚本 + golangci-lint + 逐模块单测) ──�
 | **test** | `scripts/arch-gate.sh` / `resp-gate.sh` / `config-gate.sh` / `security-gate.sh` + golangci-lint（逐 module）+ `scripts/test.sh backend-cov` | 门禁失败则不构建镜像（CI 不跑 `go vet`） |
 | **frontend-test** | `scripts/test.sh frontend`（vitest） | web/user + web/admin |
 | **integration-test / contract-test** | `scripts/test.sh integration` / `contract` | 起 compose 后跑 |
-| **build-backend** | 8 个后端服务镜像 | core / search / msg-danmaku / live / ai / studio / work / bili |
+| **build-backend** | 8 个后端服务镜像 | core / search / messaging / live / ai / studio / work / bili |
 | **build-frontend** | 2 个前端应用镜像 | web（:3200）/ admin（:3100） |
 
 ### 镜像与版本策略
 
-- **镜像仓库**：`ghcr.io/chentianxiong123/mybilibili/{core,search,msg-danmaku,live,ai,studio,work,bili,web,admin}`
+- **镜像仓库**：`ghcr.io/chentianxiong123/mybilibili/{core,search,messaging,live,ai,studio,work,bili,web,admin}`
   （CI 的 `IMAGE_PREFIX=<prefix>/mybilibili` + `/<name>`，不是 `mybilibili-<name>`）
 - **tag 策略（分场景）**：
   - `:latest` —— 仅开发机 compose / 追溯用，不作为生产引用

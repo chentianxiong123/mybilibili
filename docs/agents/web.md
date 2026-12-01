@@ -65,7 +65,7 @@ Nuxt 4 + Vue 3 + Element Plus。**`ssr:false`（SPA）**：`web/user/app` = app 
 - 私信实时推送（2026-10-10 接上）：设计见
   `docs/archive/backend/refactor/20-websocket-sse-http-comparison.md`（单向推送用 SSE）。
   链路：`whisper.vue` 的 EventSource → `/sse/notification` → traefik 指到
-  msg-danmaku:8086（compose/k3s ingress 里 `/sse/notification` 之前错指到 core，
+  messaging:8086（compose/k3s ingress 里 `/sse/notification` 之前错指到 core，
   实测 404，已改）。事件：`unread_init`/`unread_counts` 校准红点，`message`
   增量进会话（取最新一条落本地，正看着的直接标已读）。注意两坑：
   （1）挂载时 pinia isLogin 可能还没就绪，必须 watch isLogin 补连；

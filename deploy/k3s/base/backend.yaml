@@ -92,12 +92,12 @@ spec:
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: msg-danmaku, namespace: mybilibili}
+metadata: {name: messaging, namespace: mybilibili}
 spec:
   replicas: 2
-  selector: {matchLabels: {app: msg-danmaku}}
+  selector: {matchLabels: {app: messaging}}
   template:
-    metadata: {labels: {app: msg-danmaku}}
+    metadata: {labels: {app: messaging}}
     spec:
       securityContext: {seccompProfile: {type: RuntimeDefault}}
       topologySpreadConstraints:
@@ -105,12 +105,12 @@ spec:
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
-            matchLabels: {app: msg-danmaku}
+            matchLabels: {app: messaging}
       imagePullSecrets:
         - name: ghcr-secret
       containers:
-        - name: msg-danmaku
-          image: ghcr.io/chentianxiong123/mybilibili/msg-danmaku
+        - name: messaging
+          image: ghcr.io/chentianxiong123/mybilibili/messaging
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef: {name: mybilibili-config}

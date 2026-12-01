@@ -43,7 +43,7 @@ header（`AppHeader.vue`）挂载时并发发起 6+ 个请求（用户信息、�
 
 ```
 core-service  GET /api/v1/user/info/8         0.5 ~ 0.7 ms
-msg-danmaku   GET /api/v1/message/unread      1.5 ~ 2.0 ms
+messaging   GET /api/v1/message/unread      1.5 ~ 2.0 ms
 ```
 
 ### SSR 页面加载时间对比

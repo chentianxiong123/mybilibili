@@ -102,11 +102,11 @@ spec:
       priority: 15
       services: [{name: search, port: 8084}]
       middlewares: [{name: rate-limit}, {name: security-headers}]
-    # 弹幕/消息 → msg-danmaku
+    # 弹幕/消息 → messaging
     - match: PathPrefix(`/api/v1/danmaku/`) || PathPrefix(`/api/v1/message/`)
       kind: Rule
       priority: 15
-      services: [{name: msg-danmaku, port: 8086}]
+      services: [{name: messaging, port: 8086}]
       middlewares: [{name: rate-limit}, {name: security-headers}]
     # 直播 → live
     - match: PathPrefix(`/api/v1/live/`)
@@ -133,11 +133,11 @@ spec:
       services: [{name: bili, port: 8091}]
       middlewares: [{name: rate-limit}, {name: security-headers}]
     # SSE 推送
-    # 通知推送（私信/未读）→ msg-danmaku；其余 /sse/* 仍走 core
+    # 通知推送（私信/未读）→ messaging；其余 /sse/* 仍走 core
     - match: PathPrefix(`/sse/notification`)
       kind: Rule
       priority: 15
-      services: [{name: msg-danmaku, port: 8086}]
+      services: [{name: messaging, port: 8086}]
       middlewares: [{name: security-headers}]
     - match: PathPrefix(`/sse/`)
       kind: Rule

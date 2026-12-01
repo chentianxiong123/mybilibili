@@ -15,15 +15,15 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
-	"mybilibili/msg-danmaku/internal/danmaku"
-	"mybilibili/msg-danmaku/internal/message"
+	"mybilibili/messaging/internal/danmaku"
+	"mybilibili/messaging/internal/message"
 	"mybilibili/pkg/auth"
 	"mybilibili/pkg/config"
 	"mybilibili/pkg/observability"
 	pb "mybilibili/pkg/pb"
 )
 
-// App 聚合 msg-danmaku 服务的全部依赖：db/redis → repo → service → handler。
+// App 聚合 messaging 服务的全部依赖：db/redis → repo → service → handler。
 type App struct {
 	db               *sql.DB
 	rdb              *redis.Client

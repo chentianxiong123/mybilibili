@@ -3,7 +3,7 @@ tmp_dir = "tmp"
 
 [build]
   bin = "./tmp/main"
-  cmd = "cd services/msg-danmaku && go build -buildvcs=false -o ../../tmp/main ./cmd/msg-danmaku"
+  cmd = "cd services/messaging && go build -buildvcs=false -o ../../tmp/main ./cmd/messaging"
   delay = 1000
   exclude_dir = ["tmp", "vendor", "node_modules", "old", "web", "mobile", "scripts", "deploy", "docs", "sql", ".git", "proto"]
   exclude_regex = ["_test.go$"]

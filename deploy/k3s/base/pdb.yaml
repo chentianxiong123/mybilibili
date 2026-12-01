@@ -18,10 +18,10 @@ spec:
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
-metadata: {name: msg-danmaku-pdb, namespace: mybilibili}
+metadata: {name: messaging-pdb, namespace: mybilibili}
 spec:
   minAvailable: 1
-  selector: {matchLabels: {app: msg-danmaku}}
+  selector: {matchLabels: {app: messaging}}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

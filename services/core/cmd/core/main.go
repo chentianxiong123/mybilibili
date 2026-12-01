@@ -119,7 +119,7 @@ func main() {
 
 	msgDanmakuClient, err := clients.NewMsgDanmakuClient()
 	if err != nil {
-		log.Printf("msg-danmaku gRPC client unavailable: %v", err)
+		log.Printf("messaging gRPC client unavailable: %v", err)
 		msgDanmakuClient = nil
 	}
 	defer func() {

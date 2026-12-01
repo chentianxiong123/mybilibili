@@ -426,7 +426,7 @@ func (f *fakeNotifier) SendNotification(_ context.Context, senderID, receiverID 
 	f.sender, f.receiver, f.content, f.typ, f.target, f.comment = senderID, receiverID, content, msgType, targetID, commentID
 }
 
-// 生产环境注入 notifier 后应走 gRPC（不直写 messages 表），由 msg-danmaku
+// 生产环境注入 notifier 后应走 gRPC（不直写 messages 表），由 messaging
 // 落库、失效未读缓存并推 SSE，避免红点读到 5 分钟的旧缓存。
 func TestToggleLike_Add_UsesNotifier(t *testing.T) {
 	h, mock := newTestHandler(t)

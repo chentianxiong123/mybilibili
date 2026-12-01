@@ -4,7 +4,7 @@
 #   start            拉起 infra + 编译 + 裸跑全部服务（开发用）
 #   stop             停掉全部裸跑服务
 #   status           各服务存活状态
-#   logs [name]      跟踪日志，name ∈ core search msg-danmaku live ai studio work bili，缺省全跟
+#   logs [name]      跟踪日志，name ∈ core search messaging live ai studio work bili，缺省全跟
 #   docker up        容器化: 构建镜像 + compose 起全部(infra+后端8服务)
 #   docker down      停掉全部容器
 #   docker build     只构建镜像，不启动
@@ -33,13 +33,13 @@ export BILI_PROXY_ADDR="${BILI_PROXY_ADDR:-http://127.0.0.1:8091}"
 # 覆盖: BIN_DIR=/usr/local/bin scripts/backend.sh start
 BIN_DIR="${BIN_DIR:-$ROOT/bin}"
 
-SERVICES="core search msg-danmaku live ai studio work bili transcoder"
+SERVICES="core search messaging live ai studio work bili transcoder"
 
 bin_of() {
     case "$1" in
         core)        echo "$BIN_DIR/mybilibili-core" ;;
         search)      echo "$BIN_DIR/mybilibili-search" ;;
-        msg-danmaku) echo "$BIN_DIR/mybilibili-msg-danmaku" ;;
+        messaging) echo "$BIN_DIR/mybilibili-messaging" ;;
         live)        echo "$BIN_DIR/mybilibili-live" ;;
         ai)          echo "$BIN_DIR/mybilibili-ai" ;;
         studio)      echo "$BIN_DIR/mybilibili-studio" ;;

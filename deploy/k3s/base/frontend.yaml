@@ -32,7 +32,7 @@ spec:
             - {name: HOST, value: "0.0.0.0"}
             - {name: CORE_HOST, value: core}
             - {name: SEARCH_HOST, value: search}
-            - {name: MSG_HOST, value: msg-danmaku}
+            - {name: MSG_HOST, value: messaging}
             - {name: LIVE_HOST, value: live}
           securityContext:
             allowPrivilegeEscalation: false

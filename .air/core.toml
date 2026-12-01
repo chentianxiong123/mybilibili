@@ -5,7 +5,7 @@ tmp_dir = "tmp-core"
   bin = "./tmp-core/main"
   cmd = "cd services/core && go build -buildvcs=false -o ../../tmp-core/main ./cmd/core"
   delay = 1000
-  exclude_dir = ["tmp", "tmp-core", "tmp-search", "tmp-msg-danmaku", "tmp-live", "tmp-ai", "tmp-studio", "tmp-work", "tmp-bili-proxy", "vendor", "node_modules", "old", "web", "mobile", "scripts", "deploy", "docs", "sql", ".git", "proto"]
+  exclude_dir = ["tmp", "tmp-core", "tmp-search", "tmp-messaging", "tmp-live", "tmp-ai", "tmp-studio", "tmp-work", "tmp-bili-proxy", "vendor", "node_modules", "old", "web", "mobile", "scripts", "deploy", "docs", "sql", ".git", "proto"]
   exclude_regex = ["_test.go$"]
   include_ext = ["go", "toml", "yaml"]
   kill_delay = "0s"

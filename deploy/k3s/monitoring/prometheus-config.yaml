@@ -30,7 +30,7 @@ data:
           - targets:
               - core:8080
               - search:8084
-              - msg-danmaku:8086
+              - messaging:8086
               - live:8087
               - ai:8088
               - studio:8089

@@ -74,7 +74,7 @@ var adminOnlyPrefixes = []string{
 // 规则（默认拒绝）：
 //  1. 显式豁免的公开路径（adminPublicPaths）
 //  2. 路径含 /admin/ 或以 /admin 结尾 —— 覆盖 live/moderation/video/support/
-//     search/work/msg-danmaku/comment 等 9 组后台路由
+//     search/work/messaging/comment 等 9 组后台路由
 //  3. 命中 adminOnlyPrefixes —— 覆盖路径里不带 /admin/ 的后台接口
 //
 // 用路径级默认拒绝，而不是逐条路由包装，是为了新增后台接口时不会漏挂鉴权
