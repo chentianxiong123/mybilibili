@@ -12,10 +12,10 @@ const currentUser = ref(JSON.parse(safeStorage.getItem('user')) || null)
 
 // 导航选项
 const navItems = [
-  { name: '首页', icon: 'Home', path: '/personal-center/home' },
-  { name: '我的信息', icon: 'User', path: '/personal-center/info' },
-  { name: '我的头像', icon: 'Avatar', path: '/personal-center/avatar' },
-  { name: '登录记录', icon: 'Clock', path: '/personal-center/login-logs' },
+  { name: '首页', icon: 'Home', path: '/account-center/home' },
+  { name: '我的信息', icon: 'User', path: '/account-center/info' },
+  { name: '我的头像', icon: 'Avatar', path: '/account-center/avatar' },
+  { name: '登录记录', icon: 'Clock', path: '/account-center/login-logs' },
   { name: '个人空间', icon: 'UserFilled', path: 'space', special: true },
   { name: '创作中心', icon: 'Brush', path: '/platform/home', special: true }
 ]
@@ -41,7 +41,7 @@ const handleNavClick = (item) => {
     if (item.name === '个人空间') {
       if (currentUser.value && currentUser.value.id) {
         // 打开新标签页到用户主页
-        const url = `${window.location.origin}/profile/${currentUser.value.id}/home`
+        const url = `${window.location.origin}/space/${currentUser.value.id}`
         window.open(url, '_blank')
       } else {
         // 未登录：回首页触发登录弹窗

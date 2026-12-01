@@ -1,8 +1,5 @@
-<template>
-  <AvatarView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import AvatarView from '~/views/web/AvatarView.vue'
-definePageMeta({ layout: 'simple' })
+definePageMeta({ redirect: '/account-center/avatar' })
 </script>

@@ -1,9 +1,7 @@
-<template>
-  <AvatarView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import AvatarView from '~/views/web/AvatarView.vue'
+import { legacyPersonalCenterRedirect } from '@/utils/routeAliases'
 
-definePageMeta({ layout: 'simple' })
+definePageMeta({ redirect: () => legacyPersonalCenterRedirect('avatar') })
 </script>

@@ -1,9 +1,7 @@
-<template>
-  <HomeView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import HomeView from '~/views/web/personal/HomeView.vue'
+import { legacyPersonalCenterRedirect } from '@/utils/routeAliases'
 
-definePageMeta({ layout: 'simple' })
+definePageMeta({ redirect: () => legacyPersonalCenterRedirect('home') })
 </script>

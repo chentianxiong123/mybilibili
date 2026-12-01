@@ -253,19 +253,19 @@ const toggleComment = (item) => {
 }
 
 const goToUserProfile = (userId) => {
-  router.push(`/profile/${userId}/home`)
+  router.push(`/space/${userId}`)
 }
 
 const goToUserFollowing = (userId) => {
-  router.push(`/profile/${userId}/following`)
+  router.push(`/space/${userId}/fans/follow`)
 }
 
 const goToUserFollowers = (userId) => {
-  router.push(`/profile/${userId}/followers`)
+  router.push(`/space/${userId}/fans/fans`)
 }
 
 const goToUserDynamic = (userId) => {
-  router.push(`/profile/${userId}/dynamic`)
+  router.push(`/space/${userId}/dynamic`)
 }
 
 const goToVideo = (videoId) => {

@@ -272,7 +272,7 @@ watch(() => props.userId, () => {
           </div>
 
           <!-- 头部（B站：88px 头像槽绝对定位 + header 名称/时间 + more 右上） -->
-          <div class="bili-dyn-item__avatar" @click="router.push(`/profile/${dynamic.user?.id}/home`)">
+          <div class="bili-dyn-item__avatar" @click="router.push(`/space/${dynamic.user?.id}`)">
             <img loading="lazy" decoding="async" :src="dynamic.user?.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'" :alt="dynamic.user?.name" class="user-avatar">
           </div>
           <div class="bili-dyn-item__header">

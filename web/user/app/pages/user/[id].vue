@@ -1,8 +1,7 @@
-<template>
-  <UserView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import UserView from '~/views/web/UserView.vue'
-definePageMeta({ layout: 'simple' })
+import { legacyProfileRedirect } from '@/utils/routeAliases'
+
+definePageMeta({ redirect: (route) => legacyProfileRedirect(String(route.params.id)) })
 </script>

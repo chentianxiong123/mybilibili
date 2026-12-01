@@ -239,7 +239,7 @@ const updateBridgePosition = (triggerRect, cardTop, cardLeft, cardWidth) => {
 // 跳转到用户主页
 const goToUserProfile = () => {
   if (props.userInfo.id) {
-    window.open(`/profile/${props.userInfo.id}/home`, '_blank')
+    window.open(`/space/${props.userInfo.id}`, '_blank')
   }
   emit('update:visible', false)
 }

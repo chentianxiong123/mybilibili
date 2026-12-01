@@ -1,8 +1,5 @@
-<template>
-  <UserProfileView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import UserProfileView from '~/views/web/UserProfileView.vue'
-definePageMeta({ layout: 'simple' })
+definePageMeta({ middleware: ['legacy-profile'] })
 </script>

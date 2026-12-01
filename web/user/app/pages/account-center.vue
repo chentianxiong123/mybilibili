@@ -27,6 +27,10 @@
                             <svg t="1710596501350" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5734" width="18" height="18"><path d="M889.27 274.19v315.99c0 2.37-0.17 4.81-0.57 7.12-27.02 168.99-237.79 301.29-327.12 350.36-15.6 8.48-32.62 12.72-49.58 12.72-17.13 0-34.21-4.3-49.75-12.89-88.59-49.07-297.67-181.37-324.58-350.36a228.499 228.499 0 0 1-2.94-36.47l0.06-286.64c0-47.77 32.45-88.93 78.98-100.07C297.5 154 391.91 117.02 460.21 77.44c32.11-18.6 72.03-18.43 104.2 0.45 39.86 23.35 87.24 45.34 136.99 63.55 23.46 8.59 35.51 34.6 26.91 58.06-8.59 23.41-34.6 35.51-58.06 26.91-54.73-20.07-107.14-44.44-151.58-70.5-4.18-2.43-9.05-2.49-13.12-0.17-75.36 43.7-179.11 84.35-270.76 106.18-5.6 1.36-9.55 6.33-9.55 12.1l-0.06 286.64c0 7.35 0.57 14.64 1.81 22.28 21.26 133.26 218.97 252.16 279.07 285.4 3.73 2.09 8.26 2.04 12.04 0 60.04-32.96 256.68-150.22 280.71-282.01V383.2L543.6 638.24a45.148 45.148 0 0 1-31.94 13.23c-12.04 0-23.52-4.75-32-13.23L312.82 471.4c-17.64-17.64-17.64-46.3 0-63.94 17.64-17.7 46.3-17.7 63.94 0l134.9 134.84 300.16-299.99c0.56-0.57 1.19-1.13 1.81-1.58 1.07-0.96 2.2-1.92 3.33-2.77 1.19-0.85 2.37-1.7 3.62-2.43 1.07-0.68 2.2-1.3 3.39-1.87 2.32-1.19 4.75-2.09 7.24-2.83 3.63-1.11 7.46-1.64 11.41-1.76 0.12 0 0.24-0.02 0.37-0.03 0.36-0.01 0.7-0.08 1.06-0.08 24.98 0 45.22 20.24 45.22 45.23z" p-id="5735"></path></svg>
                             <span class="item-name">账号安全</span>
                         </li>
+                        <li class="account-item" :class="{'on': activeIdx === 4}" @click="clickBarItem(navList[4].path, 4)">
+                            <Clock class="icon" />
+                            <span class="item-name">登录记录</span>
+                        </li>
                     </ul>
                     <ul class="account-ul">
                         <li class="account-item-jump">
@@ -53,12 +57,14 @@
 
 <script lang="ts">
 import HeaderBar from '@/components/site/headerBar/HeaderBar.vue';
+import { Clock } from '@element-plus/icons-vue';
 import { getUserProfileBackground } from '@/api/banner';
 
 export default {
     name: "AccountView",
     components: {
         HeaderBar,
+        Clock,
     },
     data() {
         return {
@@ -68,6 +74,7 @@ export default {
                 { name: "我的信息", path: '/account-center/info' },
                 { name: "我的头像", path: '/account-center/avatar' },
                 { name: "账号安全", path: '/account-center/security' },
+                { name: "登录记录", path: '/account-center/login-logs' },
             ],
             activeIdx: 0,
             topBg: null,

@@ -1,9 +1,7 @@
-<template>
-  <InfoView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import InfoView from '~/views/web/personal/InfoView.vue'
+import { legacyPersonalCenterRedirect } from '@/utils/routeAliases'
 
-definePageMeta({ layout: 'simple' })
+definePageMeta({ redirect: () => legacyPersonalCenterRedirect('info') })
 </script>

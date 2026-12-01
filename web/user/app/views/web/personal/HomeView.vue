@@ -66,13 +66,13 @@ onMounted(async () => {
 
 // 跳转到修改资料页面
 const goToEditProfile = () => {
-  router.push('/personal-center/info')
+  router.push('/account-center/info')
 }
 
 // 跳转到个人空间页
 const goToSpace = () => {
   if (currentUser.value && currentUser.value.id) {
-    router.push(`/profile/${currentUser.value.id}/home`)
+    router.push(`/space/${currentUser.value.id}`)
   }
 }
 </script>

@@ -145,7 +145,7 @@ const playAllVideos = () => {
 
 // 跳转到投稿页面
 const goToSubmissions = () => {
-  router.push(`/profile/${props.userId}/submissions`)
+  router.push(`/space/${props.userId}/video`)
 }
 
 const openVideo = (video) => {

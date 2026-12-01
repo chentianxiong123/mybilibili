@@ -1,8 +1,7 @@
-<template>
-  <UserProfileView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import UserProfileView from '~/views/web/UserProfileView.vue'
-definePageMeta({ layout: 'simple', redirect: (route) => '/space/' + route.params.id + '/medialist' })
+import { legacyProfileRedirect } from '@/utils/routeAliases'
+
+definePageMeta({ redirect: (route) => legacyProfileRedirect(String(route.params.id), 'collections') })
 </script>

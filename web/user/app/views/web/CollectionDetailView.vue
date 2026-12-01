@@ -162,7 +162,7 @@ const goBack = () => {
 // 跳转到用户主页
 const goToUserProfile = () => {
   if (collection.value.userId) {
-    router.push(`/profile/${collection.value.userId}`)
+    router.push(`/space/${collection.value.userId}`)
   }
 }
 

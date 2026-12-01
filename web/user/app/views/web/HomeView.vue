@@ -182,7 +182,7 @@ const goToVideo = (item) => {
 // 跳转到作者主页
 const goToAuthor = (authorId) => {
   if (authorId) {
-    window.open(`/profile/${authorId}/home`, '_blank')
+    window.open(`/space/${authorId}`, '_blank')
   }
 }
 

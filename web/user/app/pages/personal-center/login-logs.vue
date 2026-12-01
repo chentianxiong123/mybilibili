@@ -1,9 +1,7 @@
-<template>
-  <LoginLogsView />
-</template>
+<template><div /></template>
 
 <script setup lang="ts">
-import LoginLogsView from '~/views/web/personal/LoginLogsView.vue'
+import { legacyPersonalCenterRedirect } from '@/utils/routeAliases'
 
-definePageMeta({ layout: 'simple' })
+definePageMeta({ redirect: () => legacyPersonalCenterRedirect('login-logs') })
 </script>

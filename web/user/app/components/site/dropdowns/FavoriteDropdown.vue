@@ -121,7 +121,8 @@ export default {
       this.activeFolderId = folder.id
     },
     handleViewAll() {
-      window.location.href = '/profile/favorites'
+      const uid = this.$store?.state?.user?.uid
+      window.location.href = uid ? `/space/${uid}/favlist` : '/space'
     },
     handleVideoClick(video: any) {
       window.location.href = `/manuscript/${video.id}`

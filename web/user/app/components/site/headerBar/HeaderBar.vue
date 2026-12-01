@@ -319,7 +319,7 @@
             <div class="v-popover-wrap">
                 <VPopover :pop-style="this.$store.state.isLogin ? 'padding-top: 17px; margin-left: -100px;' : 'padding-top: 17px;'">
                     <template #reference>
-                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/profile/favorites') : openLoginDialog();">
+                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openFavorites() : openLoginDialog();">
                             <i class="iconfont icon-shoucang"></i>
                             <span>收藏</span>
                         </div>
@@ -642,6 +642,11 @@ import { hasAuthSession } from "@/utils/auth.ts"
             // 打开新标签页
             openNewPage(route) {
                 window.open(this.$router.resolve(route).href, '_blank');
+            },
+
+            openFavorites() {
+                const uid = this.$store?.state?.user?.uid;
+                this.openNewPage(uid ? `/space/${uid}/favlist` : '/space');
             },
 
             // 处理大于一万的数字

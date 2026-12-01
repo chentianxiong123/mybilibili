@@ -83,13 +83,13 @@ const formatContentWithAtLinks = content => {
   // 用户输入无法进入标签属性或引入脚本。
   const atRegex = /@([\u4e00-\u9fa5a-zA-Z0-9_]+)/g
   return escapeHtml(content).replace(atRegex, (_match, name) => {
-    const href = escapeHtml(`/profile/${encodeURIComponent(name)}/home`)
+    const href = escapeHtml(`/search/user?keyword=${encodeURIComponent(name)}`)
     return `<a href="${href}" class="user-link" target="_blank" rel="noopener noreferrer">@${escapeHtml(name)}</a>`
   })
 }
 
 const goToAuthor = authorId => {
-  window.open(`/profile/${authorId}/home`, '_blank')
+  window.open(`/space/${authorId}`, '_blank')
 }
 
 const emojiList = [
