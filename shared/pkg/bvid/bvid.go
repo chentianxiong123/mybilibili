@@ -2,13 +2,14 @@
 //
 // 设计（对齐 B 站 bvid）：
 //   - 内部保留自增 id（videos.id），对外暴露 bvid（BV 号）。
-//   - bvid = "BV" + 10 位 base58(混淆(id)) + 1 位校验，共 13 字符。
+//   - bvid = "BV" + 11 位 base58(混淆(id)) + 1 位校验，共 14 字符。
 //   - 可逆：Decode(bvid) 能解回内部 id（B 站 bvid 同构）。
 //   - 混淆用 XOR 盐 + 奇数乘法（模 2^64，可逆），防止顺序枚举；base58 去 0/O/I/l 防误读。
 package bvid
 
 import (
 	"errors"
+	"math"
 	"strings"
 )
 
@@ -46,7 +47,10 @@ var ErrInvalid = errors.New("bvid: 无效的 BV 号")
 
 // Generate 从内部自增 id 生成 bvid（可逆）。
 func Generate(id int64) string {
-	x := uint64(id)
+	if id < 0 {
+		return ""
+	}
+	x := uint64(id) // #nosec G115 -- 上方已拒绝负数，转换不会溢出。
 	x ^= salt
 	x *= mul
 	// 变长 base58，左补 '1' 到 payloadLen 位。
@@ -81,7 +85,10 @@ func Decode(bv string) (int64, error) {
 	}
 	x *= mulInv
 	x ^= salt
-	return int64(x), nil
+	if x > math.MaxInt64 {
+		return 0, ErrInvalid
+	}
+	return int64(x), nil // #nosec G115 -- 上方已限制 x 不超过 math.MaxInt64。
 }
 
 // Validate 检查 bvid 是否合法（格式 + 校验位）。

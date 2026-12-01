@@ -18,6 +18,22 @@ func TestGenerateFormat(t *testing.T) {
 	}
 }
 
+func TestKnownVectorUnchanged(t *testing.T) {
+	const want = "BVWRqAoUKLEbGi"
+	if got := Generate(62); got != want {
+		t.Fatalf("已知向量发生变化: got %q want %q", got, want)
+	}
+	if id, err := Decode(want); err != nil || id != 62 {
+		t.Fatalf("已知向量解码失败: id=%d err=%v", id, err)
+	}
+}
+
+func TestGenerateRejectsNegativeID(t *testing.T) {
+	if bv := Generate(-1); bv != "" {
+		t.Fatalf("负数 id 不应生成 bvid, got %q", bv)
+	}
+}
+
 func TestRoundTrip(t *testing.T) {
 	for _, id := range []int64{1, 2, 12345, 1 << 40, 99999999999, 1<<62 + 7} {
 		bv := Generate(id)
