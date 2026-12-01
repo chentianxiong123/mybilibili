@@ -167,20 +167,20 @@ describe('creator api - collectionApi', () => {
   it('getUserCollections 默认 size=100', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await creatorCollectionApi.getUserCollections(1)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/collection/user/1?page=1&size=100')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/medialist/user/1?page=1&size=100')
   })
 
   it('getCollectionManuscripts 默认 size=20', async () => {
     mocks.apiGet.mockResolvedValueOnce({ code: 200, data: [] })
     await creatorCollectionApi.getCollectionManuscripts(1)
-    expect(mocks.apiGet).toHaveBeenCalledWith('/collection/1/manuscripts?page=1&size=20')
+    expect(mocks.apiGet).toHaveBeenCalledWith('/medialist/1/manuscripts?page=1&size=20')
   })
 
   it('createCollection 走 multipart 并设置 isPublic', async () => {
     mocks.apiPost.mockResolvedValueOnce({ code: 200 })
     await creatorCollectionApi.createCollection({ name: 'n', description: 'd', isPublic: false })
     const [url, , cfg] = mocks.apiPost.mock.calls[0]
-    expect(url).toBe('/collection')
+    expect(url).toBe('/medialist')
     expect(cfg).toEqual({ headers: { 'Content-Type': 'multipart/form-data' } })
   })
 
@@ -188,7 +188,7 @@ describe('creator api - collectionApi', () => {
     mocks.apiPut.mockResolvedValueOnce({ code: 200 })
     await creatorCollectionApi.updateCollection(1, { name: 'n' })
     expect(mocks.apiPut).toHaveBeenCalledWith(
-      '/collection/1',
+      '/medialist/1',
       expect.any(FormData),
       { headers: { 'Content-Type': 'multipart/form-data' } },
     )
@@ -197,19 +197,19 @@ describe('creator api - collectionApi', () => {
   it('deleteCollection', async () => {
     mocks.apiDelete.mockResolvedValueOnce({ code: 200 })
     await creatorCollectionApi.deleteCollection(1)
-    expect(mocks.apiDelete).toHaveBeenCalledWith('/collection/1')
+    expect(mocks.apiDelete).toHaveBeenCalledWith('/medialist/1')
   })
 
   it('addManuscriptToCollection 携带 order', async () => {
     mocks.apiPost.mockResolvedValueOnce({ code: 200 })
     await creatorCollectionApi.addManuscriptToCollection(1, 2, 5)
-    expect(mocks.apiPost).toHaveBeenCalledWith('/collection/1/manuscript/2?order=5')
+    expect(mocks.apiPost).toHaveBeenCalledWith('/medialist/1/manuscript/2?order=5')
   })
 
   it('removeManuscriptFromCollection', async () => {
     mocks.apiDelete.mockResolvedValueOnce({ code: 200 })
     await creatorCollectionApi.removeManuscriptFromCollection(1, 2)
-    expect(mocks.apiDelete).toHaveBeenCalledWith('/collection/1/manuscript/2')
+    expect(mocks.apiDelete).toHaveBeenCalledWith('/medialist/1/manuscript/2')
   })
 })
 

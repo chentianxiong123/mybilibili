@@ -4,14 +4,14 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Search } from '@element-plus/icons-vue'
-import { collectionApi } from '@/api/collection.ts'
+import { collectionApi } from '@/api/medialist.ts'
 import { manuscriptApi } from '@/api/manuscript.ts'
 
 const route = useRoute()
 const router = useRouter()
 
 // 可选 userId prop：嵌入空间页 tab 时由父组件传入空间主人的 id；
-// 独立路由 /collections 不传，回落到 route.params.userId / 当前登录用户（保持原行为）。
+// 独立路由 /medialist 不传，回落到 route.params.userId / 当前登录用户（保持原行为）。
 const props = defineProps({
   userId: { type: [String, Number], default: null }
 })
@@ -116,7 +116,7 @@ const loadGroups = async () => {
 
 // 跳转到合集详情
 const goToCollectionDetail = (collectionId) => {
-  router.push(`/collection/${collectionId}`)
+  router.push(`/medialist/${collectionId}`)
 }
 
 // 播放全部：进详情页（详情页有播放全部）
@@ -125,7 +125,7 @@ const playAll = (collection) => {
   if (first && first.id) {
     router.push(`/manuscript/${first.id}`)
   } else {
-    router.push(`/collection/${collection.id}`)
+    router.push(`/medialist/${collection.id}`)
   }
 }
 
@@ -183,7 +183,7 @@ const handleCreateCollection = async () => {
       createDialogVisible.value = false
       loadGroups()
       if (response.data?.id) {
-        router.push(`/collection/${response.data.id}/edit`)
+        router.push(`/medialist/${response.data.id}/edit`)
       }
     } else {
       ElMessage.error(response.message || '创建失败')
@@ -263,7 +263,7 @@ onMounted(() => {
               <span>播放全部</span>
             </button>
             <button class="vui_button" @click="goToCollectionDetail(group.id)">查看更多</button>
-            <button v-if="isOwnSpace" class="vui_button icon-btn" @click.stop="router.push(`/collection/${group.id}/edit`)">
+            <button v-if="isOwnSpace" class="vui_button icon-btn" @click.stop="router.push(`/medialist/${group.id}/edit`)">
               <el-icon><Edit /></el-icon>
             </button>
             <button v-if="isOwnSpace" class="vui_button icon-btn" @click.stop="handleDeleteCollection(group, $event)">

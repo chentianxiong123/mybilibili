@@ -3,7 +3,7 @@ import { safeStorage } from '@/utils/safeStorage'
 import { ref, watch, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, ArrowDown, View } from '@element-plus/icons-vue'
-import { collectionApi } from '@/api/collection.ts'
+import { collectionApi } from '@/api/medialist.ts'
 import { videoApi } from '@/api/client'
 
 const props = defineProps({

@@ -184,7 +184,7 @@ export default {
     methods: {
         // 获取用户的合集列表
         async getCollections() {
-            const res = await this.$get(`/collection/user/${this.uid}`);
+            const res = await this.$get(`/medialist/user/${this.uid}`);
             if (!res.data || !res.data.data) return;
             const list = res.data.data.list || [];
             this.collections = list;
@@ -194,7 +194,7 @@ export default {
         // 获取稿件列表（为合集封面兜底：若合集无封面上传，用第一稿封面）
         async getFirstVideoCover(collection) {
             if (collection.cover_url || collection.coverUrl) return;
-            const res = await this.$get(`/collection/${collection.id}/manuscripts?page=1&pageSize=1`);
+            const res = await this.$get(`/medialist/${collection.id}/manuscripts?page=1&pageSize=1`);
             if (res.data && res.data.data) {
                 const list = res.data.data.list || [];
                 if (list[0] && list[0].cover_url) collection.cover_url = list[0].cover_url;
@@ -222,7 +222,7 @@ export default {
             if (!this.activeCollectionId) return;
             this.detailLoading = true;
             // 基本信息
-            const res = await this.$get(`/collection/${this.activeCollectionId}`);
+            const res = await this.$get(`/medialist/${this.activeCollectionId}`);
             if (res.data && res.data.data) {
                 const c = res.data.data;
                 this.currCollection = {
@@ -236,7 +236,7 @@ export default {
             }
             // 稿件列表
             const page = 1, size = 100;
-            const resList = await this.$get(`/collection/${this.activeCollectionId}/manuscripts?page=${page}&pageSize=${size}`);
+            const resList = await this.$get(`/medialist/${this.activeCollectionId}/manuscripts?page=${page}&pageSize=${size}`);
             if (resList.data && resList.data.data) {
                 this.detailManuscripts = (resList.data.data.list || []).map((m: any) => ({
                     id: m.id,
@@ -285,7 +285,7 @@ export default {
             } catch (e) {
                 return;
             }
-            const res = await this.$delete(`/collection/${this.activeCollectionId}/manuscript/${manuscriptId}`);
+            const res = await this.$delete(`/medialist/${this.activeCollectionId}/manuscript/${manuscriptId}`);
             if (res.data && res.data.code === 200) {
                 ElMessage.success('移除成功');
                 this.loadDetail();
@@ -329,9 +329,9 @@ export default {
                 formData.append('isPublic', this.editForm.isPublic === false ? 'false' : 'true');
                 let res;
                 if (this.editingCollectionId) {
-                    res = await this.$put(`/collection/${this.editingCollectionId}`, formData);
+                    res = await this.$put(`/medialist/${this.editingCollectionId}`, formData);
                 } else {
-                    res = await this.$post('/collection', formData);
+                    res = await this.$post('/medialist', formData);
                 }
                 if (res.data && res.data.code === 200) {
                     ElMessage.success(this.editingCollectionId ? '编辑成功' : '创建成功');
@@ -355,7 +355,7 @@ export default {
             } catch (e) {
                 return;
             }
-            const res = await this.$delete(`/collection/${this.activeCollectionId}`);
+            const res = await this.$delete(`/medialist/${this.activeCollectionId}`);
             if (res.data && res.data.code === 200) {
                 ElMessage.success('删除成功');
                 this.backToList();
@@ -407,7 +407,7 @@ export default {
             }
             this.adding = true;
             for (let i = 0; i < this.selectedVideos.length; i++) {
-                await this.$post(`/collection/${this.activeCollectionId}/manuscript/${this.selectedVideos[i]}?order=${i}`);
+                await this.$post(`/medialist/${this.activeCollectionId}/manuscript/${this.selectedVideos[i]}?order=${i}`);
             }
             ElMessage.success('添加成功');
             this.showAddVideoDialog = false;

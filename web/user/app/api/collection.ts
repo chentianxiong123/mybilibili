@@ -2,11 +2,11 @@ import api from './client'
 
 export const collectionApi = {
   getUserCollections: (userId: number, page = 1, size = 20) => {
-    return api.get(`/collection/user/${userId}?page=${page}&size=${size}`)
+    return api.get(`/medialist/user/${userId}?page=${page}&size=${size}`)
   },
 
   getCollectionById: (collectionId: number) => {
-    return api.get(`/collection/${collectionId}`)
+    return api.get(`/medialist/${collectionId}`)
   },
 
   createCollection: (collectionData: any) => {
@@ -20,7 +20,7 @@ export const collectionApi = {
       const plainArray = Array.from(collectionData.manuscriptIds)
       formData.append('manuscriptIds', JSON.stringify(plainArray))
     }
-    return api.post('/collection', formData)
+    return api.post('/medialist', formData)
   },
 
   updateCollection: (collectionId: number, collectionData: any) => {
@@ -37,26 +37,26 @@ export const collectionApi = {
     if (collectionData.isPublic !== undefined) {
       formData.append('isPublic', collectionData.isPublic === false ? 'false' : 'true')
     }
-    return api.put(`/collection/${collectionId}`, formData)
+    return api.put(`/medialist/${collectionId}`, formData)
   },
 
   deleteCollection: (collectionId: number) => {
-    return api.delete(`/collection/${collectionId}`)
+    return api.delete(`/medialist/${collectionId}`)
   },
 
   addManuscriptToCollection: (collectionId: number, manuscriptId: number, sortOrder: number) => {
-    return api.post(`/collection/${collectionId}/manuscript/${manuscriptId}?order=${sortOrder}`)
+    return api.post(`/medialist/${collectionId}/manuscript/${manuscriptId}?order=${sortOrder}`)
   },
 
   removeManuscriptFromCollection: (collectionId: number, manuscriptId: number) => {
-    return api.delete(`/collection/${collectionId}/manuscript/${manuscriptId}`)
+    return api.delete(`/medialist/${collectionId}/manuscript/${manuscriptId}`)
   },
 
   /**
    * 调整合集内稿件顺序。
    *
    * 注意：后端 services/core/internal/social 没有排序接口。旧代码调用的
-   * PUT /collection/{id}/manuscripts/order 会被 handleCollection 当成「更新合集」
+   * PUT /medialist/{id}/manuscripts/order 会被 handleCollection 当成「更新合集」
    * 兜底处理，name 从 body 里取不到 → title/description 被写成空串，数据被清空。
    * 因此这里改为安全的本地 no-op：列表在 CollectionEditView 里已经乐观排好序，
    * 不发任何请求，避免破坏合集数据。后端补上排序接口后再在此处接真实 URL。
@@ -70,11 +70,11 @@ export const collectionApi = {
   },
 
   getCollectionManuscripts: (collectionId: number, page = 1, size = 20) => {
-    return api.get(`/collection/${collectionId}/manuscripts?page=${page}&size=${size}`)
+    return api.get(`/medialist/${collectionId}/manuscripts?page=${page}&size=${size}`)
   },
 
   getMyCollections: () => {
-    return api.get('/collection/my')
+    return api.get('/medialist/my')
   }
 }
 

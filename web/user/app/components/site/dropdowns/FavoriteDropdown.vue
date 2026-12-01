@@ -46,7 +46,7 @@
 </template>
 
 <script lang="ts">
-import { collectionApi } from '@/api/collection'
+import { collectionApi } from '@/api/medialist'
 import { getCurrentUserId } from '@/utils/auth'
 
 export default {

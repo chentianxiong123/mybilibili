@@ -4,7 +4,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Plus, Delete, Rank, Search, Close } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { collectionApi } from '@/api/collection.ts'
+import { collectionApi } from '@/api/medialist.ts'
 import { manuscriptApi } from '@/api/manuscript.ts'
 
 const route = useRoute()
@@ -128,7 +128,7 @@ const handleSave = async () => {
     if (response.code === 200) {
       ElMessage.success(isEditMode.value ? '保存成功' : '创建成功')
       if (!isEditMode.value) {
-        router.replace(`/collection/${collectionId.value}/edit`)
+        router.replace(`/medialist/${collectionId.value}/edit`)
       }
     } else {
       ElMessage.error(response.message || '保存失败')
@@ -144,9 +144,9 @@ const handleSave = async () => {
 // 返回
 const goBack = () => {
   if (isEditMode.value) {
-    router.push(`/collection/${collectionId.value}`)
+    router.push(`/medialist/${collectionId.value}`)
   } else {
-    router.push('/collections')
+    router.push('/medialist')
   }
 }
 
@@ -277,7 +277,7 @@ const handleDragOver = (e, index) => {
 
 // 保存排序：后端没有排序接口，manuscripts.value 已由拖拽/上下移乐观更新；
 // collectionApi.updateManuscriptOrder 是安全 no-op，绝不能调用
-// PUT /collection/{id}/manuscripts/order（会被后端当成更新合集并清空标题）。
+// PUT /medialist/{id}/manuscripts/order（会被后端当成更新合集并清空标题）。
 const saveOrder = async () => {
   try {
     const manuscriptOrders = manuscripts.value.map((m, index) => ({
@@ -327,7 +327,7 @@ const handleDeleteCollection = async () => {
     const response = await collectionApi.deleteCollection(collectionId.value)
     if (response.code === 200) {
       ElMessage.success('删除成功')
-      router.push('/collections')
+      router.push('/medialist')
     } else {
       ElMessage.error(response.message || '删除失败')
     }

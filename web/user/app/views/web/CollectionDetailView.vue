@@ -3,7 +3,7 @@ import { useAuth } from '@/composables/useAuth'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { collectionApi } from '@/api/collection.ts'
+import { collectionApi } from '@/api/medialist.ts'
 
 const route = useRoute()
 const router = useRouter()
@@ -168,7 +168,7 @@ const goToUserProfile = () => {
 
 // 跳转到编辑页面
 const goToEdit = () => {
-  router.push(`/collection/${collectionId.value}/edit`)
+  router.push(`/medialist/${collectionId.value}/edit`)
 }
 
 // 处理排序变化

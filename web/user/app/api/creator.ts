@@ -59,16 +59,16 @@ export const manuscriptApi = {
 }
 
 export const collectionApi = {
-  getUserCollections: (userId: number, page = 1, size = 100) => api.get(`/collection/user/${userId}?page=${page}&size=${size}`),
-  getCollectionById: (collectionId: number) => api.get(`/collection/${collectionId}`),
-  getCollectionManuscripts: (collectionId: number, page = 1, size = 20) => api.get(`/collection/${collectionId}/manuscripts?page=${page}&size=${size}`),
+  getUserCollections: (userId: number, page = 1, size = 100) => api.get(`/medialist/user/${userId}?page=${page}&size=${size}`),
+  getCollectionById: (collectionId: number) => api.get(`/medialist/${collectionId}`),
+  getCollectionManuscripts: (collectionId: number, page = 1, size = 20) => api.get(`/medialist/${collectionId}/manuscripts?page=${page}&size=${size}`),
   createCollection: (data: any) => {
     const formData = new FormData()
     formData.append('name', data.name)
     if (data.description) formData.append('description', data.description)
     if (data.cover) formData.append('cover', data.cover)
     formData.append('isPublic', String(data.isPublic !== false))
-    return api.post('/collection', formData, {
+    return api.post('/medialist', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
@@ -78,15 +78,15 @@ export const collectionApi = {
     if (data.description !== undefined) formData.append('description', data.description)
     if (data.cover) formData.append('cover', data.cover)
     if (data.isPublic !== undefined) formData.append('isPublic', data.isPublic)
-    return api.put(`/collection/${id}`, formData, {
+    return api.put(`/medialist/${id}`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
-  deleteCollection: (id: number) => api.delete(`/collection/${id}`),
+  deleteCollection: (id: number) => api.delete(`/medialist/${id}`),
   addManuscriptToCollection: (collectionId: number, manuscriptId: number, order = 0) =>
-    api.post(`/collection/${collectionId}/manuscript/${manuscriptId}?order=${order}`),
+    api.post(`/medialist/${collectionId}/manuscript/${manuscriptId}?order=${order}`),
   removeManuscriptFromCollection: (collectionId: number, manuscriptId: number) =>
-    api.delete(`/collection/${collectionId}/manuscript/${manuscriptId}`)
+    api.delete(`/medialist/${collectionId}/manuscript/${manuscriptId}`)
 }
 
 export const followApi = {

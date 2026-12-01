@@ -138,7 +138,7 @@ const pathToTab = (path) => {
   if (path.endsWith('/home')) return '主页'
   if (path.endsWith('/dynamic')) return '动态'
   if (path.endsWith('/submissions')) return '投稿'
-  if (path.endsWith('/collections')) return '合集和列表'
+  if (path.endsWith('/medialist')) return '合集和列表'
   if (path.endsWith('/favorites')) return '收藏'
   if (path.endsWith('/settings')) return '设置'
   if (path.endsWith('/interests')) return '兴趣画像'

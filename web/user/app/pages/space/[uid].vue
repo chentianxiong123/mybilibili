@@ -95,7 +95,7 @@
                                 <span class="n-text">投稿</span>
                                 <span class="n-num">{{ worksCount }}</span>
                             </div>
-                            <div class="n-btn n-collection" :class="{'active': navIdx === 8}" @click="clickNavItem('/collections')" @mouseenter="hoverIdx = 3">
+                            <div class="n-btn n-collection" :class="{'active': navIdx === 8}" @click="clickNavItem('/medialist')" @mouseenter="hoverIdx = 3">
                                 <svg t="1711032896288" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4273" width="20" height="20"><path d="M512 64a448 448 0 1 0 0 896 448 448 0 0 0 0-896z m-106.7 106.7a384 384 0 1 1 0 682.6 384 384 0 0 1 0-682.6zM512 298.7c-117.8 0-213.3 95.5-213.3 213.3S394.2 725.3 512 725.3 725.3 629.8 725.3 512 629.8 298.7 512 298.7z" fill="#00aeec" p-id="4274"></path></svg>
                                 <span class="n-text">合集和列表</span>
                             </div>

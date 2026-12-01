@@ -16,7 +16,7 @@ vi.mock('@/api/client', () => ({
   }),
 }))
 
-import { collectionApi } from './collection'
+import { collectionApi } from './medialist'
 
 const mockGet = mocks.apiGet
 const mockPost = mocks.apiPost
@@ -31,13 +31,13 @@ describe('collection api', () => {
   it('getUserCollections 拼接分页参数', async () => {
     mockGet.mockResolvedValueOnce({ code: 200, data: [] })
     await collectionApi.getUserCollections(10, 2, 30)
-    expect(mockGet).toHaveBeenCalledWith('/collection/user/10?page=2&size=30')
+    expect(mockGet).toHaveBeenCalledWith('/medialist/user/10?page=2&size=30')
   })
 
   it('getCollectionById', async () => {
     mockGet.mockResolvedValueOnce({ code: 200, data: { id: 5 } })
     await collectionApi.getCollectionById(5)
-    expect(mockGet).toHaveBeenCalledWith('/collection/5')
+    expect(mockGet).toHaveBeenCalledWith('/medialist/5')
   })
 
   it('createCollection 把字段塞进 FormData', async () => {
@@ -50,7 +50,7 @@ describe('collection api', () => {
     })
     expect(mockPost).toHaveBeenCalled()
     const [url, form] = mockPost.mock.calls[0]
-    expect(url).toBe('/collection')
+    expect(url).toBe('/medialist')
     expect(form.get('name')).toBe('name')
     expect(form.get('description')).toBe('desc')
     expect(form.get('isPublic')).toBe('true')
@@ -70,7 +70,7 @@ describe('collection api', () => {
     await collectionApi.updateCollection(7, { name: 'new', cover: file })
     expect(mockPut).toHaveBeenCalled()
     const [url, form] = mockPut.mock.calls[0]
-    expect(url).toBe('/collection/7')
+    expect(url).toBe('/medialist/7')
     expect(form.get('name')).toBe('new')
     expect(form.get('cover')).toBe(file)
   })
@@ -78,19 +78,19 @@ describe('collection api', () => {
   it('deleteCollection', async () => {
     mockDelete.mockResolvedValueOnce({ code: 200 })
     await collectionApi.deleteCollection(8)
-    expect(mockDelete).toHaveBeenCalledWith('/collection/8')
+    expect(mockDelete).toHaveBeenCalledWith('/medialist/8')
   })
 
   it('addManuscriptToCollection 携带 order', async () => {
     mockPost.mockResolvedValueOnce({ code: 200 })
     await collectionApi.addManuscriptToCollection(1, 2, 3)
-    expect(mockPost).toHaveBeenCalledWith('/collection/1/manuscript/2?order=3')
+    expect(mockPost).toHaveBeenCalledWith('/medialist/1/manuscript/2?order=3')
   })
 
   it('removeManuscriptFromCollection', async () => {
     mockDelete.mockResolvedValueOnce({ code: 200 })
     await collectionApi.removeManuscriptFromCollection(1, 2)
-    expect(mockDelete).toHaveBeenCalledWith('/collection/1/manuscript/2')
+    expect(mockDelete).toHaveBeenCalledWith('/medialist/1/manuscript/2')
   })
 
   it('updateManuscriptOrder 是安全 no-op，绝不调用会清空标题的 URL', async () => {
@@ -104,12 +104,12 @@ describe('collection api', () => {
   it('getCollectionManuscripts', async () => {
     mockGet.mockResolvedValueOnce({ code: 200, data: [] })
     await collectionApi.getCollectionManuscripts(9)
-    expect(mockGet).toHaveBeenCalledWith('/collection/9/manuscripts?page=1&size=20')
+    expect(mockGet).toHaveBeenCalledWith('/medialist/9/manuscripts?page=1&size=20')
   })
 
   it('getMyCollections', async () => {
     mockGet.mockResolvedValueOnce({ code: 200, data: [] })
     await collectionApi.getMyCollections()
-    expect(mockGet).toHaveBeenCalledWith('/collection/my')
+    expect(mockGet).toHaveBeenCalledWith('/medialist/my')
   })
 })
