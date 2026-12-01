@@ -69,16 +69,16 @@ services:
     networks: [mylib]
 
   # ================= 基础设施（端口避开其他项目）=================
-  pg16:
+  mybilibili-db:
     image: pg16-zhparser
-    container_name: pg16-zhparser
+    container_name: mybilibili-db
     restart: no
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: mybilibili
     ports:
-      - "15432:5432"
+      - "5432:5432"
     volumes:
       - pg16-data:/var/lib/postgresql/data
       - ../sql:/docker-entrypoint-initdb.d:ro
@@ -110,9 +110,9 @@ services:
       - minio-data:/data
     networks: [mylib]
 
-  nats:
+  mybilibili-nats:
     image: nats:latest
-    container_name: nats
+    container_name: mybilibili-nats
     restart: no
     command: ["-js", "--store_dir=/data"]
     ports:
@@ -165,9 +165,9 @@ services:
       - "traefik.http.services.core.loadbalancer.server.port=8080"
       - "traefik.http.routers.core.priority=5"
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
       mybilibili-redis: {condition: service_started}
-      nats: {condition: service_started}
+      mybilibili-nats: {condition: service_started}
       mybilibili-minio: {condition: service_started}
     networks: [mylib]
 
@@ -196,7 +196,7 @@ services:
       - "traefik.http.services.search.loadbalancer.server.port=8084"
       - "traefik.http.routers.search.priority=10"
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
     networks: [mylib]
 
   messaging:
@@ -224,7 +224,7 @@ services:
       - "traefik.http.services.msg.loadbalancer.server.port=8086"
       - "traefik.http.routers.msg.priority=10"
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
       mybilibili-redis: {condition: service_started}
     networks: [mylib]
 
@@ -252,7 +252,7 @@ services:
       - "traefik.http.services.live.loadbalancer.server.port=8087"
       - "traefik.http.routers.live.priority=10"
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
     networks: [mylib]
 
   ai:
@@ -280,7 +280,7 @@ services:
       - "traefik.http.services.ai.loadbalancer.server.port=8088"
       - "traefik.http.routers.ai.priority=10"
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
       mybilibili-minio: {condition: service_started}
     networks: [mylib]
 
@@ -310,7 +310,7 @@ services:
       - /home/a1/go/pkg/mod:/go/pkg/mod
       - /home/a1/.cache/go-build:/root/.cache/go-build
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
     networks: [mylib]
 
   work:
@@ -343,8 +343,8 @@ services:
       - "traefik.http.routers.work-admin.priority=20"
       - "traefik.http.services.work-admin.loadbalancer.server.port=8090"
     depends_on:
-      pg16: {condition: service_started}
-      nats: {condition: service_started}
+      mybilibili-db: {condition: service_started}
+      mybilibili-nats: {condition: service_started}
       mybilibili-minio: {condition: service_started}
     networks: [mylib]
 
@@ -372,7 +372,7 @@ services:
       - "traefik.http.services.bili.loadbalancer.server.port=8091"
       - "traefik.http.routers.bili.priority=10"
     depends_on:
-      pg16: {condition: service_started}
+      mybilibili-db: {condition: service_started}
     networks: [mylib]
 
   # ================= 前端 3 服务（容器化 dev，挂源码 + HMR）================

@@ -61,7 +61,7 @@ infra_up() {
     docker network inspect mylib >/dev/null 2>&1 || docker network create mylib
     docker compose -f "$ROOT/dev/docker-compose.yml" up -d
     echo -n "等待 PostgreSQL 就绪 "
-    until docker exec pg16 pg_isready -U postgres -d mybilibili >/dev/null 2>&1; do
+    until docker exec mybilibili-db pg_isready -U postgres -d mybilibili >/dev/null 2>&1; do
         sleep 1; echo -n .
     done
     echo " OK"
@@ -71,13 +71,12 @@ migrate() {
     # 逐文件执行 SQL 迁移。失败即报错退出（原 ON_ERROR_STOP=0 会静默 SKIP，
     # 导致 045 这类"代码引用了但库里没有"的漂移无人发现 → 首页/推荐 500）。
     local failed=0
-    # 容器名由 compose 的 container_name 决定，是 pg16-zhparser；用 compose service 名 pg16
-    # 解析更稳妥（直接 docker exec pg16 会因名字不匹配而失败）。
+    # 使用 compose 服务名 mybilibili-db，与 container_name 保持一致。
     # MIGRATE_DB 便于在临时空库上验证整套序列。
     local db="${MIGRATE_DB:-mybilibili}"
     echo "== 执行 SQL 迁移（逐文件，失败即停，库=$db）=="
     for f in "$GO_DIR"/sql/*.sql; do
-        if docker compose -f "$ROOT/dev/docker-compose.yml" exec -T pg16 \
+        if docker compose -f "$ROOT/dev/docker-compose.yml" exec -T mybilibili-db \
              psql -v ON_ERROR_STOP=1 -q -U postgres -d "$db" < "$f"; then
             echo "  ok  $(basename "$f")"
         else
@@ -154,7 +153,7 @@ docker_up() {
     echo "== 容器化: 构建镜像 + 启动全部 =="
     docker compose -f "$COMPOSE_FILE" up -d --build
     echo "== 等待 PostgreSQL 就绪 =="
-    until docker exec pg16 pg_isready -U postgres -d mybilibili >/dev/null 2>&1; do
+    until docker exec mybilibili-db pg_isready -U postgres -d mybilibili >/dev/null 2>&1; do
         sleep 1; echo -n .
     done
     echo " OK"
