@@ -6,12 +6,14 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	bvidpkg "mybilibili/pkg/bvid"
 	"mybilibili/pkg/models"
 	"mybilibili/pkg/repository"
 )
 
 type Video struct {
 	ID              int64
+	BVID            string `json:"bvid"`
 	ManuscriptID    int64
 	VideoOrder      int32
 	Title           string
@@ -56,11 +58,11 @@ func NewRepository(db *sql.DB) *Repository {
 func (r *Repository) GetVideoByID(ctx context.Context, id int64) (*Video, error) {
 	v := &Video{}
 	err := r.db.QueryRowContext(ctx,
-		`SELECT id, manuscript_id, video_order, title, play_url_hd, play_url_sd, play_url_ld,
+		`SELECT id, COALESCE(bvid,''), manuscript_id, video_order, title, play_url_hd, play_url_sd, play_url_ld,
 		        upload_time, updated_at, process_progress, COALESCE(process_stage,''), has_subtitle, has_summary,
 		        process_status, COALESCE(process_error,''), source_video_url, duration_seconds, is_vertical
 		 FROM videos WHERE id = $1`, id,
-	).Scan(&v.ID, &v.ManuscriptID, &v.VideoOrder, &v.Title,
+	).Scan(&v.ID, &v.BVID, &v.ManuscriptID, &v.VideoOrder, &v.Title,
 		&v.PlayURLHD, &v.PlayURLSD, &v.PlayURLLD, &v.UploadTime, &v.UpdatedAt,
 		&v.ProcessProgress, &v.ProcessStage, &v.HasSubtitle, &v.HasSummary,
 		&v.ProcessStatus, &v.ProcessError, &v.SourceVideoURL, &v.DurationSeconds, &v.IsVertical)
@@ -70,9 +72,47 @@ func (r *Repository) GetVideoByID(ctx context.Context, id int64) (*Video, error)
 	return v, nil
 }
 
+// GetVideoByBVID 按对外 bvid（BV 号）查询，内部解码为 id。
+func (r *Repository) GetVideoByBVID(ctx context.Context, bvid string) (*Video, error) {
+	id, err := bvidpkg.Decode(bvid)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetVideoByID(ctx, id)
+}
+
+// BackfillBVID 为历史数据回填 bvid（id 有、bvid 空），返回回填条数。
+func (r *Repository) BackfillBVID(ctx context.Context) (int, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id FROM videos WHERE bvid IS NULL OR bvid = ''`)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, id := range ids {
+		if _, err := r.db.ExecContext(ctx,
+			`UPDATE videos SET bvid=$1 WHERE id=$2`, bvidpkg.Generate(id), id); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
 func (r *Repository) ListByManuscript(ctx context.Context, manuscriptID int64) ([]*Video, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, manuscript_id, video_order, title, play_url_hd, play_url_sd, play_url_ld,
+		`SELECT id, COALESCE(bvid,''), manuscript_id, video_order, title, play_url_hd, play_url_sd, play_url_ld,
 		        upload_time, updated_at, process_progress, COALESCE(process_stage,''), has_subtitle, has_summary,
 		        process_status, COALESCE(process_error,''), source_video_url, duration_seconds, is_vertical
 		 FROM videos WHERE manuscript_id = $1 ORDER BY video_order`, manuscriptID)
@@ -83,7 +123,7 @@ func (r *Repository) ListByManuscript(ctx context.Context, manuscriptID int64) (
 	var list []*Video
 	for rows.Next() {
 		v := &Video{}
-		if err := rows.Scan(&v.ID, &v.ManuscriptID, &v.VideoOrder, &v.Title,
+		if err := rows.Scan(&v.ID, &v.BVID, &v.ManuscriptID, &v.VideoOrder, &v.Title,
 			&v.PlayURLHD, &v.PlayURLSD, &v.PlayURLLD, &v.UploadTime, &v.UpdatedAt,
 			&v.ProcessProgress, &v.ProcessStage, &v.HasSubtitle, &v.HasSummary,
 			&v.ProcessStatus, &v.ProcessError, &v.SourceVideoURL, &v.DurationSeconds, &v.IsVertical); err != nil {

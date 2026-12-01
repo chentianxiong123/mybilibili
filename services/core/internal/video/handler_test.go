@@ -24,7 +24,7 @@ func newTestHandler(t *testing.T) (*Handler, sqlmock.Sqlmock) {
 
 func videoRow(id int64) *sqlmock.Rows {
 	return sqlmock.NewRows([]string{
-		"id", "manuscript_id", "video_order", "title",
+		"id", "bvid", "manuscript_id", "video_order", "title",
 		"play_url_hd", "play_url_sd", "play_url_ld",
 		"upload_time", "updated_at",
 		"process_progress", "process_stage",
@@ -32,7 +32,7 @@ func videoRow(id int64) *sqlmock.Rows {
 		"process_status", "process_error",
 		"source_video_url", "duration_seconds", "is_vertical",
 	}).AddRow(
-		id, int64(10), 1, "Test Video",
+		id, "BVTestBVID1234", int64(10), 1, "Test Video",
 		"/uploads/hd.mp4", "/uploads/sd.mp4", "/uploads/ld.mp4",
 		time.Now(), time.Now(),
 		100, "done", 1, 1, 3, "",
@@ -135,7 +135,7 @@ func TestHandleVideo_ByManuscript(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT.*FROM videos.*WHERE.*manuscript_id`).
 		WithArgs(int64(10)).
-		WillReturnRows(videoRow(1).AddRow(2, int64(10), 2, "Video 2",
+		WillReturnRows(videoRow(1).AddRow(2, "BVTestBVID2", int64(10), 2, "Video 2",
 			"/a.mp4", "/b.mp4", "/c.mp4",
 			time.Now(), time.Now(),
 			100, "done", 1, 1, 3, "",

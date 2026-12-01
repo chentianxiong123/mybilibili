@@ -22,17 +22,17 @@ func TestService_GetVideo(t *testing.T) {
 	svc, mock := newMockService(t)
 	now := time.Now()
 
-	mock.ExpectQuery(`SELECT id, manuscript_id, video_order, title`).
+	mock.ExpectQuery(`SELECT id, COALESCE.*, manuscript_id, video_order, title`).
 		WithArgs(int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "manuscript_id", "video_order", "title",
+			"id", "bvid", "manuscript_id", "video_order", "title",
 			"play_url_hd", "play_url_sd", "play_url_ld",
 			"upload_time", "updated_at", "process_progress",
 			"process_stage", "has_subtitle", "has_summary",
 			"process_status", "process_error", "source_video_url",
 			"duration_seconds", "is_vertical",
 		}).AddRow(
-			1, 10, 1, "t", "h", "s", "l",
+			1, "BVTest", 10, 1, "t", "h", "s", "l",
 			now, now, 100, "done", 1, 1, 1, "", "src", 120, 0,
 		))
 
@@ -46,17 +46,17 @@ func TestService_ListByManuscript(t *testing.T) {
 	svc, mock := newMockService(t)
 	now := time.Now()
 
-	mock.ExpectQuery(`SELECT id, manuscript_id, video_order, title`).
+	mock.ExpectQuery(`SELECT id, COALESCE.*, manuscript_id, video_order, title`).
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "manuscript_id", "video_order", "title",
+			"id", "bvid", "manuscript_id", "video_order", "title",
 			"play_url_hd", "play_url_sd", "play_url_ld",
 			"upload_time", "updated_at", "process_progress",
 			"process_stage", "has_subtitle", "has_summary",
 			"process_status", "process_error", "source_video_url",
 			"duration_seconds", "is_vertical",
 		}).
-			AddRow(1, 10, 1, "v1", "h1", "s1", "l1", now, now, 100, "done", 1, 1, 1, "", "src1", 120, 0))
+			AddRow(1, "BVTest", 10, 1, "v1", "h1", "s1", "l1", now, now, 100, "done", 1, 1, 1, "", "src1", 120, 0))
 
 	list, err := svc.ListByManuscript(context.Background(), 10)
 	require.NoError(t, err)

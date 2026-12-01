@@ -19,6 +19,7 @@ import (
 	"mybilibili/core/internal/comment"
 	"mybilibili/core/internal/social"
 	"mybilibili/core/internal/user"
+	bvidpkg "mybilibili/pkg/bvid"
 	"mybilibili/pkg/errors"
 	"mybilibili/pkg/httputil"
 	"mybilibili/pkg/imageutil"
@@ -536,6 +537,11 @@ func (h *ManuscriptHTTPHandler) handleUploadComplete(w http.ResponseWriter, r *h
 		 VALUES ($1,0,$2,$3,$3,0,NOW(),NOW()) RETURNING id`,
 		msID, title, playURL).Scan(&vid); err != nil {
 		errors.WriteHTTPError(w, errors.ErrInternal("create video failed"))
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(),
+		`UPDATE videos SET bvid=$1 WHERE id=$2`, bvidpkg.Generate(vid), vid); err != nil {
+		errors.WriteHTTPError(w, errors.ErrInternal("set video bvid failed"))
 		return
 	}
 	var tagList []string
@@ -1799,6 +1805,11 @@ func (h *ManuscriptHTTPHandler) handleUploadCompleteWeb(w http.ResponseWriter, r
 			 VALUES ($1,$2,$3,$4,$4,0,NOW(),NOW()) RETURNING id`,
 			msID, i, vt, playURL).Scan(&vid); err != nil {
 			errors.WriteHTTPError(w, errors.ErrInternal("create video failed"))
+			return
+		}
+		if _, err := tx.ExecContext(r.Context(),
+			`UPDATE videos SET bvid=$1 WHERE id=$2`, bvidpkg.Generate(vid), vid); err != nil {
+			errors.WriteHTTPError(w, errors.ErrInternal("set video bvid failed"))
 			return
 		}
 		for _, t := range allTags {

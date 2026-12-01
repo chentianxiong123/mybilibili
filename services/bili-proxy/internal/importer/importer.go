@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mybilibili/bili-proxy/internal/bilibili"
+	bvidpkg "mybilibili/pkg/bvid"
 )
 
 var bvRe = regexp.MustCompile(`BV[0-9A-Za-z]{10}`)
@@ -217,6 +218,9 @@ func (i *Importer) importOne(info *bilibili.ViewInfo) error {
 		RETURNING id`,
 		msID, info.Title, "https://www.bilibili.com/video/"+info.BVID, info.Duration, info.CID,
 	).Scan(&vid); err != nil {
+		return err
+	}
+	if _, err := i.db.Exec(`UPDATE videos SET bvid=$1 WHERE id=$2`, bvidpkg.Generate(vid), vid); err != nil {
 		return err
 	}
 	prefix := strings.TrimRight(i.client.PlayPrefix(), "/")

@@ -252,7 +252,7 @@
                             <div class="video-page-card-small" v-if="recommendVideos.length > 0">
                                 <div class="card-box">
                                     <div class="pic-box">
-                                        <div class="pic" @click="changeVideo(recommendVideos[0].video.vid)">
+                                        <div class="pic" @click="changeVideo(recommendVideos[0].video.bvid || recommendVideos[0].video.vid)">
                                             <img :src="recommendVideos[0].video.coverUrl" alt="">
                                             <span class="duration">
                                                 {{ handleDuration(recommendVideos[0].video.duration) }}
@@ -260,7 +260,7 @@
                                         </div>
                                     </div>
                                     <div class="info">
-                                        <p class="title" @click="changeVideo(recommendVideos[0].video.vid)">
+                                        <p class="title" @click="changeVideo(recommendVideos[0].video.bvid || recommendVideos[0].video.vid)">
                                             {{ recommendVideos[0].video.title }}
                                         </p>
                                         <a :href="`/space/${recommendVideos[0].user.uid}`" target="_blank"
@@ -312,13 +312,13 @@
                                 :key="index">
                                 <div class="card-box">
                                     <div class="pic-box">
-                                        <div class="pic" @click="changeVideo(item.video.vid)">
+                                        <div class="pic" @click="changeVideo(item.video.bvid || item.video.vid)">
                                             <img :src="item.video.coverUrl" alt="">
                                             <span class="duration">{{ handleDuration(item.video.duration) }}</span>
                                         </div>
                                     </div>
                                     <div class="info">
-                                        <p class="title" @click="changeVideo(item.video.vid)">{{ item.video.title }}</p>
+                                        <p class="title" @click="changeVideo(item.video.bvid || item.video.vid)">{{ item.video.title }}</p>
                                         <a :href="`/space/${item.user.uid}`" target="_blank" class="upname">
                                             <svg t="1703614018039" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                                 xmlns="http://www.w3.org/2000/svg" p-id="4221" width="18" height="18">
@@ -557,7 +557,7 @@ async function getRecommendVideos() {
     const { get } = await import('@/shared/network/request')
     recommendVideos.value = []
     vids.value = []
-    vids.value.push(Number(route.params.vid))
+    vids.value.push(Number(video.value?.vid ?? route.params.vid))
     let ids = vids.value.join(',')
     const res = await get('/video/cumulative/visitor', {
         params: { vids: ids },

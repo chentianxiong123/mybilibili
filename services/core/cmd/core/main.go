@@ -95,6 +95,12 @@ func main() {
 	}
 	log.Println("connected to database")
 
+	if n, err := video.NewRepository(db).BackfillBVID(context.Background()); err != nil {
+		log.Printf("bvid backfill failed: %v", err)
+	} else if n > 0 {
+		log.Printf("bvid backfilled %d videos", n)
+	}
+
 	userRepo := user.NewRepository(db)
 	userSvc := user.NewService(userRepo, jwtSecret)
 	userH := user.NewHandler(userSvc)

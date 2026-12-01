@@ -46,6 +46,7 @@ function adaptVideo(v: any) {
   }
   return {
     vid: String(v.id),
+    bvid: v.bvid || '',
     videoUrl: v.firstVideoPlayUrl || video.playUrlHd || video.playUrl || '',
     coverUrl: v.coverUrl || '',
     title: v.title || '',

@@ -50,6 +50,7 @@ func TestHandleUploadCompleteWeb_Success(t *testing.T) {
 	// part 0
 	mock.ExpectQuery(`INSERT INTO videos`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(100)))
+	mock.ExpectExec(`UPDATE videos SET bvid`).WithArgs(sqlmock.AnyArg(), int64(100)).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO tags`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(1)))
 	mock.ExpectExec(`INSERT INTO video_tags`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO tags`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(2)))
@@ -58,6 +59,7 @@ func TestHandleUploadCompleteWeb_Success(t *testing.T) {
 	// part 1
 	mock.ExpectQuery(`INSERT INTO videos`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(101)))
+	mock.ExpectExec(`UPDATE videos SET bvid`).WithArgs(sqlmock.AnyArg(), int64(101)).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO tags`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(1)))
 	mock.ExpectExec(`INSERT INTO video_tags`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO tags`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(2)))
@@ -204,6 +206,7 @@ func TestHandleUploadComplete_CSVTagsAndVideoURL(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(1)))
 	mock.ExpectQuery(`INSERT INTO videos`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(100)))
+	mock.ExpectExec(`UPDATE videos SET bvid`).WithArgs(sqlmock.AnyArg(), int64(100)).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO tags`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(1)))
 	mock.ExpectExec(`INSERT INTO video_tags`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO tags`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(2)))

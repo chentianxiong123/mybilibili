@@ -220,6 +220,7 @@ func TestImportOne_Success(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(11))
 	mock.ExpectQuery(`INSERT INTO videos`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(22))
+	mock.ExpectExec(`UPDATE videos SET bvid`).WithArgs(sqlmock.AnyArg(), int64(22)).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE videos SET`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	imp := New(db, Config{})
@@ -246,6 +247,7 @@ func TestImportOne_Success_CoverNoScheme(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(11))
 	mock.ExpectQuery(`INSERT INTO videos`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(22))
+	mock.ExpectExec(`UPDATE videos SET bvid`).WithArgs(sqlmock.AnyArg(), int64(22)).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE videos SET`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	imp := New(db, Config{})

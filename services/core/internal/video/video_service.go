@@ -20,6 +20,11 @@ func (s *Service) GetVideo(ctx context.Context, id int64) (*Video, error) {
 	return s.repo.GetVideoByID(ctx, id)
 }
 
+// GetVideoByBVID 按对外 bvid（BV 号）查询视频。
+func (s *Service) GetVideoByBVID(ctx context.Context, bvid string) (*Video, error) {
+	return s.repo.GetVideoByBVID(ctx, bvid)
+}
+
 func (s *Service) ListByManuscript(ctx context.Context, manuscriptID int64) ([]*Video, error) {
 	return s.repo.ListByManuscript(ctx, manuscriptID)
 }

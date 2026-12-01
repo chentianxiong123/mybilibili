@@ -24,17 +24,17 @@ func TestGetVideoByID(t *testing.T) {
 	repo, mock := newMockRepo(t)
 	now := time.Now()
 
-	mock.ExpectQuery(`SELECT id, manuscript_id, video_order, title`).
+	mock.ExpectQuery(`SELECT id, COALESCE.*, manuscript_id, video_order, title`).
 		WithArgs(int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "manuscript_id", "video_order", "title",
+			"id", "bvid", "manuscript_id", "video_order", "title",
 			"play_url_hd", "play_url_sd", "play_url_ld",
 			"upload_time", "updated_at", "process_progress",
 			"process_stage", "has_subtitle", "has_summary",
 			"process_status", "process_error", "source_video_url",
 			"duration_seconds", "is_vertical",
 		}).AddRow(
-			1, 10, 1, "title",
+			1, "BVTest", 10, 1, "title",
 			"http://hd", "http://sd", "http://ld",
 			now, now, 100,
 			"done", 1, 1,
@@ -55,7 +55,7 @@ func TestGetVideoByID(t *testing.T) {
 
 func TestGetVideoByID_NotFound(t *testing.T) {
 	repo, mock := newMockRepo(t)
-	mock.ExpectQuery(`SELECT id, manuscript_id, video_order, title`).WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery(`SELECT id, COALESCE.*, manuscript_id, video_order, title`).WillReturnError(sql.ErrNoRows)
 	_, err := repo.GetVideoByID(context.Background(), 99)
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, sql.ErrNoRows)
@@ -65,18 +65,18 @@ func TestListByManuscript(t *testing.T) {
 	repo, mock := newMockRepo(t)
 	now := time.Now()
 
-	mock.ExpectQuery(`SELECT id, manuscript_id, video_order, title`).
+	mock.ExpectQuery(`SELECT id, COALESCE.*, manuscript_id, video_order, title`).
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "manuscript_id", "video_order", "title",
+			"id", "bvid", "manuscript_id", "video_order", "title",
 			"play_url_hd", "play_url_sd", "play_url_ld",
 			"upload_time", "updated_at", "process_progress",
 			"process_stage", "has_subtitle", "has_summary",
 			"process_status", "process_error", "source_video_url",
 			"duration_seconds", "is_vertical",
 		}).
-			AddRow(1, 10, 1, "v1", "h1", "s1", "l1", now, now, 100, "done", 1, 1, 1, "", "src1", 120, 0).
-			AddRow(2, 10, 2, "v2", "h2", "s2", "l2", now, now, 100, "done", 1, 1, 1, "", "src2", 60, 1))
+			AddRow(1, "BVTest", 10, 1, "v1", "h1", "s1", "l1", now, now, 100, "done", 1, 1, 1, "", "src1", 120, 0).
+			AddRow(2, "BVTest", 10, 2, "v2", "h2", "s2", "l2", now, now, 100, "done", 1, 1, 1, "", "src2", 60, 1))
 
 	list, err := repo.ListByManuscript(context.Background(), 10)
 	require.NoError(t, err)
@@ -89,10 +89,10 @@ func TestListByManuscript(t *testing.T) {
 func TestListByManuscript_Empty(t *testing.T) {
 	repo, mock := newMockRepo(t)
 
-	mock.ExpectQuery(`SELECT id, manuscript_id, video_order, title`).
+	mock.ExpectQuery(`SELECT id, COALESCE.*, manuscript_id, video_order, title`).
 		WithArgs(int64(999)).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "manuscript_id", "video_order", "title",
+			"id", "bvid", "manuscript_id", "video_order", "title",
 			"play_url_hd", "play_url_sd", "play_url_ld",
 			"upload_time", "updated_at", "process_progress",
 			"process_stage", "has_subtitle", "has_summary",

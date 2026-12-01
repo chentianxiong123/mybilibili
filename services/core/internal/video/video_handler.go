@@ -48,9 +48,14 @@ func (h *Handler) handleVideo(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteBizError(w, 404, "not found")
 		return
 	}
-	id, _ := strconv.ParseInt(parts[0], 10, 64)
 	if len(parts) == 1 && r.Method == "GET" {
-		v, err := h.svc.GetVideo(r.Context(), id)
+		// 优先按对外 bvid（BV 号）查询；无效则回退数字 id（过渡兼容）。
+		v, err := h.svc.GetVideoByBVID(r.Context(), parts[0])
+		if err != nil {
+			if id, e := strconv.ParseInt(parts[0], 10, 64); e == nil {
+				v, err = h.svc.GetVideo(r.Context(), id)
+			}
+		}
 		if err != nil {
 			httputil.WriteBizError(w, 404, "not found")
 			return
