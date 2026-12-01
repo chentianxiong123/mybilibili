@@ -30,7 +30,7 @@
                             <span class="num-icon">/</span>
                             <span class="max-num">28800</span>
                         </span>
-                        <span class="home-to-update" @click="$router.push('/account/info')">修改资料</span>
+                        <span class="home-to-update" @click="$router.push('/account-center/info')">修改资料</span>
                         <a :href="`/space/${user.uid}`" target="_blank" class="home-to-space">
                             个人空间
                             <i class="iconfont icon-youjiantou"></i>

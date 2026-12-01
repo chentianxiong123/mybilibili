@@ -517,7 +517,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* ===== 页面骨架（对齐 bilibili.com/account/history：白底通栏 + 1432px 居中容器） ===== */
+/* ===== 页面骨架（对齐 bilibili.com/account-center/history：白底通栏 + 1432px 居中容器） ===== */
 .history-page {
   min-height: 100vh;
   background: #fff;

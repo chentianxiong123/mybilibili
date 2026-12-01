@@ -161,7 +161,7 @@
             <div class="section user-info">
                 <p class="user-info-title">
                     <span class="info-title">个人资料</span>
-                    <a href="/account/info" target="_blank" v-if="uid === this.$store.state.user.uid">
+                    <a href="/account-center/info" target="_blank" v-if="uid === this.$store.state.user.uid">
                         <span class="change-info-btn">修改资料</span>
                     </a>
                 </p>

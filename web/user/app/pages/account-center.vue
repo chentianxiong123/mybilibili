@@ -64,10 +64,10 @@ export default {
         return {
             // 导航栏列表
             navList: [
-                { name: "首    页", path: '/account/home' },
-                { name: "我的信息", path: '/account/info' },
-                { name: "我的头像", path: '/account/avatar' },
-                { name: "账号安全", path: '/account/security' },
+                { name: "首    页", path: '/account-center/home' },
+                { name: "我的信息", path: '/account-center/info' },
+                { name: "我的头像", path: '/account-center/avatar' },
+                { name: "账号安全", path: '/account-center/security' },
             ],
             activeIdx: 0,
             topBg: null,

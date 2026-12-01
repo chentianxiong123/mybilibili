@@ -17,7 +17,7 @@
                             <div class="h-info">
                                 <div class="avatar-container">
                                     <VAvatar :img="user.avatar_url" :size="60" :auth="user.auth"></VAvatar>
-                                    <a v-if="user.uid === this.$store.state.user.uid" href="/account/avatar" target="_blank" class="avatar-cover">更换头像</a>
+                                    <a v-if="user.uid === this.$store.state.user.uid" href="/account-center/avatar" target="_blank" class="avatar-cover">更换头像</a>
                                 </div>
                                 <div class="h-basic">
                                     <div class="basic-top">

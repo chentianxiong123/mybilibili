@@ -209,7 +209,7 @@
                                 <div class="count-text">动态</div>
                             </a>
                         </div>
-                        <div class="single-item middle" @click="openNewPage('/account')">
+                        <div class="single-item middle" @click="openNewPage('/account-center')">
                             <div class="single-item-left">
                                 <el-icon size="16"><User /></el-icon>
                                 <span>个人中心</span>
