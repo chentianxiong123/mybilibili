@@ -504,6 +504,10 @@ ol, ul {
     box-shadow: 0 0 0 1px #eee;
     border-radius: 4px;
     font-family: PingFang SC, Helvetica Neue, Microsoft YaHei, sans-serif;
+    /* B站 收藏夹单栏：.content 宽（wrapper - 右栏 300 - gap 36 = 1644） */
+    width: calc(100% - 336px);
+    /* 补偿滚动条：favlist 内容矮无滚动条时 .s-space 宽 = inner（2500），wrapper x260 vs 投稿 250 */
+    margin-left: -10px;
 }
 
 .clearfix:after, .clearfix:before {
@@ -523,7 +527,7 @@ ol, ul {
 .fav-sidenav {
     position: relative;
     float: left;
-    width: 180px;
+    width: 269px;   /* B站 .favlist-aside 269 */
     margin-right: -1px;
     font-size: 14px;
     color: #222;
@@ -687,7 +691,8 @@ ol, ul {
 
 .fav-main {
     float: left;
-    width: 920px;
+    width: calc(100% - 285px);   /* B站 收藏夹视频区 1359（space-favlist 1644 - sidenav 269 - gap 16） */
+    margin-left: 16px;   /* B站 aside 269 右缘 + 16 gap */
     min-height: 600px;
     border-left: 1px solid #eee;
     position: relative;
@@ -1126,12 +1131,10 @@ ol, ul {
 
 @media (min-width: 1420px) {
     .fav-sidenav {
-        width: 210px;
+        width: 269px;   /* B站 .favlist-aside 269（原 210） */
     }
 
-    .fav-main {
-        width: 1070px;
-    }
+    /* .fav-main 已改 calc(100% - 285px)，不再固定 1070px */
 
     .fav-sidenav .text {
         width: 111px;
