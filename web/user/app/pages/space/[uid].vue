@@ -933,8 +933,8 @@ export default {
     display: inline-flex;
     align-items: center;
     font-size: 0;
-    line-height: 66px;
-    margin-right: 20px;
+    line-height: 64px;
+    margin-right: 30px;   /* B站 .nav-tab__item 间距 30（主页 x140 → 动态 x226，56+30） */
     position: relative;
     transition: color .2s ease, background-color .2s ease;
     cursor: pointer;
@@ -949,7 +949,7 @@ export default {
 }
 
 .n-text {
-    font-size: 13px;
+    font-size: 16px;   /* B站 .nav-tab__item 字号 16px */
 }
 
 .n-num {
