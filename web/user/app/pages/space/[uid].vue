@@ -1018,12 +1018,14 @@ export default {
     box-shadow: 0 0 0 1px #eee;
     border-radius: 4px;
     position: absolute;
+    /* B站 video tab 单栏：.col-full = .content 宽（wrapper - 右栏 300 - gap 36） */
+    width: calc(100% - 336px);
 }
 
 .contribution-sidenav {
     position: relative;
     float: left;
-    width: 180px;
+    width: 240px;   /* B站 .upload-sidenav 240 */
     margin-right: -1px;
     font-size: 14px;
     color: #222;
@@ -1097,7 +1099,7 @@ ol, ul {
 
 @media (min-width: 1420px) {
     .contribution-sidenav {
-        width: 210px;
+        width: 240px;   /* B站 .upload-sidenav 240 */
     }
 
     .contribution-item .text {
@@ -1105,7 +1107,7 @@ ol, ul {
     }
 
     .main-content {
-        width: 1071px;
+        width: calc(100% - 256px);   /* B站 网格 1388（col-full 1644 - nav 240 - gap 16） */
     }
 }
 </style>

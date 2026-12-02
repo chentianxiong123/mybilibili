@@ -383,7 +383,7 @@ ol, ul {
 
 .cube-list {
     display: block;
-    width: 900px;
+    width: 100%;   /* 撑满子页（.col-full 1644 - sidenav 240 - gap 16 = 1388，B站 网格） */
     margin-top: 10px;
 }
 
@@ -404,11 +404,19 @@ ol, ul {
 .small-item {
     display: block;
     float: left;
-    width: 160px;
+    width: 274px;   /* 对齐 B站 video tab 卡 274（4 列） */
     position: relative;
-    margin: 0 0 3px;
-    padding: 10px;
+    margin: 0 16px 20px 0;
+    padding: 0;
     font-family: PingFang SC, Helvetica Neue, Microsoft YaHei, sans-serif;
+}
+
+.small-item:nth-child(4n+1) {
+    margin-left: 0;
+}
+
+.small-item:nth-child(4n+4) {
+    margin-right: 0;
 }
 
 .small-item .cover {
@@ -416,8 +424,8 @@ ol, ul {
     background-size: cover;
     border-radius: 4px;
     display: block;
-    width: 160px;
-    height: 100px;
+    width: 274px;
+    height: 154px;   /* 对齐 B站 video tab 卡封面 274×154（16:9） */
     overflow: hidden;
     position: relative;
 }
@@ -600,15 +608,14 @@ ol, ul {
 }
 
 @media (min-width: 1420px) {
-    .cube-list {
-        width: 1070px;
+    /* .cube-list 已改 100%（撑满子页），卡已改 274×154/4 列——不再固定覆盖 */
+
+    .small-item .cover {
+        width: 274px;
+        height: 154px;
     }
 
-    .small-item {
-        width: 190px;
-    }
-
-    .small-item .cover, .list-item .cover {
+    .list-item .cover {
         width: 190px;
         height: 119px;
     }
