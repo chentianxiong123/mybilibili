@@ -513,7 +513,9 @@ export default {
    右栏 .aside 300 固定、gap 36 → wrapper = content + 336 */
 @media (max-width: 1575px) {
     .space-container .wrapper {
-        width: 1421px !important;
+        /* B站 ≤1575 档：左 60 固定，宽 max(980, inner-120)，右缘 inner-60
+           （本地原写死 1421，inner 1352 时 1421@60 → 溢出到 1481，右侧内容被推出视口露灰底） */
+        width: max(980px, calc(100% - 120px)) !important;
         margin-left: 60px;
         margin-right: 0;
     }
@@ -521,7 +523,8 @@ export default {
 
 @media (min-width: 1576px) and (max-width: 1800px) {
     .space-container .wrapper {
-        width: calc(100% - 239px) !important;
+        /* B站 140 档右缘 = inner-159（1576+ 右空白固定 159）；本地原 -239 导致右缘 inner-99，差 60 */
+        width: calc(100% - 299px) !important;
         margin-left: 140px;
         margin-right: 0;
     }
