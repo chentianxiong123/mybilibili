@@ -193,6 +193,19 @@ for w in WIDTHS:
 
 > 方法：对每页重复 §2 扫描（B站 + 本地同法），先对比断点表，**不同构先对齐断点**；同构则抽代表宽度验证规则落地。改完跑对应组件测试。
 
+### 5.6 收尾微调（2026-12-02）
+
+| 项 | B站 | 本地原状 | 改动 | 结果 |
+|---|---|---|---|---|
+| 视频页容器 | `.video-container-v1` 2560（含 padding） | 2580（`box-sizing:content-box` 2560+20） | max-width 2540→2560 + `box-sizing:border-box` | **2560 ✅**（同左栏 1212） |
+| 动态卡垂直间距 | 8px（`.bili-dyn-item` y 差 264 − 高 256） | 16px（`.dynamic-list` gap） | gap 16→8 | **8px ✅** |
+| 动态页统计项宽 | 40px（间距 96） | 无宽 26（间距 103） | `.stat-item` 加 `width:40px` | **间距 96 ✅**（x226/322/418） |
+| 操作栏 iconfont | 新版 13/14px（=文字大小） | 26px | **不改** | B站 已改版小图标；本地 26px 是老 B站 风格，属**风格差异**（同空间页问题） |
+| 大会员入口 | 未登录态无 | 未登录态显示 | `.vip-wrap` 加 `v-if="isLogin"` | 未登录隐藏 ✅ |
+| 登录圆 | 36×36 | 38×38 | `.default-login` 38→36 | **36 ✅** |
+
+> 测试：components 全量 **145 passed**（0 fail）。
+
 ## 6. 工具与数据留存
 - 扫描脚本：`/tmp/scan-bili.py`（B站 断点扫描）、`/tmp/scan2.py`（首页字号阶梯）
 - B站基准：已登录 Edge CDP 9229（`/tmp/bili-edge-profile`）

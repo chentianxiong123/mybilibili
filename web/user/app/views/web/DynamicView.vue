@@ -525,6 +525,7 @@ onMounted(() => {
   cursor: pointer;
   transition: opacity 0.3s;
   text-align: center;
+  width: 40px;   /* 对齐 B站 .bili-dyn-my-info__stats item 宽 40px（原无宽 26，间距 103 vs B站 96） */
 }
 
 /* item-num：15/600/20 #18191c */
@@ -672,7 +673,7 @@ onMounted(() => {
 .dynamic-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;   /* 对齐 B站 动态卡垂直间距 8px（原 16px） */
   padding-bottom: 40px;
 }
 

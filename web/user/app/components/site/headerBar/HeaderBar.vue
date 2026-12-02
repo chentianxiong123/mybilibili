@@ -238,7 +238,7 @@
                     </div>
                 </div>
             </div>
-            <div class="vip-wrap">
+            <div class="vip-wrap" v-if="this.$store.state.isLogin">
                 <div class="right-entry--outside" @click="noPage">
                     <i class="iconfont icon-huiyuan1"></i>
                     <span>大会员</span>
@@ -1113,12 +1113,12 @@ import { hasAuthSession } from "@/utils/auth.ts"
     left: 10px;
     z-index: 2;
     display: block;
-    width: 38px;
-    height: 38px;
+    width: 36px;   /* 对齐 B站 .header-avatar-unlogin-entry 36×36（原 38） */
+    height: 36px;
     border-radius: 50%;
     background-color: var(--Pi4);
     text-align: center;
-    line-height: 38px;
+    line-height: 36px;
     color: rgba(255, 255, 255, 0.9);
 }
 

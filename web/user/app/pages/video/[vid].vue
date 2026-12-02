@@ -1091,11 +1091,11 @@ watch(
 .video-container {
     width: auto;
     padding: 64px 10px 0px;
-    max-width: 2540px;
+    max-width: 2560px;   /* 对齐 B站 .video-container-v1 / app-v1 max-width 2560（原 2540） */
     margin: 0 auto;
     display: flex;
     justify-content: center;
-    box-sizing: content-box;
+    box-sizing: border-box;   /* 对齐 B站：max-width 2560 含 padding（原 content-box 使总宽 2580） */
     position: relative;
     overflow: visible;
 }
