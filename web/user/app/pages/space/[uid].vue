@@ -497,8 +497,10 @@ export default {
     }
 }
 
-/* 头图区对齐 B站 .space-header：min(inner-19, 2560) 全宽（inner 2000→1981、2500→2560 封顶） */
-.h > .wrapper {
+/* 头图区对齐 B站 .space-header：min(inner-19, 2560) 全宽（inner 2000→1981、2500→2560 封顶）
+   选择器必须是 .space-container .h > .wrapper（0,3,0）：下方多档 .space-container .wrapper（0,2,0）
+   会覆盖普通 .h > .wrapper，导致头图被压成内容列宽（1601@140）、两侧露灰底 */
+.space-container .h > .wrapper {
     width: calc(100% - 19px) !important;
     max-width: 2560px;
     margin-left: 0;
