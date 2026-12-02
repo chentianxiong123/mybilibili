@@ -497,6 +497,51 @@ export default {
     }
 }
 
+/* 头图区对齐 B站 .space-header：min(inner-19, 2560) 全宽（inner 2000→1981、2500→2560 封顶） */
+.h > .wrapper {
+    width: calc(100% - 19px) !important;
+    max-width: 2560px;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+/* 内容区对齐 B站 空间页：.wrapper = 左栏 .content + 右栏 350 + gap 45
+   B站 实测 .content（inner 口径）：1500=1085@x60；1625-1750=inner-575@x140；1875-2187=inner-635@x140；
+   2375+ 封顶 1644，x=inner/2-1000（B站 2500→250、2750→375、3000→500、4000→1000）
+   右栏 350 固定、gap 45 → wrapper = content + 395 */
+@media (max-width: 1575px) {
+    .s-space .wrapper {
+        width: 1480px !important;
+        margin-left: 60px;
+        margin-right: 0;
+    }
+}
+
+@media (min-width: 1576px) and (max-width: 1800px) {
+    .s-space .wrapper {
+        width: calc(100% - 180px) !important;
+        margin-left: 140px;
+        margin-right: 0;
+    }
+}
+
+@media (min-width: 1801px) and (max-width: 2375px) {
+    .s-space .wrapper {
+        width: min(calc(100% - 240px), 2039px) !important;
+        margin-left: 140px;
+        margin-right: 0;
+    }
+}
+
+@media (min-width: 2376px) {
+    .s-space .wrapper {
+        width: 2039px !important;
+        /* 补偿滚动条 19px：50% 相对 (inner-19) 容器，-990 → 实际 inner/2 - 1000（B站 x250/2750→375/3000→500） */
+        margin-left: calc(50% - 990px);
+        margin-right: 0;
+    }
+}
+
 
 .h-forbid {
     height: 42px;
@@ -552,12 +597,19 @@ export default {
 }
 
 .h-info {
-    margin-left: 20px;
+    margin-left: 60px;   /* 对齐 B站 头图区内容 x60（<1576）；≥1576 见下方媒体查询 → 140 */
     padding-bottom: 16px;
     display: -ms-flexbox;
     display: flex;
     -ms-flex-align: center;
     align-items: center;
+}
+
+/* B站 .upinfo__main x140（inner ≥1576） */
+@media (min-width: 1576px) {
+    .h-info {
+        margin-left: 140px;
+    }
 }
 
 .avatar-container {

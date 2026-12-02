@@ -197,7 +197,6 @@
                 </div>
             </div>
         </div>
-
         <!-- 设置置顶视频对话框 -->
         <el-dialog v-model="showPinnedDialog" title="设置置顶视频" width="640px" :close-on-click-modal="false">
             <div class="pinned-select-wrap">
@@ -479,17 +478,19 @@ ol, ul {
 }
 
 .col-1 {
-    background: #fff;
-    border: 1px solid #eee;
-    border-radius: 4px;
+    background: transparent;   /* B站 .content 无白卡容器：卡直接网格贴边 */
+    border: none;
+    border-radius: 0;
+    box-sizing: border-box;
     float: left;
-    padding: 15px 20px;
-    width: 700px;
+    padding: 0;
+    /* 对齐 B站 空间页：左栏 = .content 宽（wrapper - 右栏 gap 45 - col-2 350） */
+    width: calc(100% - 395px);
 }
 
 .section {
-    border-bottom: 1px solid #eee;
-    margin-bottom: 17px;
+    border-bottom: none;   /* B站 现代空间页各区块无分隔线 */
+    margin-bottom: 30px;
     position: relative;
 }
 
@@ -642,18 +643,18 @@ ol, ul {
 .small-item {
     display: block;
     float: left;
-    width: 160px;
+    width: 316px;   /* 对齐 B站 投稿卡 316（content 1644 → 5 列 gap 16） */
     position: relative;
-    margin: 0 0 3px;
-    padding: 10px;
+    margin: 0 16px 20px 0;
+    padding: 0;
 }
 
-.video-content .small-item:nth-child(4n+1), .love-content .small-item:nth-child(4n+1), .coin-content .small-item:nth-child(4n+1) {
-    padding-left: 0;
+.video-content .small-item:nth-child(5n+1), .love-content .small-item:nth-child(5n+1), .coin-content .small-item:nth-child(5n+1) {
+    margin-left: 0;
 }
 
-.video-content .small-item:nth-child(4n+4), .love-content .small-item:nth-child(4n+4), .coin-content .small-item:nth-child(4n+4) {
-    padding-right: 0;
+.video-content .small-item:nth-child(5n+5), .love-content .small-item:nth-child(5n+5), .coin-content .small-item:nth-child(5n+5) {
+    margin-right: 0;
 }
 
 .small-item .cover {
@@ -661,8 +662,8 @@ ol, ul {
     background-size: cover;
     border-radius: 4px;
     display: block;
-    width: 160px;
-    height: 100px;
+    width: 316px;
+    height: 178px;   /* 对齐 B站 投稿卡封面 316×178（16:9） */
     overflow: hidden;
     position: relative;
 }
@@ -832,14 +833,13 @@ ol, ul {
     padding-bottom: 17px;
 }
 .pinned-content {
-    display: flex;
-    gap: 12px;
+    display: block;   /* B站 置顶大卡：封面 524×295 + 下方标题/播放量 */
     padding-bottom: 17px;
 }
 .pinned-cover {
     position: relative;
-    width: 160px;
-    height: 90px;
+    width: 524px;
+    height: 295px;
     border-radius: 4px;
     overflow: hidden;
     flex-shrink: 0;
@@ -882,6 +882,7 @@ ol, ul {
 .pinned-info {
     flex: 1;
     overflow: hidden;
+    margin-top: 12px;   /* B站 置顶大卡：标题在封面下方 */
 }
 .pinned-title {
     font-size: 16px;
@@ -1102,9 +1103,7 @@ ol, ul {
 }
 
 @media (min-width: 1420px) {
-    .col-1 {
-        width: 880px;
-    }
+    /* .col-1 宽度已改为单栏 auto（对齐 B站 .content），不再固定 880px */
 
     .video-content .small-item:nth-child(4n+1), .love-content .small-item:nth-child(4n+1), .coin-content .small-item:nth-child(4n+1) {
         padding-left: 10px;
