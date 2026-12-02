@@ -497,15 +497,10 @@ export default {
     }
 }
 
-/* 头图区对齐 B站 .space-header：min(inner-19, 2560) 全宽（inner 2000→1981、2500→2560 封顶）
-   选择器必须是 .space-container .h > .wrapper（0,3,0）：下方多档 .space-container .wrapper（0,2,0）
-   会覆盖普通 .h > .wrapper，导致头图被压成内容列宽（1601@140）、两侧露灰底 */
-.space-container .h > .wrapper {
-    width: calc(100% - 19px) !important;
-    max-width: 2560px;
-    margin-left: 0;
-    margin-right: 0;
-}
+/* 头图区对齐 B站 .space-header：头图背景 = 内容列宽（B站 .toutu 1601@140，两侧露 body 灰），
+   不设特化宽度，直接继承下方 .space-container .wrapper 多档规则（60/140/居中）。
+   上一版误加 calc(100% - 19px) 全宽，导致头图拉满到视口两侧（用户 25% 缩放对比：本地头图
+   全宽灰渐变 vs B站 内容列宽雪山，结构完全不同）。 */
 
 /* 内容区对齐 B站 空间页：.wrapper = 左栏 .content + 右栏 300 + gap 36
    B站 实测 .content（inner 口径）：1500=1085@x60；1625-1750=inner-575@x140；1875-2187=inner-635@x140；
