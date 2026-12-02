@@ -197,28 +197,38 @@ export default {
     position: relative;
 }
 
+/* 对齐 B 站 7 列区（≥2227px）：B站 .search-all-list 有效左右 padding 88px（本地 i_wrapper 96px，
+   → 内容宽 2008 vs B站 2024，卡宽差 16px）。仅搜索页 7 列区覆盖，不改全局 i_wrapper。 */
+@media (min-width: 2227px) {
+    .search-page {
+        padding-left: 88px !important;
+        padding-right: 88px !important;
+    }
+}
+
 .container {
-    grid-gap: 20px;
+    grid-gap: 16px;   /* 对齐 B 站：cell padding 0 8px → 卡间距 16px（原 20px 偏宽，卡宽随之对齐） */
     display: grid;
     position: relative;
     width: 100%;
 }
 
-@media (max-width: 1399.9px) {
+/* 网格列数断点（对齐 B 站实测：4→5 @1136、5→6 @1727、6→7 @2227，inner 口径） */
+@media (max-width: 1135.9px) {
     .container {
         grid-column: span 4;
         grid-template-columns: repeat(4,1fr);
     }
 }
 
-@media (min-width: 1400px) {
+@media (min-width: 1136px) {
     .container {
         grid-column: span 5;
         grid-template-columns: repeat(5,1fr);
     }
 }
 
-@media (min-width: 1700px) {
+@media (min-width: 1727px) {
     .container {
         grid-column: span 6;
         /* 对齐 B 站搜索结果密度：1920 视口下 B 站 `.video-list` 为 6 列、卡片 272px
@@ -228,7 +238,7 @@ export default {
     }
 }
 
-@media (min-width: 2200px) {
+@media (min-width: 2227px) {
     .container {
         grid-column: span 7;
         grid-template-columns: repeat(7,1fr);

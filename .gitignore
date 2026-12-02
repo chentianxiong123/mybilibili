@@ -84,3 +84,6 @@ external/cf-whisper-worker/.wrangler/
 
 # 历史存档：物理保留，历史/贡献由 archive/* 分支 + mybilibili-project org 仓库承载
 experimental/
+
+# 响应式对齐验证截图（临时产物）
+web/user/align-preview-*.png

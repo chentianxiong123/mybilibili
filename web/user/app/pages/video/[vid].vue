@@ -805,6 +805,12 @@ function changeWindowSize() {
         width = maxLeftWidth
         height = width * (9 / 16)
     }
+    // 对齐 B站：left-container 封顶 1212px（实测 B站 @inner≥1778 左栏恒 1212，本地原无限增长到 1515）
+    const BILI_LEFT_MAX = 1212
+    if (width > BILI_LEFT_MAX) {
+        width = BILI_LEFT_MAX
+        height = width * (9 / 16)
+    }
     height = Math.max(360, Math.min(720, height))
     playerSize.width = width
     playerSize.height = height
@@ -1239,6 +1245,13 @@ watch(
     color: var(--text2);
     font-weight: 500;
     cursor: pointer;
+}
+
+/* 对齐 B站：操作栏字号 <1889px 为 13px、≥1889px 为 14px（B站实测断点 @1889） */
+@media (max-width: 1889px) {
+    .video-toolbar-left-item {
+        font-size: 13px;
+    }
 }
 
 .video-toolbar-left-item.on,

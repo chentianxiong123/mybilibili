@@ -786,6 +786,15 @@ import { hasAuthSession } from "@/utils/auth.ts"
     margin-right: 20px;   /* 对齐 B 站 getComputedStyle：导航项右间距 20px */
 }
 
+/* 顶部导航字号阶梯（对齐 B 站 .trigger-text：≥2200px 放大到 16px） */
+@media (min-width: 2200px) {
+    .entry-title,
+    .default-entry,
+    .download-entry {
+        font-size: 16px;
+    }
+}
+
 .icon-dianshi, .icon-xiazai {
     margin-right: 5px;
 }

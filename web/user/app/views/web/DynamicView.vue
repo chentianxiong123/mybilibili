@@ -545,8 +545,23 @@ onMounted(() => {
 }
 
 .main-content {
-  flex: 1;
+  flex: none;   /* 对齐 B站 宽三栏中栏固定 724px（原 flex:1 会吃掉右栏缩小的空余 → 817 偏宽） */
+  width: 724px;
   min-width: 0;
+}
+
+/* 窄屏折叠（对齐 B站：<1320px 三栏 194/556/180，左栏折叠、中栏固定 556、右栏 180） */
+@media (max-width: 1320px) {
+  .left-sidebar {
+    width: 194px;
+  }
+  .main-content {
+    flex: none;
+    width: 556px;
+  }
+  .right-sidebar {
+    width: 180px !important;   /* !important：媒体查询块在 .right-sidebar 定义前，被 225 覆盖 */
+  }
 }
 
 .following-users-wrap {
@@ -675,7 +690,7 @@ onMounted(() => {
 }
 
 .right-sidebar {
-  width: 318px;
+  width: 225px;   /* 对齐 B站 宽三栏右栏（原 318px 偏宽） */
   flex-shrink: 0;
 }
 
