@@ -234,6 +234,11 @@ for w in WIDTHS:
 
 **右栏占位卡（模仿 B站，✅ 完成）**：认证卡（点此申请本站认证！）h85、创作中心（视频投稿/投稿管理 列表式）h148、公告（这里什么都没有 大空态）h217——B站 85/173/232，近似；**文案不含 bilibili**（用"本站认证"）。
 
+**子页 tab 对齐（✅ 完成）**：
+- **视频 tab**（video.vue）：`.col-full` 单栏 1644（width calc(100%−336px)）+ sidenav 240 + 网格卡 274×154 **4 列**（B站 `.upload-sidenav` 240、卡 274）
+- **收藏夹 tab**（favlist.vue）：单栏 1644 + `.fav-sidenav` 269 + `.fav-main` calc(100%−285px)（B站 `.favlist-aside` 269、视频区 1359）
+- **合集/动态 tab**（collections/dynamic.vue）：单栏 1644；**专栏 tab**（article.vue）：图文 col-full main-content 1388 撑满
+
 ## 6. 工具与数据留存
 - 扫描脚本：`/tmp/scan-bili.py`（B站 断点扫描）、`/tmp/scan2.py`（首页字号阶梯）
 - B站基准：已登录 Edge CDP 9229（`/tmp/bili-edge-profile`）
