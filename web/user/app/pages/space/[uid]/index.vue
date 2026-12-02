@@ -2,7 +2,13 @@
     <div class="space-home">
         <div class="col-1">
             <!-- 置顶视频 -->
-            <div class="section text" v-if="pinnedVideo || isOwner">
+            <div class="section text">
+                <!-- 粉丝视角 / 新访客视角（B站 .radio-filter 常驻置顶区头部） -->
+                <div class="radio-filter">
+                    <span class="radio-filter__item" :class="{active: viewMode === 'fan'}" @click="viewMode = 'fan'">粉丝视角</span>
+                    <span class="radio-filter__item" :class="{active: viewMode === 'visitor'}" @click="viewMode = 'visitor'">新访客视角</span>
+                </div>
+                <div v-if="viewMode === 'fan' && (pinnedVideo || isOwner)">
                 <h3 class="section-title">
                     <span class="t">置顶视频</span>
                     <div class="pinned-actions" v-if="isOwner">
@@ -26,6 +32,7 @@
                     </div>
                 </div>
                 <div class="pinned-empty" v-else>暂无置顶视频</div>
+                </div>
             </div>
             <!-- 视频 -->
             <div class="section video">
@@ -259,6 +266,7 @@ export default {
             coinVideos: [], // 用户最近投币视频列表
             pinnedVideo: null,  // 置顶视频
             showPinnedDialog: false,  // 设置置顶对话框
+            viewMode: 'fan',  // 粉丝视角 / 新访客视角（B站 .radio-filter）
             pinnedLoading: false,  // 选择列表加载
             pinnedSaving: false,  // 保存中
             pendingPinnedId: null,  // 对话框里勾选的待置顶视频 id
@@ -841,6 +849,30 @@ ol, ul {
 .section-title .more:hover {
     color: var(--brand_pink);
     border-color: var(--brand_pink);
+}
+/* 粉丝视角 / 新访客视角（B站 .radio-filter 198×34，置顶区头部） */
+.radio-filter {
+    display: flex;
+    height: 34px;
+    margin-bottom: 16px;   /* B站 radio y294 + 34 → top-video y344（gap 16） */
+}
+.radio-filter__item {
+    height: 34px;
+    line-height: 34px;
+    padding: 0 15px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #61666d;
+    cursor: pointer;
+    user-select: none;
+    box-sizing: border-box;
+}
+.radio-filter__item + .radio-filter__item {
+    margin-left: 12px;   /* B站 两个 pill 间距 12 */
+}
+.radio-filter__item.active {
+    background: #00aeeC;
+    color: #fff;
 }
 .pinned-empty {
     color: #9499a0;
