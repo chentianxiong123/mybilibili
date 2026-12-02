@@ -505,13 +505,13 @@ export default {
     margin-right: 0;
 }
 
-/* 内容区对齐 B站 空间页：.wrapper = 左栏 .content + 右栏 350 + gap 45
+/* 内容区对齐 B站 空间页：.wrapper = 左栏 .content + 右栏 300 + gap 36
    B站 实测 .content（inner 口径）：1500=1085@x60；1625-1750=inner-575@x140；1875-2187=inner-635@x140；
    2375+ 封顶 1644，x=inner/2-1000（B站 2500→250、2750→375、3000→500、4000→1000）
-   右栏 350 固定、gap 45 → wrapper = content + 395 */
+   右栏 .aside 300 固定、gap 36 → wrapper = content + 336 */
 @media (max-width: 1575px) {
     .s-space .wrapper {
-        width: 1480px !important;
+        width: 1421px !important;
         margin-left: 60px;
         margin-right: 0;
     }
@@ -519,7 +519,7 @@ export default {
 
 @media (min-width: 1576px) and (max-width: 1800px) {
     .s-space .wrapper {
-        width: calc(100% - 180px) !important;
+        width: calc(100% - 239px) !important;
         margin-left: 140px;
         margin-right: 0;
     }
@@ -527,7 +527,7 @@ export default {
 
 @media (min-width: 1801px) and (max-width: 2375px) {
     .s-space .wrapper {
-        width: min(calc(100% - 240px), 2039px) !important;
+        width: min(calc(100% - 299px), 1980px) !important;
         margin-left: 140px;
         margin-right: 0;
     }
@@ -535,7 +535,7 @@ export default {
 
 @media (min-width: 2376px) {
     .s-space .wrapper {
-        width: 2039px !important;
+        width: 1980px !important;
         /* 补偿滚动条 19px：50% 相对 (inner-19) 容器，-990 → 实际 inner/2 - 1000（B站 x250/2750→375/3000→500） */
         margin-left: calc(50% - 990px);
         margin-right: 0;

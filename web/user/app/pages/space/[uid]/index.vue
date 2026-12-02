@@ -158,6 +158,22 @@
             </div>
         </div>
         <div class="col-2">
+            <!-- 模仿 B站 右栏：认证 / 创作中心 / 公告 占位卡（文案不含 bilibili，用本站） -->
+            <div class="section aside-card auth-card">
+                <div class="auth-title">点此申请<b>本站认证</b>！</div>
+                <div class="auth-desc">获得认证，享受多重认证福利！</div>
+            </div>
+            <div class="section aside-card creator-card">
+                <div class="creator-title">创作中心</div>
+                <div class="creator-list">
+                    <div class="creator-item"><span>视频投稿</span><i class="iconfont icon-youjiantou"></i></div>
+                    <div class="creator-item"><span>投稿管理</span><i class="iconfont icon-youjiantou"></i></div>
+                </div>
+            </div>
+            <div class="section aside-card notice-card">
+                <div class="notice-title">公告</div>
+                <div class="notice-content">这里什么都没有</div>
+            </div>
             <div class="section user-info">
                 <p class="user-info-title">
                     <span class="info-title">个人资料</span>
@@ -484,8 +500,8 @@ ol, ul {
     box-sizing: border-box;
     float: left;
     padding: 0;
-    /* 对齐 B站 空间页：左栏 = .content 宽（wrapper - 右栏 gap 45 - col-2 350） */
-    width: calc(100% - 395px);
+    /* 对齐 B站 空间页：左栏 = .content 宽（wrapper - 右栏 gap 36 - col-2 300） */
+    width: calc(100% - 336px);
 }
 
 .section {
@@ -997,7 +1013,7 @@ ol, ul {
 
 .col-2 {
     float: right;
-    width: 350px;
+    width: 300px;   /* B站 .aside 右栏 300（x=content 右缘+36 gap） */
 }
 
 .col-2 .section {
@@ -1006,6 +1022,64 @@ ol, ul {
     border-radius: 4px;
     padding: 15px 20px 18px;
     margin-bottom: 10px;
+}
+
+/* 模仿 B站 右栏占位卡（认证/创作中心/公告） */
+.aside-card .auth-title {
+    color: var(--brand_pink);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 24px;
+}
+.aside-card .auth-title b {
+    font-weight: 700;
+}
+.aside-card .auth-desc {
+    color: #99a2aa;
+    font-size: 13px;
+    line-height: 20px;
+    margin-top: 6px;
+}
+.creator-card .creator-title {
+    color: var(--text1);
+    font-size: 16px;
+    line-height: 24px;
+}
+.creator-list {
+    margin-top: 10px;
+}
+.creator-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 0;
+    color: var(--text1);
+    font-size: 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f2f3;
+    transition: color .2s ease;
+}
+.creator-item:last-child {
+    border-bottom: none;
+}
+.creator-item:hover {
+    color: var(--brand_pink);
+}
+.creator-item .iconfont {
+    color: #c6cbd1;
+    font-size: 12px;
+}
+.notice-card .notice-title {
+    color: var(--text1);
+    font-size: 16px;
+    line-height: 24px;
+}
+.notice-card .notice-content {
+    color: #99a2aa;
+    font-size: 13px;
+    line-height: 20px;
+    margin-top: 8px;
+    min-height: 150px;   /* 模仿 B站 公告空态大卡（h232） */
 }
 
 .user-info .user-info-title {
