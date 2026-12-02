@@ -103,6 +103,8 @@ export default {
     min-height: 400px;
     box-shadow: 0 0 0 1px #eee;
     border-radius: 4px;
+    /* B站 专栏（图文 tab）：col-full 内 main-content 撑满（1388） */
+    width: 100%;
 }
 
 .page-head {

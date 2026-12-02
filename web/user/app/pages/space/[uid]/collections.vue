@@ -447,6 +447,13 @@ ol, ul {
     list-style: none;
 }
 
+.space-collections {
+    /* B站 合集单栏：.content 宽（wrapper - 右栏 300 - gap 36 = 1644） */
+    width: calc(100% - 336px);
+    /* 补偿滚动条：合集内容矮无滚动条时 wrapper x260 vs 投稿 250 */
+    margin-left: -10px;
+}
+
 .space-collections * {
     box-sizing: initial;
 }

@@ -176,6 +176,8 @@ export default {
     min-height: 400px;
     box-shadow: 0 0 0 1px #eee;
     border-radius: 4px;
+    /* B站 动态单栏：.content 宽（wrapper - 右栏 300 - gap 36 = 1644） */
+    width: calc(100% - 336px);
 }
 
 .page-head {
