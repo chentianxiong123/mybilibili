@@ -97,7 +97,7 @@
                             </div>
                             <div class="n-btn n-collection" :class="{'active': navIdx === 8}" @click="clickNavItem('/medialist')" @mouseenter="hoverIdx = 3">
                                 <svg t="1711032896288" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4273" width="20" height="20"><path d="M512 64a448 448 0 1 0 0 896 448 448 0 0 0 0-896z m-106.7 106.7a384 384 0 1 1 0 682.6 384 384 0 0 1 0-682.6zM512 298.7c-117.8 0-213.3 95.5-213.3 213.3S394.2 725.3 512 725.3 725.3 629.8 725.3 512 629.8 298.7 512 298.7z" fill="#00aeec" p-id="4274"></path></svg>
-                                <span class="n-text">合集和列表</span>
+                                <span class="n-text">合集和系列</span>
                             </div>
                             <div class="n-btn n-favlist" :class="{'active': navIdx === 4}" @click="clickNavItem('/favlist')" @mouseenter="hoverIdx = 4">
                                 <svg t="1711032962919" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4526" width="20" height="20"><path d="M958.0302582 397.55763037c-7.9058083-22.83900117-28.10954004-40.40746348-51.82696406-43.92115576l-234.53897256-36.01534746L570.64566377 99.77219404C560.10458604 76.93319287 537.26558487 62 511.79131513 62c-25.4742706 0-48.31327177 14.93319287-58.85434862 37.77219404L351.03988408 317.62112715 117.37933526 353.63647461c-23.71742402 3.51369229-43.92115576 20.20373174-51.82696407 43.92115576-7.9058083 22.83900117-1.75684658 49.19169463 14.93319287 65.88173408l171.29250792 176.56304678-39.52904063 245.08004942c-4.39211602 24.59584687 6.14896172 49.19169463 26.35269345 64.1248875 11.41950058 7.9058083 24.59584687 12.29792344 37.77219405 12.29792343 10.54107773 0 21.96057832-2.63526943 31.62323232-7.9058083L511.79131513 843.79657432l203.7941631 109.80288984c9.66265401 5.27053887 21.08215459 7.9058083 31.62323232 7.9058083 13.17634717 0 26.35269346-4.39211602 37.77219404-12.29792344 20.20373174-14.93319287 30.74480948-39.52904063 26.35269346-64.1248875l-39.52904063-245.08004941 172.17093076-176.56304678C959.78710479 445.87090214 965.93606651 420.39663154 958.0302582 397.55763037z" fill="#f3a034" p-id="4527"></path></svg>
@@ -112,11 +112,11 @@
                         <!-- 右边 -->
                         <div class="n-statistics">
                             <div class="n-data n-follow" :class="{'active': navIdx === 6}" @click="clickNavItem('/fans/follow')" :title="user.followsCount">
-                                <p class="n-data-k">关注</p>
+                                <p class="n-data-k">关注数</p>
                                 <p class="n-data-v">{{ handleNum(user.followsCount) }}</p>
                             </div>
                             <div class="n-data n-fans" :class="{'active': navIdx === 7}" @click="clickNavItem('/fans/fans')" :title="user.fansCount">
-                                <p class="n-data-k">粉丝</p>
+                                <p class="n-data-k">粉丝数</p>
                                 <p class="n-data-v">{{ handleNum(user.fansCount) }}</p>
                             </div>
                             <div class="n-data" :title="user.loveCount">
@@ -510,7 +510,7 @@ export default {
    2375+ 封顶 1644，x=inner/2-1000（B站 2500→250、2750→375、3000→500、4000→1000）
    右栏 .aside 300 固定、gap 36 → wrapper = content + 336 */
 @media (max-width: 1575px) {
-    .s-space .wrapper {
+    .space-container .wrapper {
         width: 1421px !important;
         margin-left: 60px;
         margin-right: 0;
@@ -518,7 +518,7 @@ export default {
 }
 
 @media (min-width: 1576px) and (max-width: 1800px) {
-    .s-space .wrapper {
+    .space-container .wrapper {
         width: calc(100% - 239px) !important;
         margin-left: 140px;
         margin-right: 0;
@@ -526,7 +526,7 @@ export default {
 }
 
 @media (min-width: 1801px) and (max-width: 2375px) {
-    .s-space .wrapper {
+    .space-container .wrapper {
         width: min(calc(100% - 299px), 1980px) !important;
         margin-left: 140px;
         margin-right: 0;
@@ -534,7 +534,7 @@ export default {
 }
 
 @media (min-width: 2376px) {
-    .s-space .wrapper {
+    .space-container .wrapper {
         width: 1980px !important;
         /* 补偿滚动条 19px：50% 相对 (inner-19) 容器，-990 → 实际 inner/2 - 1000（B站 x250/2750→375/3000→500） */
         margin-left: calc(50% - 990px);
@@ -907,15 +907,17 @@ export default {
 }
 
 .n {
+    background: #fff;   /* B站 .nav-bar 全宽白底通栏（非居中卡片） */
     margin-bottom: 10px;
 }
 
 .n-inner {
-    height: 66px;
+    height: 64px;   /* B站 .nav-bar h64 */
     background: #fff;
-    box-shadow: 0 0 0 1px #eee;
-    border-radius: 0 0 4px 4px;
-    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;   /* B站 tab 起点 x140 = 内容区左缘，padding 20 会推到 160 */
     font-size: 0;
     font-family: PingFang SC, Helvetica Neue, Microsoft YaHei, sans-serif;
 }
