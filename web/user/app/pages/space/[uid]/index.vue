@@ -14,7 +14,6 @@
                 <div class="pinned-content" v-if="pinnedVideo">
                     <a :href="`/video/${pinnedVideo.bvid || pinnedVideo.id}`" target="_blank" class="pinned-cover">
                         <img v-if="pinnedVideo.coverUrl" :src="pinnedVideo.coverUrl" alt="">
-                        <span class="pinned-badge">置顶</span>
                         <span class="pinned-length" v-if="pinnedVideo.duration">{{ pinnedVideo.duration }}</span>
                     </a>
                     <div class="pinned-info">
@@ -39,9 +38,12 @@
             <!-- 视频 -->
             <div class="section video">
                 <h3 class="section-title">
-                    <span class="t" @click="$router.push(`/space/${uid}/video`)">{{ this.$store.state.user.uid === uid ? '我' : 'TA' }}的视频</span>
+                    <span class="t" @click="$router.push(`/space/${uid}/video`)">视频</span>
                     <span class="count">{{ videoCount }}</span>
-                    <span class="more" @click="$router.push(`/space/${uid}/video`)">更多<i class="iconfont icon-youjiantou"></i></span>
+                    <div class="section-actions">
+                        <button v-if="videoList.length" class="play-all" @click="playAll"><i class="iconfont icon-bofangliang"></i>播放全部</button>
+                        <span class="more" @click="$router.push(`/space/${uid}/video`)">查看更多<i class="iconfont icon-youjiantou"></i></span>
+                    </div>
                     <div class="be-tab" v-if="videoCount > 1">
                         <ul class="be-tab-inner">
                             <li class="be-tab-item" :class="{'active': rule === 1}" @click="rule = 1">
@@ -58,7 +60,7 @@
                     </div>
                 </h3>
                 <div class="video-content">
-                    <div class="small-item" v-for="(item, index) in videoList" :key="index">
+                    <div class="small-item" v-for="(item, index) in videoList.slice(0, 10)" :key="item.video.vid || index">
                         <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="cover">
                             <img v-if="item.video.coverUrl" :src="item.video.coverUrl" alt="">
                             <span v-if="item.video.duration" class="length">{{ handleDuration(item.video.duration) }}</span>
@@ -74,26 +76,16 @@
                     </div>
                 </div>
             </div>
-            <!-- 专栏 -->
-            <div class="section article">
-                <h3 class="section-title">
-                    <span class="t" @click="$router.push(`/space/${uid}/article`)">{{ this.$store.state.user.uid === uid ? '我' : 'TA' }}的专栏</span>
-                    <span class="count">{{ 0 }}</span>
-                </h3>
-                <div class="article-content">
-                    
-                </div>
-            </div>
             <!-- 收藏夹 -->
             <div class="section fav">
                 <h3 class="section-title">
-                    <span class="t" @click="$router.push(`/space/${uid}/favlist`)">{{ this.$store.state.user.uid === uid ? '我' : 'TA' }}的收藏夹</span>
+                    <span class="t" @click="$router.push(`/space/${uid}/favlist`)">收藏夹</span>
                     <span class="count">{{ favList.length }}</span>
-                    <span class="more" @click="$router.push(`/space/${uid}/favlist`)">更多<i class="iconfont icon-youjiantou"></i></span>
+                    <span class="more" @click="$router.push(`/space/${uid}/favlist`)">查看更多<i class="iconfont icon-youjiantou"></i></span>
                 </h3>
                 <div class="fav-content">
-                    <div v-for="(item, index) in favList" :key="index">
-                        <div class="fav-item" v-if="item.visible === 1 || item.uid === this.$store.state.user.uid">
+                    <div v-for="item in visibleFavList.slice(0, 10)" :key="item.fid">
+                        <div class="fav-item">
                             <div class="fav-covers" @click="$router.push(`/space/${uid}/favlist?fid=${item.fid}`)">
                                 <img v-if="item.cover" :src="item.cover" alt="">
                             </div>
@@ -107,7 +99,7 @@
                 </div>
             </div>
             <!-- 点赞 -->
-            <div class="section love">
+            <div class="section love" v-if="loveVideos.length">
                 <h3 class="section-title">
                     <span class="t">最近点赞的视频</span>
                 </h3>
@@ -137,7 +129,7 @@
                 </div>
             </div>
             <!-- 投币 -->
-            <div class="section coin">
+            <div class="section coin" v-if="coinVideos.length">
                 <h3 class="section-title">
                     <span class="t">最近投币的视频</span>
                 </h3>
@@ -173,10 +165,14 @@
                 <div class="auth-desc">获得认证，享受多重认证福利！</div>
             </div>
             <div class="section aside-card creator-card">
-                <div class="creator-title">创作中心</div>
+                <a href="/platform/home" target="_blank" class="creator-title"><i class="iconfont icon-dianshi"></i> 创作中心<i class="iconfont icon-youjiantou"></i></a>
                 <div class="creator-list">
-                    <div class="creator-item"><span>视频投稿</span><i class="iconfont icon-youjiantou"></i></div>
-                    <div class="creator-item"><span>投稿管理</span><i class="iconfont icon-youjiantou"></i></div>
+                    <a class="creator-item" href="/platform/upload/video" target="_blank"><i class="iconfont icon-shangchuan"></i><span>视频投稿</span></a>
+                    <a class="creator-item" href="/platform/upload-manager/manuscript" target="_blank"><i class="iconfont icon-shipin"></i><span>稿件管理</span></a>
+                </div>
+                <div class="creator-promos">
+                    <a href="/platform/data-up" target="_blank">创作激励</a>
+                    <a href="/platform/home" target="_blank">创作活动</a>
                 </div>
             </div>
             <div class="section aside-card notice-card">
@@ -280,12 +276,19 @@ export default {
         uid() {
             return Number(this.$route.params.uid);
         },
+        visibleFavList() {
+            return this.favList.filter(item => item.visible === 1 || item.uid === this.$store.state.user.uid);
+        },
         // 是否是本人空间（本人可设置置顶）
         isOwner() {
             return this.$store.state.user.uid === this.uid;
         }
     },
     methods: {
+        playAll() {
+            const video = this.videoList[0]?.video;
+            if (video) window.open(`/video/${video.bvid || video.vid}`, '_blank');
+        },
         // 获取用户的投稿视频
         async getVideoList() {
             const res = await this.$get("/video/user-works", {
@@ -503,29 +506,38 @@ ol, ul {
     box-sizing: initial;
 }
 
+.space-home {
+    --space-columns: 4;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--space-aside-width);
+    gap: 36px;
+}
+
 .col-1 {
     background: transparent;   /* B站 .content 无白卡容器：卡直接网格贴边 */
     border: none;
     border-radius: 0;
     box-sizing: border-box;
-    float: left;
+    min-width: 0;
     padding: 0;
-    /* 对齐 B站 空间页：左栏 = .content 宽（wrapper - 右栏 gap 36 - col-2 300） */
-    width: calc(100% - 336px);
 }
 
 .section {
-    border-bottom: none;   /* B站 现代空间页各区块无分隔线 */
-    margin-bottom: 30px;
+    border-bottom: 1px solid #e3e5e7;
+    padding-bottom: 24px;
+    margin-bottom: 24px;
     position: relative;
 }
 
 .section-title {
     color: var(--text1);
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 33px;
-    padding: 0 0 15px;
+    display: flex;
+    align-items: center;
+    height: 34px;
+    margin-bottom: 16px;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 24px;
     position: relative;
 }
 
@@ -541,47 +553,45 @@ ol, ul {
 }
 
 .section .count {
-    background: #f6fafb;
-    border: 1px solid #ddd;
-    border-radius: 3px;
-    color: #777;
-    display: inline-block;
+    color: #61666d;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    margin-left: 8px;
+}
+
+.section .count::before {
+    content: '·';
+    margin-right: 4px;
+}
+
+.section .more, .play-all {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 1px solid #c9ccd0;
+    border-radius: 6px;
+    background: #fff;
+    color: #18191c;
     font-size: 12px;
-    line-height: 18px;
-    height: 18px;
-    margin-left: 11px;
-    padding: 0 5px;
-    position: relative;
-    vertical-align: middle;
-}
-
-.section .count:before {
-    background-position: -215px -340px;
-    content: "";
-    display: block;
-    left: -7px;
-    top: -3px;
-    height: 22px;
-    width: 10px;
-}
-
-.section .count:before {
-    background-image: url('@/assets/site/img/bilibili/icons1.png');
-    position: absolute;
-}
-
-.section .more {
-    border: 1px solid #b8c0cc;
-    border-radius: 4px;
-    color: #6d757a;
-    font-size: 12px;
-    line-height: 22px;
-    transition: border .2s ease;
-    padding: 0 6px 0 10px;
-    top: 6px;
-    right: 0;
-    position: absolute;
+    font-weight: 400;
+    height: 30px;
+    line-height: 28px;
+    padding: 0 10px;
     cursor: pointer;
+    box-sizing: border-box;
+}
+
+.section-title > .more, .section-actions {
+    margin-left: auto;
+}
+
+.section-actions {
+    order: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
 .more .icon-youjiantou {
@@ -599,10 +609,11 @@ ol, ul {
 }
 
 .video .be-tab {
-    display: inline-block;
+    order: 1;
+    display: flex;
+    flex: none;
     line-height: 18px;
-    vertical-align: middle;
-    margin-left: 10px;
+    margin-left: 36px;
 }
 
 .be-tab-item {
@@ -614,17 +625,22 @@ ol, ul {
     cursor: pointer;
 }
 
-.be-tab-item.active {
-    color: var(--brand_pink);
+.video .be-tab-item {
+    padding: 0 15px;
+    margin-right: 12px;
+    font-size: 14px;
+    line-height: 34px;
+    background: #f6f7f8;
+    border-radius: 6px;
 }
 
-.video .be-tab-item {
-    padding: 0 0 3px;
-    margin-right: 15px;
-    font-size: 12px;
+.video .be-tab-item.active {
+    color: #fff;
+    background: #00aeec;
 }
 
 .be-tab-cursor {
+    display: none;
     left: 0;
     border-bottom: 1px solid var(--brand_pink);
     transform: translateX(0);
@@ -648,48 +664,25 @@ ol, ul {
     border-right: 3px solid transparent;
 }
 
-.video-content {
-    max-height: 935px;
-    overflow: hidden;
-    font-family: PingFang SC, Helvetica Neue, Microsoft YaHei, sans-serif;
-}
-
-.fav-content {
-    max-height: 430px;
-    overflow: hidden;
-    font-family: PingFang SC, Helvetica Neue, Microsoft YaHei, sans-serif;
-}
-
-.love-content, .coin-content {
-    max-height: 380px;
-    overflow: hidden;
+.video-content, .fav-content, .love-content, .coin-content {
+    display: grid;
+    grid-template-columns: repeat(var(--space-columns), minmax(0, 1fr));
+    gap: 20px 16px;
     font-family: PingFang SC, Helvetica Neue, Microsoft YaHei, sans-serif;
 }
 
 .small-item {
     display: block;
-    float: left;
-    width: 316px;   /* 对齐 B站 投稿卡 316（content 1644 → 5 列 gap 16） */
+    min-width: 0;
     position: relative;
-    margin: 0 16px 20px 0;
-    padding: 0;
-}
-
-.video-content .small-item:nth-child(5n+1), .love-content .small-item:nth-child(5n+1), .coin-content .small-item:nth-child(5n+1) {
-    margin-left: 0;
-}
-
-.video-content .small-item:nth-child(5n+5), .love-content .small-item:nth-child(5n+5), .coin-content .small-item:nth-child(5n+5) {
-    margin-right: 0;
 }
 
 .small-item .cover {
-    background: url('@/assets/site/img/bilibili/video-placeholder.png') 50%;
-    background-size: cover;
-    border-radius: 4px;
+    background: url('@/assets/site/img/bilibili/video-placeholder.png') center / cover;
+    border-radius: 6px;
     display: block;
-    width: 316px;
-    height: 178px;   /* 对齐 B站 投稿卡封面 316×178（16:9） */
+    width: 100%;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
     position: relative;
 }
@@ -699,7 +692,6 @@ ol, ul {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    image-rendering: crisp-edges;
 }
 
 .small-item .length {
@@ -718,9 +710,9 @@ ol, ul {
 
 .small-item .title {
     display: block;
-    line-height: 20px;
-    height: 38px;
-    margin-top: 6px;
+    line-height: 18px;
+    height: 36px;
+    margin-top: 10px;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -728,14 +720,15 @@ ol, ul {
     text-overflow: ellipsis;
     word-break: break-word;
     line-break: anywhere;
-    font-size: 12px;
+    font-size: 13px;
+    font-weight: 500;
 }
 
 .small-item .meta {
     color: #999;
     white-space: nowrap;
     font-size: 0;
-    margin-top: 5px;
+    margin-top: 4px;
     height: 16px;
     line-height: 16px;
     display: -ms-flexbox;
@@ -774,17 +767,17 @@ ol, ul {
 
 .fav-item {
     position: relative;
-    float: left;
-    margin: 0 20px 28px 0;
+    min-width: 0;
+    padding-top: 16px;
 }
 
 .fav-covers {
-    border: 1px solid #ccd0d7;
-    border-radius: 4px;
+    border-radius: 6px;
     display: block;
-    width: 152px;
-    height: 152px;
-    margin-bottom: 11px;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 8px;
+    box-shadow: 0 -7px 0 -2px #e3e5e7, 0 -14px 0 -5px #f1f2f3;
     overflow: hidden;
     position: relative;
     background: url('@/assets/site/img/bilibili/video-placeholder.png') 50%;
@@ -797,13 +790,13 @@ ol, ul {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    image-rendering: crisp-edges;
 }
 
 .fav-count {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 24px;
+    right: 8px;
+    font-size: 12px;
     min-width: 12px;
     padding: 0 9px;
     line-height: 18px;
@@ -819,16 +812,23 @@ ol, ul {
 
 .fav-item .state {
     color: #99a2aa;
-    float: right;
-    line-height: 24px;
+    display: block;
+    order: 1;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.fav-item .m {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 .fav-item .name {
     display: block;
-    font-size: 18px;
-    font-family: Microsoft Yahei UI Light, Microsoft Yahei Light;
-    line-height: 24px;
-    width: 7em;
+    font-size: 14px;
+    line-height: 20px;
+    width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -858,7 +858,8 @@ ol, ul {
     box-sizing: border-box;
 }
 .radio-filter__item + .radio-filter__item {
-    margin-left: 12px;   /* B站 两个 pill 间距 12 */
+    margin-left: 12px;
+    background: #f6f7f8;
 }
 .radio-filter__item.active {
     background: #00aeeC;
@@ -875,13 +876,14 @@ ol, ul {
 }
 .pinned-content {
     display: flex;   /* B站 .top-video：封面 + info 并列，高度由封面决定 */
-    padding-bottom: 17px;
+    padding-bottom: 0;
+    align-items: flex-start;
 }
 .pinned-cover {
     display: block;   /* <a> 默认 inline，inline 元素 width/height 无效 */
     position: relative;
     flex: 0 0 31.87%;   /* B站 封面 = 内容区 × 31.87%（524/1644、403/1265 同值） */
-    aspect-ratio: 524 / 295;   /* B站 524×295 / 403×223 同比例 */
+    aspect-ratio: 16 / 9;   /* B站 524×295 / 403×223 同比例 */
     border-radius: 4px;
     overflow: hidden;
     flex-shrink: 0;
@@ -928,6 +930,7 @@ ol, ul {
     padding-left: 12px;   /* B站 .top-video__info 1120，标题 x=info+12（宽 1108） */
     display: flex;
     flex-direction: column;
+    align-self: stretch;
 }
 /* 编辑置顶 / 取消置顶（B站 本人视角，位于大卡信息区底部；默认隐藏，hover 大卡才显示） */
 .pinned-btns {
@@ -1068,24 +1071,24 @@ ol, ul {
 .at-pinned-placeholder { color: transparent; }
 
 .col-2 {
-    float: right;
-    width: 300px;   /* B站 .aside 右栏 300（x=content 右缘+36 gap） */
+    min-width: 0;
 }
 
 .col-2 .section {
-    background: #fff;
-    border: 1px solid #eee;
+    background: #f6f7f8;
+    border: 0;
     border-radius: 4px;
-    padding: 15px 20px 18px;
+    padding: 20px 16px 24px;
     margin-bottom: 10px;
 }
 
 /* 模仿 B站 右栏占位卡（认证/创作中心/公告） */
 .aside-card .auth-title {
-    color: var(--brand_pink);
+    color: #61666d;
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 500;
     line-height: 24px;
+    text-align: center;
 }
 .aside-card .auth-title b {
     font-weight: 700;
@@ -1094,30 +1097,67 @@ ol, ul {
     color: #99a2aa;
     font-size: 13px;
     line-height: 20px;
-    margin-top: 6px;
+    margin-top: 0;
+    text-align: center;
 }
+.col-2 .creator-card {
+    min-height: 178px;
+    box-sizing: border-box;
+}
+
+.creator-promos {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.creator-promos a {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    line-height: 32px;
+    text-align: center;
+    border-radius: 4px;
+    background: #51338c;
+    color: #fff;
+    font-size: 12px;
+}
+
+.creator-promos a + a {
+    background: #eee7ff;
+    color: #9461d6;
+}
+
 .creator-card .creator-title {
-    color: var(--text1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #00aeec;
     font-size: 16px;
     line-height: 24px;
 }
 .creator-list {
-    margin-top: 10px;
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
 }
 .creator-item {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 11px 0;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 0;
+    border: 1px solid #c9ccd0;
+    border-radius: 4px;
     color: var(--text1);
     font-size: 14px;
     cursor: pointer;
-    border-bottom: 1px solid #f1f2f3;
+    white-space: nowrap;
     transition: color .2s ease;
 }
-.creator-item:last-child {
-    border-bottom: none;
-}
+
 .creator-item:hover {
     color: var(--brand_pink);
 }
@@ -1135,7 +1175,7 @@ ol, ul {
     font-size: 13px;
     line-height: 20px;
     margin-top: 8px;
-    min-height: 150px;   /* 模仿 B站 公告空态大卡（h232） */
+    min-height: 150px;
 }
 
 .user-info .user-info-title {
@@ -1144,16 +1184,14 @@ ol, ul {
     -ms-flex-pack: justify;
     justify-content: space-between;
     box-sizing: border-box;
-    padding-bottom: 18px;
-    border-bottom: 1px solid #e5e9ef;
-    margin-bottom: 10px;
+    margin-bottom: 16px;
 }
 
 .info-title {
     line-height: 23px;
-    font-size: 14px;
-    color: #222;
-    font-family: Microsoft YaHei;
+    font-size: 16px;
+    color: #18191c;
+    font-weight: 500;
 }
 
 .change-info-btn {
@@ -1177,14 +1215,21 @@ ol, ul {
     -ms-flex-wrap: wrap;
     flex-wrap: wrap;
     width: 100%;
+    gap: 12px;
 }
 
 .info-wrap {
     -ms-flex-negative: 0;
     flex-shrink: 0;
-    width: 139px;
-    margin: 10px 0;
+    display: flex;
+    min-width: 0;
+    width: calc(50% - 6px);
+    margin: 0;
     white-space: nowrap;
+}
+
+.info-wrap:nth-child(-n+2) {
+    width: 100%;
 }
 
 .info-command {
@@ -1232,19 +1277,7 @@ ol, ul {
     font-family: Microsoft YaHei;
 }
 
-@media (min-width: 1420px) {
-    /* .col-1 宽度已改为单栏 auto（对齐 B站 .content），不再固定 880px */
-
-    .video-content .small-item:nth-child(4n+1), .love-content .small-item:nth-child(4n+1), .coin-content .small-item:nth-child(4n+1) {
-        padding-left: 10px;
-    }
-
-    .video-content .small-item:nth-child(5n+1), .love-content .small-item:nth-child(5n+1), .coin-content .small-item:nth-child(5n+1) {
-        padding-left: 0;
-    }
-
-    .video-content .small-item:nth-child(5n+5), .love-content .small-item:nth-child(5n+5), .coin-content .small-item:nth-child(5n+5) {
-        padding-right: 0;
-    }
+@media (min-width: 1340px) {
+    .space-home { --space-columns: 5; }
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
     <div class="space">
-        <HeaderBar :isFixHeaderBar="true"></HeaderBar>
+        <HeaderBar :isFixHeaderBar="true" :isSpaceHeader="true"></HeaderBar>
         <div class="space-container">
             <!-- 头图部分 -->
             <div class="h">
@@ -16,7 +16,7 @@
                         <div class="h-user">
                             <div class="h-info">
                                 <div class="avatar-container">
-                                    <VAvatar :img="user.avatar_url" :size="60" :auth="user.auth"></VAvatar>
+                                    <VAvatar :img="user.avatar_url" :size="64" :auth="user.auth"></VAvatar>
                                     <a v-if="user.uid === this.$store.state.user.uid" href="/account-center/avatar" target="_blank" class="avatar-cover">更换头像</a>
                                 </div>
                                 <div class="h-basic">
@@ -41,12 +41,12 @@
                                 <i class="iconfont icon-gengduo"></i>
                             </div>
                         </div>
-                        <div title="更换皮肤" class="space-theme-trigger icon" v-if="user.uid === this.$store.state.user.uid"
-                            :style="`background-position: -${themePosX}px 0px;`"
-                            @mouseenter="startTimer(true)"
-                            @mouseleave="startTimer(false)"
-                            @click="themeShow = !themeShow"
-                        ></div>
+                        <div class="h-owner-actions" v-if="user.uid === this.$store.state.user.uid">
+                            <a class="h-edit-profile" href="/account-center/info" target="_blank">编辑资料</a>
+                            <button type="button" title="更换头图" aria-label="更换头图" class="space-theme-trigger" @click="themeShow = !themeShow">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 3-5 3 3 5 2-1v11h8V10l2 1 3-5-5-3a4 4 0 0 1-8 0Z"/></svg>
+                            </button>
+                        </div>
                     </div>
                     <!-- 更换主题面板 -->
                     <div class="space-theme" :class="{'theme-show': themeShow}" v-if="user.uid === this.$store.state.user.uid">
@@ -95,7 +95,7 @@
                                 <span class="n-text">投稿</span>
                                 <span class="n-num">{{ worksCount }}</span>
                             </div>
-                            <div class="n-btn n-collection" :class="{'active': navIdx === 8}" @click="clickNavItem('/medialist')" @mouseenter="hoverIdx = 3">
+                            <div class="n-btn n-collection" :class="{'active': navIdx === 8}" @click="clickNavItem('/collections')" @mouseenter="hoverIdx = 3">
                                 <svg t="1711032896288" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4273" width="20" height="20"><path d="M512 64a448 448 0 1 0 0 896 448 448 0 0 0 0-896z m-106.7 106.7a384 384 0 1 1 0 682.6 384 384 0 0 1 0-682.6zM512 298.7c-117.8 0-213.3 95.5-213.3 213.3S394.2 725.3 512 725.3 725.3 629.8 725.3 512 629.8 298.7 512 298.7z" fill="#00aeec" p-id="4274"></path></svg>
                                 <span class="n-text">合集和系列</span>
                             </div>
@@ -104,7 +104,7 @@
                                 <span class="n-text">收藏</span>
                                 <span class="n-num">{{ this.$store.state.userFavList.length }}</span>
                             </div>
-                            <div class="n-btn n-bangumi" :class="{'active': navIdx === 8}" @click="clickNavItem('/bangumi')" @mouseenter="hoverIdx = 8">
+                            <div class="n-btn n-bangumi" @click="$message.info('追番追剧功能暂未开放')" @mouseenter="hoverIdx = 6">
                                 <svg class="icon" viewBox="0 0 1024 1024" width="20" height="20"><path d="M800 192h-96l96-96-36-36-140 132H400L260 60l-36 36 96 96H224c-35.35 0-64 28.65-64 64v576c0 35.35 28.65 64 64 64h576c35.35 0 64-28.65 64-64V256c0-35.35-28.65-64-64-64z m0 640H224V256h576v576z M320 384h256v128H320z M320 576h256v128H320z" fill="#00a1d6"/></svg>
                                 <span class="n-text">追番追剧</span>
                             </div>
@@ -204,7 +204,7 @@ export default {
     },
     computed: {
         barWidth() {
-            const list = ['.n-index', '.n-dynamic', '.n-video', '.n-collection', '.n-favlist', '.n-setting'];
+            const list = ['.n-index', '.n-dynamic', '.n-video', '.n-collection', '.n-favlist', '.n-setting', '.n-bangumi'];
             let target = '.n-index';
             if (this.hoverIdx >= 0) {
                 target = list[this.hoverIdx];
@@ -212,11 +212,11 @@ export default {
                 target = list[this.tabCursor];
             }
             if (!this.mounted) return 0;
-            return document.querySelector(target).clientWidth;
+            return document.querySelector(target || '.n-index')?.clientWidth || 0;
         },
 
         barLeft() {
-            const list = ['.n-index', '.n-dynamic', '.n-video', '.n-collection', '.n-favlist', '.n-setting'];
+            const list = ['.n-index', '.n-dynamic', '.n-video', '.n-collection', '.n-favlist', '.n-setting', '.n-bangumi'];
             let target = '.n-index';
             if (this.hoverIdx >= 0) {
                 target = list[this.hoverIdx];
@@ -224,7 +224,7 @@ export default {
                 target = list[this.tabCursor];
             }
             if (!this.mounted) return 0;
-            return document.querySelector(target).getBoundingClientRect().left - document.querySelector(".n-wrapper").getBoundingClientRect().left;
+            return (document.querySelector(target || '.n-index')?.getBoundingClientRect().left || 0) - (document.querySelector(".n-wrapper")?.getBoundingClientRect().left || 0);
         },
 
         // navIdx(含 article/fans 等子页) → 顶部 tab 的下标(0:index 1:dynamic 2:video 3:collection 4:favlist 5:setting)
@@ -466,21 +466,60 @@ export default {
             }
         }
     },
-    beforeRouteEnter(to, from, next) {
-        // 设置全局背景
-        let apps = document.querySelectorAll('#app');
-        apps.forEach(element => {
-            element.style.cssText = 'background-color: #fafafa;';
-        });
-        next();
-    },
 }
 </script>
 
 <style scoped>
+/* The space page owns its white canvas; the surrounding site stays gray. */
+.space {
+    --space-gutter: 60px;
+    --space-aside-width: 240px;
+    position: relative;
+    max-width: 2560px;
+    min-width: 1100px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: #fff;
+}
+
+.space :deep(.header-bar) {
+    position: absolute;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+}
+
+.space :deep(.slide-down .entry-title),
+.space :deep(.slide-down .default-entry),
+.space :deep(.slide-down .download-entry),
+.space :deep(.slide-down .right-entry--outside),
+.space :deep(.slide-down .right-entry--outside .iconfont) {
+    color: #fff;
+}
+
+.space :deep(.header-bar .logo img) {
+    content: url('@/assets/site/img/logo-white.png');
+}
+
+.space :deep(.upload-buttom) {
+    background: #fb7299;
+}
+
+.space :deep(.upload-buttom:hover) {
+    background: #ff8db1;
+}
+
+@media (min-width: 1560px) {
+    .space { --space-gutter: 140px; }
+}
+
+@media (min-width: 1760px) {
+    .space { --space-aside-width: 300px; }
+}
+
 .space-container {
     width: auto;
-    padding: 64px 0px 0px;
+    padding: 0;
     margin: 0 auto;
     display: flex;
     justify-content: center;
@@ -495,62 +534,17 @@ export default {
 }
 
 .wrapper {
-    width: 1101px;
+    width: calc(100% - 2 * var(--space-gutter));
+    max-width: 1980px;
     margin: 0 auto;
     position: relative;
 }
 
-@media (min-width: 1420px) {
-    .wrapper {
-        width: 1283px !important;
-    }
+/* The banner spans the canvas, while its profile content aligns with the tabs. */
+.h > .wrapper {
+    width: 100%;
+    max-width: none;
 }
-
-/* 头图区对齐 B站 .space-header：头图背景 = 内容列宽（B站 .toutu 1601@140，两侧露 body 灰），
-   不设特化宽度，直接继承下方 .space-container .wrapper 多档规则（60/140/居中）。
-   上一版误加 calc(100% - 19px) 全宽，导致头图拉满到视口两侧（用户 25% 缩放对比：本地头图
-   全宽灰渐变 vs B站 内容列宽雪山，结构完全不同）。 */
-
-/* 内容区对齐 B站 空间页：.wrapper = 左栏 .content + 右栏 300 + gap 36
-   B站 实测 .content（inner 口径）：1500=1085@x60；1625-1750=inner-575@x140；1875-2187=inner-635@x140；
-   2375+ 封顶 1644，x=inner/2-1000（B站 2500→250、2750→375、3000→500、4000→1000）
-   右栏 .aside 300 固定、gap 36 → wrapper = content + 336 */
-@media (max-width: 1575px) {
-    .space-container .wrapper {
-        /* B站 ≤1575 档：左 60 固定，宽 max(980, inner-120)，右缘 inner-60
-           （本地原写死 1421，inner 1352 时 1421@60 → 溢出到 1481，右侧内容被推出视口露灰底） */
-        width: max(980px, calc(100% - 120px)) !important;
-        margin-left: 60px;
-        margin-right: 0;
-    }
-}
-
-@media (min-width: 1576px) and (max-width: 1800px) {
-    .space-container .wrapper {
-        /* B站 140 档右缘 = inner-159（1576+ 右空白固定 159）；本地原 -239 导致右缘 inner-99，差 60 */
-        width: calc(100% - 299px) !important;
-        margin-left: 140px;
-        margin-right: 0;
-    }
-}
-
-@media (min-width: 1801px) and (max-width: 2375px) {
-    .space-container .wrapper {
-        width: min(calc(100% - 299px), 1980px) !important;
-        margin-left: 140px;
-        margin-right: 0;
-    }
-}
-
-@media (min-width: 2376px) {
-    .space-container .wrapper {
-        width: 1980px !important;
-        /* 补偿滚动条 19px：50% 相对 (inner-19) 容器，-990 → 实际 inner/2 - 1000（B站 x250/2750→375/3000→500） */
-        margin-left: calc(50% - 990px);
-        margin-right: 0;
-    }
-}
-
 
 .h-forbid {
     height: 42px;
@@ -586,8 +580,21 @@ export default {
     background-position: 50%;
     background-size: cover;
     transition: background-image .2s ease, background-size 1s ease;
-    padding-top: 116px;
+    height: 200px;
+    display: flex;
+    align-items: flex-end;
     position: relative;
+}
+
+.h-inner::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 106px;
+    background: linear-gradient(rgba(0, 0, 0, .7), rgba(0, 0, 0, 0));
+    pointer-events: none;
 }
 
 .h-gradient {
@@ -595,51 +602,49 @@ export default {
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 84px;
-    background-image: url('~/assets/site/img/bg_shadow.png');
-    background-repeat: repeat-x;
+    height: 117px;
+    background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .5));
+    pointer-events: none;
 }
 
 .h-user {
     position: relative;
     z-index: 1;
+    width: calc(100% - 2 * var(--space-gutter));
+    max-width: 1980px;
+    margin: 0 auto;
 }
 
 .h-info {
-    margin-left: 60px;   /* 对齐 B站 头图区内容 x60（<1576）；≥1576 见下方媒体查询 → 140 */
-    padding-bottom: 16px;
+    margin-left: 0;
+    padding-bottom: 22px;
     display: -ms-flexbox;
     display: flex;
     -ms-flex-align: center;
     align-items: center;
 }
 
-/* B站 .upinfo__main x140（inner ≥1576） */
-@media (min-width: 1576px) {
-    .h-info {
-        margin-left: 140px;
-    }
-}
-
 .avatar-container {
     position: relative;
+    flex: 0 0 68px;
+    height: 64px;
 }
 
-.avatar-container /deep/ .v-avatar>img {
+.avatar-container :deep(.v-avatar > img) {
     border: 2px solid hsla(0, 0%, 100%, .4);
-    box-sizing: initial;
+    box-sizing: border-box;
 }
 
 .avatar-cover {
     position: absolute;
     top: 0;
     left: 0;
-    width: 60px;
-    height: 60px;
+    width: 64px;
+    height: 64px;
     background: rgba(0, 0, 0, .6);
     font-size: 12px;
     color: #fff;
-    line-height: 60px;
+    line-height: 64px;
     text-align: center;
     opacity: 0;
     border-radius: 50%;
@@ -663,8 +668,8 @@ export default {
     display: inline-block;
     margin-right: 5px;
     font-weight: 700;
-    line-height: 18px;
-    font-size: 18px;
+    line-height: 24px;
+    font-size: 24px;
     vertical-align: middle;
     color: #fff;
 }
@@ -713,7 +718,7 @@ export default {
 }
 
 .basic-bottom {
-    margin-top: 6px;
+    margin-top: 10px;
 }
 
 .h-sign {
@@ -724,8 +729,8 @@ export default {
     color: hsla(0, 0%, 100%, .8);
     font-size: 12px;
     font-family: Microsoft Yahei;
-    line-height: 26px;
-    height: 26px;
+    line-height: 17px;
+    height: 17px;
     margin-left: -5px;
     padding: 0 5px;
     position: relative;
@@ -796,16 +801,33 @@ export default {
     font-size: 20px;
 }
 
-.space-theme-trigger {
-    background-image: url('~/assets/site/img/bilibili/theme-trigger-new.png');
-    background-position: 0px 0px;
-    cursor: pointer;
-    width: 58px;
-    height: 49px;
-    transition: opacity .2s ease;
+.h-owner-actions {
     position: absolute;
-    top: 0;
-    right: 0;
+    right: max(var(--space-gutter), calc((100% - 1980px) / 2));
+    bottom: 22px;
+    display: flex;
+    gap: 8px;
+    z-index: 2;
+}
+
+.h-edit-profile, .space-theme-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .5);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.space-theme-trigger {
+    width: 32px;
+    padding: 0;
 }
 
 .space-theme {
@@ -916,8 +938,15 @@ export default {
 }
 
 .n {
-    background: #fff;   /* B站 .nav-bar 全宽白底通栏（非居中卡片） */
-    margin-bottom: 10px;
+    background: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.s-space {
+    padding: 30px 0 48px;
+    flex: 1;
 }
 
 .n-inner {
@@ -932,8 +961,10 @@ export default {
 }
 
 .n-tab-links {
-    display: inline-block;
-    vertical-align: middle;
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 30px;
 }
 
 .n-btn {
@@ -941,14 +972,15 @@ export default {
     align-items: center;
     font-size: 0;
     line-height: 64px;
-    margin-right: 30px;   /* B站 .nav-tab__item 间距 30（主页 x140 → 动态 x226，56+30） */
+    margin-right: 0;
+    white-space: nowrap;
     position: relative;
     transition: color .2s ease, background-color .2s ease;
     cursor: pointer;
 }
 
 .n-btn svg {
-    margin-right: 3px;
+    margin-right: 4px;
 }
 
 .n-btn.active, .n-btn:hover {
@@ -971,15 +1003,20 @@ export default {
 }
 
 .n-statistics {
-    float: right;
-    height: 66px;
+    display: flex;
+    flex: none;
+    height: 64px;
     margin-left: auto;   /* 统计靠右（flex 下 float 失效，用 margin-left:auto） */
 }
 
-/* 搜索框（B站 .nav-bar-search 150×30，透明底，placeholder 12px 搜索视频、动态，tab 后 40px） */
+/* Space search: aligned after the tabs, with the icon at the right. */
 .n-search {
-    margin-left: 40px;
+    margin-left: 30px;
     width: 150px;
+    border: 1px solid #e3e5e7;
+    border-radius: 4px;
+    padding: 0 8px;
+    box-sizing: border-box;
     height: 30px;
     display: flex;
     align-items: center;
@@ -988,6 +1025,9 @@ export default {
 .n-search .icon {
     flex: none;
     margin-right: 6px;
+    order: 1;
+    margin-left: 6px;
+    margin-right: 0;
 }
 .n-search input {
     border: 0;
@@ -996,8 +1036,9 @@ export default {
     font-size: 12px;
     color: #18191c;
     width: 100%;
+    min-width: 0;
     padding: 0;
-    line-height: 30px;
+    line-height: 28px;
 }
 .n-search input::placeholder {
     color: #9499a0;
@@ -1011,7 +1052,8 @@ export default {
     -ms-flex-pack: center;
     justify-content: center;
     float: left;
-    height: 66px;
+    height: 64px;
+    min-width: 40px;
     padding: 10px 5px;
     text-align: center;
     box-sizing: border-box;
@@ -1042,6 +1084,15 @@ export default {
     color: #00a1d6;
 }
 
+@media (max-width: 1399px) {
+    .space :deep(.download-entry) { display: none; }
+}
+
+@media (max-width: 1559.9px) {
+    .n-tab-links { gap: 20px; }
+    .n-btn svg { width: 16px; height: 16px; }
+}
+
 .n-cursor {
     background: #00a1d6;
     width: 0;
@@ -1056,9 +1107,10 @@ export default {
     background: #fff;
     box-shadow: 0 0 0 1px #eee;
     border-radius: 4px;
-    position: absolute;
+    position: relative;
+    display: flow-root;
     /* B站 video tab 单栏：.col-full = .content 宽（wrapper - 右栏 300 - gap 36） */
-    width: calc(100% - 336px);
+    width: calc(100% - var(--space-aside-width) - 36px);
 }
 
 .contribution-sidenav {

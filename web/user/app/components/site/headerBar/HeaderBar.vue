@@ -22,7 +22,7 @@
             <div class="default-entry" @click="noPage">
                 <span>番剧</span>
             </div>
-            <div class="default-entry" @click="noPage">
+            <div class="default-entry" v-if="!isSpaceHeader" @click="noPage">
                 <span>漫画</span>
             </div>
             <div class="default-entry" @click="openNewPage('/live')">
@@ -34,7 +34,9 @@
             <div class="default-entry" @click="noPage">
                 <span>会员购</span>
             </div>
-            <div class="download-entry" @click="noPage" v-if="!isFixHeaderBar">
+            <div class="default-entry" v-if="isSpaceHeader" @click="openNewPage('/manga')"><span>漫画</span></div>
+            <div class="default-entry" v-if="isSpaceHeader" @click="openNewPage('/match/home')"><span>赛事</span></div>
+            <div class="download-entry" @click="openNewPage('/download')" v-if="!isFixHeaderBar || isSpaceHeader">
                 <i class="iconfont icon-xiazai"></i>
                 <span>下载客户端</span>
             </div>
@@ -442,6 +444,10 @@ import { hasAuthSession } from "@/utils/auth.ts"
             }
         },
         props: {
+            isSpaceHeader: {
+                type: Boolean,
+                default: false,
+            },
             // 是否是固钉导航栏
             isFixHeaderBar: {
                 type: Boolean,

@@ -46,8 +46,9 @@
 </template>
 
 <script lang="ts">
-import { collectionApi } from '@/api/medialist'
+import api from '@/api/client'
 import { getCurrentUserId } from '@/utils/auth'
+import { handleTime } from '@/shared/utils/utils'
 
 export default {
   name: 'FavoriteDropdown',
@@ -74,14 +75,14 @@ export default {
       const userId = getCurrentUserId()
       if (!userId) return
       try {
-        const response = await collectionApi.getUserCollections(userId)
+        const response = await api.get('/favorites', { params: { uid: userId } })
         const raw = response?.data ?? response
         const data = raw?.list || raw
         if (Array.isArray(data)) {
           this.favoriteFolders = data.map((folder: any) => ({
             id: folder.id,
-            name: folder.title || folder.name,
-            count: folder.manuscript_count || folder.manuscriptCount || 0
+            name: folder.name,
+            count: folder.video_count || 0
           }))
           if (this.favoriteFolders.length > 0 && !this.activeFolderId) {
             this.activeFolderId = this.favoriteFolders[0].id
@@ -99,16 +100,15 @@ export default {
 
       this.loading = true
       try {
-        const response = await collectionApi.getCollectionManuscripts(folderId, 1, 5)
+        const response = await api.get(`/favorites/${folderId}/videos`, { params: { page: 1, pageSize: 5 } })
         const raw = response?.data ?? response
         const list = Array.isArray(raw) ? raw : raw?.list || []
-        const storeNickname = this.$store?.state?.user?.nickname || this.$store?.state?.user?.username || '我'
-        this.favoriteVideos = list.map((item: any) => ({
-          id: item.id || item.manuscriptId,
-          title: item.title || '未知标题',
-          thumbnail: item.cover_url || item.coverUrl || item.cover || '/assets/placeholder-cover.svg',
-          duration: item.duration || '00:00',
-          uploader: storeNickname
+        this.favoriteVideos = list.filter((item: any) => item.video?.status === 1).map((item: any) => ({
+          id: item.video.bvid || item.video.vid,
+          title: item.video.title || '未知标题',
+          thumbnail: item.video.coverUrl || '/assets/placeholder-cover.svg',
+          duration: handleTime(item.video.duration || 0),
+          uploader: item.user?.nickname || '未知UP主'
         }))
       } catch (error) {
         console.error('获取收藏夹视频失败:', error)
@@ -125,11 +125,11 @@ export default {
       window.location.href = uid ? `/space/${uid}/favlist` : '/space'
     },
     handleVideoClick(video: any) {
-      window.location.href = `/manuscript/${video.id}`
+      window.location.href = `/video/${video.id}`
     },
     handlePlayAll() {
       if (this.favoriteVideos.length > 0) {
-        window.location.href = `/manuscript/${this.favoriteVideos[0].id}`
+        window.location.href = `/video/${this.favoriteVideos[0].id}`
       }
     }
   }
