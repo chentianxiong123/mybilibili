@@ -9,13 +9,8 @@
                     <span class="radio-filter__item" :class="{active: viewMode === 'visitor'}" @click="viewMode = 'visitor'">新访客视角</span>
                 </div>
                 <div v-if="viewMode === 'fan' && (pinnedVideo || isOwner)">
-                <h3 class="section-title">
-                    <span class="t">置顶视频</span>
-                    <div class="pinned-actions" v-if="isOwner">
-                        <span class="more" @click="openPinnedDialog">{{ pinnedVideo ? '修改置顶' : '设置置顶' }}</span>
-                        <span class="more danger" v-if="pinnedVideo" @click="removePinned">取消置顶</span>
-                    </div>
-                </h3>
+                <!-- B站 置顶区无“置顶视频”标题（.section-wrap__header 只有 .radio-filter）；
+                     编辑/取消置顶按钮在大卡信息区底部（B站 本人视角可见） -->
                 <div class="pinned-content" v-if="pinnedVideo">
                     <a :href="`/video/${pinnedVideo.bvid || pinnedVideo.id}`" target="_blank" class="pinned-cover">
                         <img v-if="pinnedVideo.coverUrl" :src="pinnedVideo.coverUrl" alt="">
@@ -29,9 +24,16 @@
                             <span><i class="iconfont icon-pinglun"></i>{{ handleNum(pinnedVideo.commentCount || 0) }}</span>
                             <span>{{ pinnedVideo.date }}</span>
                         </div>
+                        <div class="pinned-btns" v-if="isOwner">
+                            <button class="pinned-btn primary" @click="openPinnedDialog">编辑置顶</button>
+                            <button class="pinned-btn" @click="removePinned">取消置顶</button>
+                        </div>
                     </div>
                 </div>
-                <div class="pinned-empty" v-else>暂无置顶视频</div>
+                <div class="pinned-empty" v-else>
+                        暂无置顶视频
+                        <button class="pinned-btn primary" v-if="isOwner" @click="openPinnedDialog">设置置顶</button>
+                    </div>
                 </div>
             </div>
             <!-- 视频 -->
@@ -834,18 +836,6 @@ ol, ul {
 }
 
 /* 置顶视频样式（UI 对齐原版，要素对齐 next-old） */
-.section-title .pinned-actions {
-    position: absolute;
-    right: 0;
-    top: 6px;
-    display: flex;
-    gap: 8px;
-}
-.section-title .pinned-actions .more {
-    position: static;
-    top: auto;
-    right: auto;
-}
 .section-title .more:hover {
     color: var(--brand_pink);
     border-color: var(--brand_pink);
@@ -879,17 +869,19 @@ ol, ul {
     font-size: 14px;
     line-height: 22px;
     padding-bottom: 17px;
+    display: flex;   /* 文字 + 设置置顶按钮纵向排列 */
+    flex-direction: column;
+    gap: 12px;
 }
 .pinned-content {
-    display: flex;   /* B站 .top-video 1644×295：封面 524 + info 1120 并列 */
-    height: 295px;
+    display: flex;   /* B站 .top-video：封面 + info 并列，高度由封面决定 */
     padding-bottom: 17px;
 }
 .pinned-cover {
     display: block;   /* <a> 默认 inline，inline 元素 width/height 无效 */
     position: relative;
-    width: 524px;
-    height: 295px;
+    flex: 0 0 31.87%;   /* B站 封面 = 内容区 × 31.87%（524/1644、403/1265 同值） */
+    aspect-ratio: 524 / 295;   /* B站 524×295 / 403×223 同比例 */
     border-radius: 4px;
     overflow: hidden;
     flex-shrink: 0;
@@ -934,6 +926,35 @@ ol, ul {
     overflow: hidden;
     box-sizing: border-box;
     padding-left: 12px;   /* B站 .top-video__info 1120，标题 x=info+12（宽 1108） */
+    display: flex;
+    flex-direction: column;
+}
+/* 编辑置顶 / 取消置顶（B站 本人视角，位于大卡信息区底部；默认隐藏，hover 大卡才显示） */
+.pinned-btns {
+    margin-top: auto;
+    padding-bottom: 6px;
+    display: flex;
+    gap: 12px;
+    visibility: hidden;   /* 保留占位，避免按钮出现时信息区布局跳动 */
+}
+.pinned-content:hover .pinned-btns {
+    visibility: visible;
+}
+.pinned-btn {
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 38px;
+    border: 1px solid #c9ccd0;
+    background: #fff;
+    color: #61666d;
+    cursor: pointer;
+}
+.pinned-btn.primary {
+    background: #00a1d6;
+    border-color: #00a1d6;
+    color: #fff;
 }
 .pinned-title {
     font-size: 16px;
