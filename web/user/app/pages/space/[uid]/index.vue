@@ -849,10 +849,12 @@ ol, ul {
     padding-bottom: 17px;
 }
 .pinned-content {
-    display: block;   /* B站 置顶大卡：封面 524×295 + 下方标题/播放量 */
+    display: flex;   /* B站 .top-video 1644×295：封面 524 + info 1120 并列 */
+    height: 295px;
     padding-bottom: 17px;
 }
 .pinned-cover {
+    display: block;   /* <a> 默认 inline，inline 元素 width/height 无效 */
     position: relative;
     width: 524px;
     height: 295px;
@@ -898,12 +900,13 @@ ol, ul {
 .pinned-info {
     flex: 1;
     overflow: hidden;
-    margin-top: 12px;   /* B站 置顶大卡：标题在封面下方 */
+    box-sizing: border-box;
+    padding-left: 12px;   /* B站 .top-video__info 1120，标题 x=info+12（宽 1108） */
 }
 .pinned-title {
     font-size: 16px;
     color: var(--text1);
-    line-height: 24px;
+    line-height: 28px;   /* B站 .top-video__title h28 */
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -915,8 +918,8 @@ ol, ul {
 .pinned-meta {
     color: #99a2aa;
     font-size: 12px;
-    line-height: 18px;
-    margin-top: 14px;
+    line-height: 17px;
+    margin-top: 16px;   /* B站 统计行 y=封面顶+44（标题 h28 + 16） */
     display: flex;
     gap: 16px;
 }
