@@ -694,8 +694,9 @@ import { hasAuthSession } from "@/utils/auth.ts"
 <style scoped>
 .header-bar {
     box-sizing: border-box; /* 让内边距不增加宽度 */
-    position: absolute;
-    left: 0;
+    position: relative;   /* B站 .bili-header position:relative（文档流占位 h64，随滚动，不悬浮覆盖） */
+    left: 50%;   /* max-width 2560 居中：left50% + translateX(-50%)，relative 相对文档流宽 */
+    transform: translateX(-50%);
     top: 0;
     z-index: 1002;
     display: flex;
@@ -723,7 +724,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 .slide-down {
     position: fixed;
     top: 0;
-    left: unset;
+    left: 50%;   /* 吸顶也保持居中（.header-bar translateX(-50%) 同源） */
     animation: headerSlideDown .3s linear forwards;
     background: var(--bg1);
     box-shadow: 0 2px 4px rgba(0,0,0,.08);
