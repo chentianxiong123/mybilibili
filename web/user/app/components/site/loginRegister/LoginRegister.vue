@@ -1,16 +1,16 @@
 <template>
     <div class="login-register">
-        <!-- 主区（对齐 B站 .login__main 900×304 flex） -->
+        <!-- 主区（按真站未登录面板结构复刻） -->
         <div class="login-main">
-        <!-- 左栏：扫码登录区（对齐 B站 .login-scan.main__left，仅二维码+文案，无TV图标） -->
+        <!-- 左栏：二维码和扫码说明 -->
         <div class="login-brand">
+            <div class="login-scan__title">扫描二维码登录</div>
             <div class="login-scan__qrcode">
                 <img class="login-scan__qr-img" :src="qrImg" alt="扫码登录">
             </div>
             <div class="login-scan__txt">
-                <p>使用手机</p>
-                <p>哔哩哔哩客户端</p>
-                <p>扫码登录</p>
+                <p>请使用 <a href="https://app.bilibili.com/" target="_blank" rel="noopener noreferrer">哔哩哔哩客户端</a></p>
+                <p>扫码登录或扫码下载APP</p>
             </div>
         </div>
 
@@ -35,23 +35,30 @@
             </div>
             -->
 
-            <el-input
-                v-model="loginForm.username"
-                class="input"
-                placeholder="请输入用户名/邮箱"
-                :prefix-icon="User"
-                clearable
-                @keydown.enter="handleLogin"
-            />
-            <el-input
-                v-model="loginForm.password"
-                class="input"
-                type="password"
-                placeholder="请输入密码"
-                :prefix-icon="Lock"
-                show-password
-                @keydown.enter="handleLogin"
-            />
+            <div class="login-fields">
+                <div class="login-field">
+                    <span>账号</span>
+                    <el-input
+                        v-model="loginForm.username"
+                        class="input"
+                        placeholder="请输入账号"
+                        clearable
+                        @keydown.enter="handleLogin"
+                    />
+                </div>
+                <div class="login-field login-field--password">
+                    <span>密码</span>
+                    <el-input
+                        v-model="loginForm.password"
+                        class="input"
+                        type="password"
+                        placeholder="请输入密码"
+                        show-password
+                        @keydown.enter="handleLogin"
+                    />
+                    <button class="login-forgot" type="button" @click="this.$router.push('/forgot-password')">忘记密码？</button>
+                </div>
+            </div>
 
             <!-- 邮箱验证码登录区 暂时注释 ↓
             <el-input
@@ -93,7 +100,10 @@
                 maxlength="20"
                 @keydown.enter="handleLogin()"
             />
-            <div class="submit" @click="handleLogin()">登录</div>
+            <div class="login-button-row">
+                <button class="login-register-button" type="button" @click="switchToRegister">注册</button>
+                <div class="submit" @click="handleLogin()">登录</div>
+            </div>
 
             <!-- 其他登录方式（对齐 B站：按钮下方紧跟第三方登录区，标题13px #999 mb12 + 三图标28×28） -->
             <div class="third-party-login-wrapper">
@@ -186,10 +196,10 @@
         </div><!-- /.login-panel -->
         </div><!-- /.login-main -->
 
-        <!-- 通栏协议区（对齐 B站 .login-protocol 900×34） -->
+        <!-- 通栏协议区 -->
         <div class="login-protocol">
             <p>未注册过哔哩哔哩的手机号，我们将自动帮你注册账号</p>
-            <p>登录即代表你同意<label><a class="clickable" href="https://www.bilibili.com/protocal/licence.html" target="_blank" rel="noopener noreferrer">用户协议</a></label>与<label><a class="clickable" href="https://www.bilibili.com/blackboard/privacy-pc.html" target="_blank" rel="noopener noreferrer">隐私政策</a></label></p>
+            <p>登录或完成注册即代表你同意<a class="clickable" href="https://www.bilibili.com/protocal/licence.html" target="_blank" rel="noopener noreferrer">用户协议</a><span>和</span><a class="clickable" href="https://www.bilibili.com/blackboard/privacy-pc.html" target="_blank" rel="noopener noreferrer">隐私政策</a></p>
         </div>
     </div>
 </template>
@@ -372,90 +382,94 @@ export default {
 </script>
 
 <style scoped>
-/* 外层（对齐 B站 .login_wp 900×588：pad-top102[含bread-cut20] + 主区304 + gap40 + 协议34 + pad-bottom108） */
+/* 外层：按未登录登录面板实测 820×460 还原。 */
 .login-register {
     display: block;
-    width: 900px;
+    width: 820px;
+    height: 460px;
     box-sizing: border-box;
-    padding: 102px 0 108px;
+    padding: 50px 58px 30px;
     background: #fff;
 }
 
-/* 主区（对齐 B站 .login__main 900×304 flex） */
+/* 主区：x=368、y=320，宽704、高292。 */
 .login-main {
     display: flex;
     align-items: flex-start;
-    width: 900px;
-    height: 304px;
+    width: 704px;
+    height: 292px;
     box-sizing: border-box;
 }
 
-/* 左栏扫码登录区（对齐 .login-scan.main__left 386 宽，仅二维码+文案，内容顶从 y146） */
+/* 左栏扫码登录区 */
 .login-brand {
-    flex: 0 0 386px;
+    flex: 0 0 214px;
     display: flex;
     flex-direction: column;
     align-items: center;
     box-sizing: border-box;
-    padding-top: 44px; /* 主区顶 y102 → 二维码 y146 */
+}
+.login-scan__title {
+    height: 16px;
+    line-height: 16px;
+    margin-bottom: 33px;
+    color: #505050;
+    font-size: 18px;
+    font-weight: 500;
 }
 
-/* 二维码框（对齐 .login-scan__qrcode 158×158 border #e3e5e7 radius6.84 pad8，相对面板 y146） */
+/* 真站二维码图片占160×160。 */
 .login-scan__qrcode {
     box-sizing: border-box;
-    border: 1px solid #e3e5e7;
-    border-radius: 6.84393px;
-    width: 158px;
-    height: 158px;
-    padding: 8px;
+    width: 160px;
+    height: 160px;
     position: relative;
 }
 .login-scan__qr-img {
-    width: 140px;
-    height: 140px;
+    width: 160px;
+    height: 160px;
     display: block;
 }
-/* 扫码文案区（对齐 .login-scan__txt 386×90，二维码底 y304 → 文案 y312，2行×19行高居中） */
+/* 扫码文案区 */
 .login-scan__txt {
-    width: 386px;
-    margin-top: 8px;
-    height: 90px;
+    width: 214px;
+    margin-top: 24px;
+    height: 38px;
     box-sizing: border-box;
 }
 .login-scan__txt p {
     text-align: center;
-    color: #61666d;
-    font-size: 14px;
+    color: #505050;
+    font-size: 13px;
     font-weight: 400;
     line-height: 19px;
     margin: 0;
     height: 19px;
 }
+.login-scan__txt a { color: #00aeec; text-decoration: none; }
 
-/* 中分隔线（对齐 .main__middle-line 1×260 #ddd margin 44px 48px 0） */
+/* 中分隔线 */
 .login-divider {
     flex: 0 0 1px;
     width: 1px;
-    background: #ddd;
-    margin: 44px 48px 0;
+    background: #e3e5e7;
+    margin: 43px 45px 0;
     align-self: flex-start;
-    height: 260px;
+    height: 228px;
 }
 
-/* 右栏表单区（对齐 .main__right 402 宽，内容左对齐 x483，顶从 y106=102+4，tab栏占44后输入框落y150） */
+/* 右栏表单区 */
 .login-panel {
-    flex: 0 0 402px;
+    flex: 0 0 400px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    padding: 4px 0 0;
+    padding: 0;
     box-sizing: border-box;
 }
-/* 输入框微偏：B站输入框有真实1px border(占布局)故 x484 y151，本地面板用box-shadow画边框(不占布局)故 x483 y150。
-   二者机制不同，强行偏移会推动按钮下移1px。取舍：保证按钮(大色块视觉锚点)精确对齐，输入框容忍1px。 */
 .login-form, .login-panel > div { width: 400px; box-sizing: border-box; }
 
-/* 登录方式 tab 栏（对齐 B站 .tabs_wp：20高 mb24 内容居中，文字18px #9499a0 500，分隔线1×20 #ddd） */
+/* 登录方式 tab 栏 */
 .tabs_wp {
     align-items: center;
     justify-content: center; /* tab内容居中，对齐 B站 tabs_wp 中心≈表单中心 */
@@ -465,20 +479,20 @@ export default {
     display: flex;
 }
 .tabs_wp div {
-    color: #9499a0;
+    color: #505050;
     font-size: 18px;
     font-style: normal;
     font-weight: 500;
-    line-height: 100%;
+    line-height: 20px;
 }
 .tabs_wp div:nth-child(odd) { cursor: pointer; min-width: 72px; text-align: center; }
-.tabs_wp div:nth-child(2n) { background: #ddd; width: 1px; height: 20px; margin: auto 20px; }
-.tabs_wp div.tab_active { color: #00a1d6; }
+.tabs_wp div:nth-child(2n) { background: #e3e5e7; width: 1px; height: 20px; margin: auto 21px; }
+.tabs_wp div.tab_active { color: #4fa5d9; }
 
-/* 其他登录方式（对齐 B站 .third-party-login-wrapper：wrapper收缩到内容宽216居中 + 标题13px #999 mb12 + 图标28×28 + 名称12px） */
+/* 其他登录方式 */
 .third-party-login-wrapper {
-    margin: 26px auto 0; /* mt26：按钮下方到第三方区对齐 B站 y328 */
-    width: fit-content; /* 收缩到内容宽(3×72=216)并居中，对齐 B站 wrapper x576 */
+    margin: 24px auto 0;
+    width: 210px;
 }
 .third-party-login-wrapper .title {
     text-align: center;
@@ -497,7 +511,7 @@ export default {
     cursor: pointer;
     flex-direction: column;
     align-items: center;
-    width: 72px;
+    width: 70px;
     padding: 0 2px;
     display: flex;
 }
@@ -550,6 +564,47 @@ export default {
     width: 100%;
 }
 
+.login-fields {
+    width: 400px;
+    height: 90px;
+    overflow: hidden;
+    border: 1px solid #e3e5e7;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+.login-field {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 44px;
+    padding: 0 20px;
+    box-sizing: border-box;
+    color: #212121;
+    font-size: 14px;
+    line-height: 20px;
+}
+.login-field--password { position: relative; top: 1px; border-top: 1px solid #e3e5e7; }
+.login-field > span { flex: 0 0 28px; }
+.login-field .input { flex: 1 1 auto; width: 0; margin-left: 20px; }
+.login-forgot {
+    flex: 0 0 auto;
+    padding: 0;
+    margin-left: 10px;
+    border: 0;
+    background: transparent;
+    color: #00a1d6;
+    font: inherit;
+    cursor: pointer;
+}
+.login-field .input /deep/ .el-input__wrapper {
+    height: 20px;
+    padding: 0;
+    box-shadow: none;
+}
+.login-field .input /deep/ .el-input__wrapper:hover,
+.login-field .input /deep/ .el-input__wrapper.is-focus { box-shadow: none; }
+.login-field .input /deep/ .el-input__inner { font-size: 14px; }
+
 .input /deep/ .el-input__wrapper {
     border-radius: 0;
     height: 44px;
@@ -573,6 +628,9 @@ export default {
 /* 表单框整体圆角（对齐 .tab__form radius 8 + 输入项分隔线） */
 .login-form .input:first-of-type /deep/ .el-input__wrapper { border-radius: 8px 8px 0 0; }
 .login-form .input:nth-of-type(2) /deep/ .el-input__wrapper { border-radius: 0 0 8px 8px; }
+
+.login-form .switch-mode,
+.login-form .form-actions { display: none; }
 
 .captcha-row {
     display: flex;
@@ -637,22 +695,41 @@ export default {
     text-decoration: none;
 }
 
-/* 登录/注册按钮（对齐 B站 .btn_primary 194×40 #00a1d6 radius8；大按钮 400 宽） */
+/* 登录/注册按钮 */
 .submit {
     color: #fff;
-    width: 400px;
+    width: 194px;
     height: 40px;
     line-height: 40px;
     border-radius: 8px;
-    background-color: #00a1d6;
+    background-color: #00aeec;
     text-align: center;
     padding: 0;
     font-size: 14px;
     font-weight: 400;
     cursor: pointer;
     transition: all 0.2s;
-    margin-top: 24px;
+    margin-top: 0;
     box-sizing: border-box;
+}
+
+.login-button-row {
+    display: flex;
+    justify-content: space-between;
+    width: 400px;
+    height: 40px;
+    margin-top: 20px;
+}
+.login-register-button {
+    width: 194px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid #e3e5e7;
+    border-radius: 8px;
+    background: #fff;
+    color: #18191c;
+    font: inherit;
+    cursor: pointer;
 }
 
 .submit:hover {
@@ -674,21 +751,32 @@ export default {
     cursor: pointer;
 }
 
-/* 通栏协议区（对齐 B站 .login-protocol 900×34 mt40 12px #9499a0 居中，2行×17行高） */
+/* 通栏协议区：距主区50px，居中宽620px。 */
 .login-protocol {
-    color: #9499a0;
-    margin-top: 40px;
-    font-size: 12px;
+    color: #999;
+    width: 620px;
+    margin: 50px auto 0;
+    font-size: 13px;
     font-weight: 400;
-    line-height: 17px;
+    line-height: 19px;
 }
 .login-protocol p {
     display: flex;
     justify-content: center;
     margin: 0;
-    line-height: 17px;
-    height: 17px;
+    line-height: 19px;
+    height: 19px;
 }
-.login-protocol label { margin: 0 6px; }
-.login-protocol .clickable { color: #00a1d6; cursor: pointer; text-decoration: none; }
+.login-protocol .clickable { color: #00a1d6; cursor: pointer; text-decoration: none; margin: 0 4px; }
+
+@media (max-width: 600px) {
+    .login-register { width: 100%; height: auto; padding: 48px 20px 24px; }
+    .login-main { width: 100%; height: auto; justify-content: center; }
+    .login-brand, .login-divider, .login-protocol { display: none; }
+    .login-panel { width: 100%; flex: 0 0 100%; align-items: center; }
+    .login-form, .login-panel > div { width: 100%; }
+    .login-fields, .login-button-row { width: 100%; }
+    .login-register-button, .submit { width: calc(50% - 6px); }
+    .third-party-login-wrapper { margin-top: 24px; }
+}
 </style>

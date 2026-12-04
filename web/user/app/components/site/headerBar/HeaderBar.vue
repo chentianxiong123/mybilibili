@@ -382,7 +382,7 @@
         :close-on-click-modal="false"
         destroy-on-close
         align-center
-        width="900px"
+        width="820px"
         class="login-dialog--header"
     >
         <button class="dialog-close-btn" @click="dialogVisible = false">
@@ -1616,7 +1616,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 <!-- 登录弹窗外壳样式：el-dialog teleport 到 body，scoped 不生效，需全局块。
      类名 login-dialog--header 避开 app.vue 全局 .login-dialog 污染。 -->
 <style>
-/* 透明外壳，去掉默认 padding/圆角，宽度交给内部 .login-register(900px) 控制 */
+/* 透明外壳，去掉默认 padding/圆角，宽度与登录面板保持820px。 */
 .login-dialog--header.el-dialog,
 .login-dialog--header .el-dialog {
     background: transparent; box-shadow: none; border-radius: 8px; overflow: visible;
@@ -1626,7 +1626,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 .login-dialog--header .el-dialog__header { display: none; }
 .login-dialog--header .el-dialog__title { display: none; }
 .login-dialog--header .el-dialog__body { padding: 0; background: transparent; }
-/* 去掉 el-dialog 内层 body wrapper 的默认 padding，保证内部 900px 满宽 */
+/* 去掉 el-dialog 内层 body wrapper 的默认 padding，保证内部面板满宽。 */
 .login-dialog--header .el-dialog__body .el-dialog__body,
 .login-dialog--header .el-overlay-dialog .el-dialog { padding: 0; }
 .login-dialog--header .el-dialog__footer { display: none; }
@@ -1640,11 +1640,14 @@ import { hasAuthSession } from "@/utils/auth.ts"
 }
 /* 关闭按钮（对齐 B站 面板右上角） */
 .login-dialog--header .dialog-close-btn {
-    position: absolute; top: 12px; right: 12px; width: 28px; height: 28px;
+    position: absolute; top: 20px; right: 20px; width: 32px; height: 32px;
     border-radius: 50%; background: transparent; border: none;
     display: flex; align-items: center; justify-content: center;
     cursor: pointer; z-index: 10; box-shadow: none; transition: background 0.2s;
 }
 .login-dialog--header .dialog-close-btn:hover { background: #f1f2f3; transform: none; }
 .login-dialog--header .dialog-close-btn .el-icon { font-size: 16px; color: #61666d; }
+@media (max-width: 844px) {
+    .login-dialog--header.el-dialog { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px); }
+}
 </style>
