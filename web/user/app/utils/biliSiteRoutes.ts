@@ -14,6 +14,8 @@ export function biliHostForFamily(family: BiliSiteFamily, rootDomain = 'bili.loc
 
 export function biliFamilyForHostname(hostname: string, rootDomain = 'bili.localhost'): BiliSiteFamily | null {
   const host = String(hostname || '').toLowerCase().replace(/:\d+$/, '')
+  // The bare localhost origin is the local entry point for the main site.
+  if (host === 'localhost') return 'www'
   return biliSiteFamilies.find(family => host === biliHostForFamily(family, rootDomain)) ?? null
 }
 

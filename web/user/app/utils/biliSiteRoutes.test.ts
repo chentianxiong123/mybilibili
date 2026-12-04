@@ -13,6 +13,8 @@ describe('strict service-host routing', () => {
     expect(biliFamilyForHostname('live.bili.localhost')).toBe('live')
     expect(biliFamilyForHostname('space.bili.localhost')).toBe('space')
     expect(biliFamilyForHostname('message.bili.localhost')).toBe('message')
+    expect(biliFamilyForHostname('localhost')).toBe('www')
+    expect(biliFamilyForHostname('localhost:3200')).toBe('www')
     expect(biliFamilyForHostname('download-audit.bili.localhost')).toBeNull()
     expect(biliFamilyForHostname('bili.localhost')).toBeNull()
     expect(biliFamilyForHostname('192.168.1.42')).toBeNull()
