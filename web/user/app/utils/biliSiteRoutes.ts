@@ -1,6 +1,6 @@
 import { categoryLandingIds, categorySlugIds } from './categoryRoutes'
 
-export const biliSiteFamilies = ['www', 'live', 'space', 'app', 'game', 'manga', 'show', 'account', 'member', 'message'] as const
+export const biliSiteFamilies = ['www', 'live', 'space', 'app', 'game', 'manga', 'show', 'account', 'member', 'message', 'music'] as const
 
 export type BiliSiteFamily = typeof biliSiteFamilies[number]
 
@@ -38,6 +38,8 @@ export function biliSiteHref(
 const spacePath = /^\/(\d+)(?:\/(?:article|collections|dynamic|fans\/(?:fans|follow)|favlist|setting|video))?\/?$/
 const accountPath = /^\/account\/(?:home|info|avatar|security|login-logs)\/?$/
 const wwwPaths = [
+  /^\/blackboard\/(?:era\/reward-activity-list-page|activity-5zJxM3spoS)\.html$/,
+  /^\/cheese\/?$/,
   /^\/$/,
   /^\/anime\/?$/,
   /^\/anime\/(?:index|timeline)\/?$/,
@@ -87,6 +89,8 @@ export function isCanonicalBiliPath(family: BiliSiteFamily, pathname: string) {
       return pathname === '/platform'
     case 'manga':
       return pathname === '/'
+    case 'music':
+      return pathname === '/pc/music-center/'
     case 'show':
       return pathname === '/platform/home.html'
     case 'account':
@@ -99,12 +103,13 @@ export function isCanonicalBiliPath(family: BiliSiteFamily, pathname: string) {
 }
 
 export const biliCanonicalRouteFamilies = {
-  www: ['/', '/anime/', '/anime/index', '/anime/timeline', '/video/{bvid}', '/read/home', '/read/cv{id}', '/dynamic', '/v/{category}', '/v/popular/all', '/v/popular/rank/{tab}', '/search?keyword={keyword}', '/account/history'],
+  www: ['/', '/anime/', '/anime/index', '/anime/timeline', '/video/{bvid}', '/read/home', '/read/cv{id}', '/dynamic', '/v/{category}', '/v/popular/all', '/v/popular/rank/{tab}', '/search?keyword={keyword}', '/account/history', '/blackboard/era/reward-activity-list-page.html', '/cheese/', '/blackboard/activity-5zJxM3spoS.html'],
   live: ['/', '/{roomId}', '/push'],
   space: ['/{mid}', '/{mid}/video', '/{mid}/dynamic', '/{mid}/favlist', '/{mid}/collections', '/{mid}/fans/follow', '/{mid}/fans/fans', '/{mid}/setting'],
   app: ['/'],
   game: ['/platform'],
   manga: ['/'],
+  music: ['/pc/music-center/'],
   show: ['/platform/home.html'],
   account: ['/account/home', '/account/info', '/account/avatar', '/account/security', '/account/login-logs'],
   member: ['/platform/home', '/platform/upload/video/frame', '/platform/upload-manager/manuscript'],

@@ -73,10 +73,17 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   }
 
   if (family === 'www') {
+    addRoute('/blackboard/era/reward-activity-list-page.html', 'bili-activities', () => import('../views/web/ActivityCenterView.vue'))
+    addRoute('/cheese/', 'bili-classroom', () => import('../views/web/ClassroomView.vue'))
+    addRoute('/blackboard/activity-5zJxM3spoS.html', 'bili-community', () => import('../views/web/CommunityCenterView.vue'))
     removePath('/match/home')
     removePath('/history')
     addRoute('/match/home', 'bili-match-home', () => import('../pages/match/home.vue'))
     addRoute('/account/history', 'bili-account-history', () => import('../pages/history.vue'), { layout: 'simple' })
+  }
+
+  if (family === 'music') {
+    addRoute('/pc/music-center/', 'bili-music-center', () => import('../views/web/MusicCenterView.vue'))
   }
 
   if (family === 'account') {

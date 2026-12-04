@@ -173,22 +173,10 @@
                     <i class="iconfont icon-zhibo"></i>
                     <span>直播</span>
                 </div>
-                <div class="channel-link__right" @click="openNewPage('https://www.bilibili.com/blackboard/era/reward-activity-list-page.html#/list')">
-                    <i class="iconfont icon-huodong"></i>
-                    <span>活动</span>
-                </div>
-                <div class="channel-link__right" @click="openNewPage('https://www.bilibili.com/cheese/?csource=common_hp_channelclass_icon')">
-                    <i class="iconfont icon-ketang"></i>
-                    <span>课堂</span>
-                </div>
-                <div class="channel-link__right" @click="openNewPage('https://www.bilibili.com/blackboard/activity-5zJxM3spoS.html')">
-                    <i class="iconfont icon-gonggao"></i>
-                    <span>社区中心</span>
-                </div>
-                <div class="channel-link__right" @click="openNewPage('https://music.bilibili.com/pc/music-center/')">
-                    <i class="iconfont icon-xinge"></i>
-                    <span>新歌热榜</span>
-                </div>
+                <a v-for="entry in portalShortcuts" :key="entry.name" class="channel-link__right" :href="$biliSiteHref(entry.family, entry.path)" target="_blank" rel="noopener">
+                    <i :class="['iconfont', entry.icon]"></i>
+                    <span>{{ entry.name }}</span>
+                </a>
             </div>
         </div>
     </div>
@@ -197,6 +185,7 @@
 <script lang="ts">
     import VPopover from '../popover/VPopover.vue';
     import { canonicalCategoryPath } from '@/utils/categoryRoutes';
+    import { portalShortcuts } from '@/utils/portalRoutes';
 
     export default {
         name: "HeaderChannel",
@@ -205,6 +194,7 @@
         },
         data() {
             return {
+                portalShortcuts,
                 // 是否有新动态以显示其头像，后面可改成获取动态详情
                 dynamicPic: false,
                 // 是否展开显示更多频道

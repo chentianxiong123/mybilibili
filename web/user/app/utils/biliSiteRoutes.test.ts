@@ -13,6 +13,7 @@ describe('strict service-host routing', () => {
     expect(biliFamilyForHostname('live.bili.localhost')).toBe('live')
     expect(biliFamilyForHostname('space.bili.localhost')).toBe('space')
     expect(biliFamilyForHostname('message.bili.localhost')).toBe('message')
+    expect(biliFamilyForHostname('music.bili.localhost')).toBe('music')
     expect(biliFamilyForHostname('localhost')).toBe('www')
     expect(biliFamilyForHostname('localhost:3200')).toBe('www')
     expect(biliFamilyForHostname('download-audit.bili.localhost')).toBeNull()
@@ -42,6 +43,7 @@ describe('strict service-host routing', () => {
     expect(isCanonicalBiliPath('www', '/anime/index')).toBe(true)
     expect(isCanonicalBiliPath('message', '/whisper/42')).toBe(true)
     expect(isCanonicalBiliPath('message', '/reply')).toBe(true)
+    expect(isCanonicalBiliPath('music', '/pc/music-center/')).toBe(true)
   })
 
   it('rejects old section prefixes and service paths on the wrong host', () => {
@@ -59,9 +61,11 @@ describe('strict service-host routing', () => {
     expect(isCanonicalBiliPath('manga', '/classify')).toBe(false)
     expect(isCanonicalBiliPath('show', '/neul/index.html')).toBe(false)
     expect(isCanonicalBiliPath('message', '/message/reply')).toBe(false)
+    expect(isCanonicalBiliPath('www', '/pc/music-center/')).toBe(false)
+    expect(isCanonicalBiliPath('music', '/cheese/')).toBe(false)
   })
 
   it('keeps a public route inventory for audits', () => {
-    expect(Object.keys(biliCanonicalRouteFamilies)).toEqual(['www', 'live', 'space', 'app', 'game', 'manga', 'show', 'account', 'member', 'message'])
+    expect(Object.keys(biliCanonicalRouteFamilies)).toEqual(['www', 'live', 'space', 'app', 'game', 'manga', 'music', 'show', 'account', 'member', 'message'])
   })
 })

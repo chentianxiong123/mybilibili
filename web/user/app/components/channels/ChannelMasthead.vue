@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import HeaderBar from '@/components/site/headerBar/HeaderBar.vue'
 import { getBackgroundImage } from '@/api/banner'
 import logo from '@/assets/site/img/logo-white.png'
+import { portalShortcuts } from '@/utils/portalRoutes'
 
 const background = ref('')
 onMounted(async () => {
@@ -24,11 +25,9 @@ const channels = [
   ['动物', 'www', '/c/animal'], ['vlog', 'www', '/c/vlog'], ['绘画', 'www', '/c/painting'],
   ['人工智能', 'www', '/c/ai'], ['家装房产', 'www', '/c/home'], ['户外', 'www', '/c/outdoors'],
 ] as const
-// These are existing destinations; the channel labels retain the site's own scope.
 const extras = [
   ['专栏', 'www', '/read/home', 'icon-zhuanlan'], ['直播', 'live', '/', 'icon-zhibo'],
-  ['动态', 'www', '/dynamic', 'icon-fengche'], ['知识', 'www', '/v/36', 'icon-dianshi'],
-  ['社区', 'www', '/dynamic', 'icon-pinglun'], ['音乐', 'www', '/v/3', 'icon-yinle'],
+  ...portalShortcuts.map(entry => [entry.name, entry.family, entry.path, entry.icon] as const),
 ] as const
 </script>
 

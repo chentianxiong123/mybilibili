@@ -35,6 +35,7 @@ import (
 	"mybilibili/core/internal/favorite"
 	"mybilibili/core/internal/manuscript"
 	"mybilibili/core/internal/moderation"
+	"mybilibili/core/internal/portal"
 	"mybilibili/core/internal/social"
 	"mybilibili/core/internal/support"
 	"mybilibili/core/internal/tracking"
@@ -417,7 +418,7 @@ func main() {
 		creatorH,
 		social.NewSearchHistoryHandler(cacheStore, auth.NewJWT(jwtSecret)),
 		admin.NewIPBlacklistHandler(adminSvc, auth.NewJWT(jwtSecret)),
-		trackingH)
+		trackingH, portal.NewHandler(portal.NewRepository(db), adminH))
 
 	lis, err := net.Listen("tcp", grpcAddr)
 	if err != nil {

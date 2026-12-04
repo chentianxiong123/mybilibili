@@ -1,0 +1,11 @@
+/* Only portal documents opt out of the desktop site's minimum canvas width. */
+html.portal-document, html.portal-document body { min-width: 0; }
+.portal-page { font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif; }
+@media (max-width: 760px) {
+  .portal-page .header-bar { padding-inline: 16px; }
+  .portal-page .header-bar .left-entry .default-entry,
+  .portal-page .header-bar .left-entry .download-entry,
+  .portal-page .header-bar .center-search-container,
+  .portal-page .header-bar .right-entry > :not(.header-avatar-wrap) { display: none; }
+  .portal-page .header-bar .avatar-panel-popover { right: 0; left: auto; transform: none; }
+}

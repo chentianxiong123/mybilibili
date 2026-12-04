@@ -50,12 +50,7 @@
                     <div class="header-channel-fixed-right-right">
                         <a :href="`/read/home`" target="_blank" class="header-channel-fixed-right-item">专栏</a>
                         <a :href="$biliSiteHref('live', '/')" target="_blank" class="header-channel-fixed-right-item">直播</a>
-                        <a href="https://www.bilibili.com/blackboard/era/reward-activity-list-page.html#/list" rel="noopener" target="_blank" class="header-channel-fixed-right-item">活动</a>
-                        <a href="https://www.bilibili.com/cheese/?csource=common_hp_channelclass_icon" rel="noopener" target="_blank" class="header-channel-fixed-right-item">课堂</a>
-                        <a href="https://www.bilibili.com/blackboard/activity-5zJxM3spoS.html" rel="noopener" target="_blank" class="header-channel-fixed-right-item"
-                            style="letter-spacing: 0px;">社区中心</a>
-                        <a href="https://music.bilibili.com/pc/music-center/" rel="noopener" target="_blank" class="header-channel-fixed-right-item"
-                            style="letter-spacing: 0px;">新歌热榜</a>
+                        <a v-for="entry in portalShortcuts" :key="entry.name" :href="$biliSiteHref(entry.family, entry.path)" rel="noopener" target="_blank" class="header-channel-fixed-right-item" style="letter-spacing: 0;">{{ entry.name }}</a>
                     </div>
                     <div class="left-bottom">
                             <a href="/anime" target="_blank" class="header-channel-fixed-right-item">番剧</a>
@@ -281,6 +276,7 @@ import CarouselIndex from '@/components/site/carousel/CarouselIndex.vue';
 import { handleTime, handleNum, handleDate } from '@/shared/utils/utils';
 import { getBackgroundImage } from '@/api/banner';
 import { canonicalCategoryPath } from '@/utils/categoryRoutes';
+import { portalShortcuts } from '@/utils/portalRoutes';
 
 let headerHight, bottomDistance;
 
@@ -293,6 +289,7 @@ export default {
     },
     data() {
         return {
+            portalShortcuts,
             // 是否是固钉导航栏
             isFixHeaderBar: false,
             // 是否是固钉频道栏

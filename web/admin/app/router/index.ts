@@ -40,6 +40,12 @@ const router = createRouter({
       meta: { title: '任务中心 - 管理后台', requiresAuth: true, permission: 'operation:manage' }
     },
     {
+      path: '/portal-content',
+      name: 'portalContent',
+      component: () => import('~/views/admin/PortalContentView.vue'),
+      meta: { title: '频道内容管理 - 管理后台', requiresAuth: true, permission: 'operation:manage' }
+    },
+    {
       path: '/video-process',
       name: 'videoProcess',
       component: () => import('~/views/admin/VideoProcessView.vue'),

@@ -30,6 +30,7 @@ const allMenuItems = [
     type: 'group', icon: 'Operation', title: '运营板块',
     children: [
       { path: '/operation-tasks', icon: 'List', title: '任务中心', permission: 'operation:manage' },
+      { path: '/portal-content', icon: 'Document', title: '频道内容管理', permission: 'operation:manage' },
       { path: '/video-process', icon: 'VideoCamera', title: '视频处理看板', permission: 'video:manage' },
       { path: '/support-tickets', icon: 'Message', title: '工单中心', permission: 'operation:manage' },
       { path: '/index-manager', icon: 'DataLine', title: '索引管理', permission: 'search:manage' },
