@@ -1,6 +1,6 @@
 # =====================================================================
 #  【开发机】 mybilibili docker compose 编排（ALL-IN-ONE，全容器化）
-#  适用机器: 开发机（工作站）。生产由部署机 fnos k3s 承担（见 deploy/k3s/）。
+#  适用机器: 开发机（工作站）。正式部署入口见 deploy/compose/ 与 deploy/k3s/。
 #  一键全起:
 #     docker compose -f dev/docker-compose.yml up -d --build
 #  架构:
@@ -31,16 +31,14 @@
 #   /ws/*               → live:8087
 #   /                   → web:3200       (Nuxt SSR, default catch-all)
 
-# 统一 Go 构建配置: 所有服务共用根目录 Dockerfile, 通过 SERVICE build-arg 区分。
-x-go-build: &go-build
-  context: ..
-  dockerfile: Dockerfile
-  target: dev
-
-# Go 缓存 bind mount（复用宿主机现有缓存，不重新下载）
-x-go-cache: &go-cache
-  - /home/a1/go/pkg/mod:/go/pkg/mod
-  - /home/a1/.cache/go-build:/root/.cache/go-build
+# 后端八个容器共用一个开发镜像，SERVICE 只在运行时指定。
+# 单独构建一次：docker compose -f dev/docker-compose.yml build core
+x-go-dev: &go-dev
+  image: mybilibili-dev:latest
+  build:
+    context: ..
+    dockerfile: dev/Dockerfile
+    target: dev
 
 services:
   # ================= 统一入口 =================
@@ -51,6 +49,7 @@ services:
     command:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.constraints=Label(`com.docker.compose.project`, `${COMPOSE_PROJECT_NAME:-dev}`)"
       - "--entrypoints.web.address=:80"
       - "--entrypoints.traefik.address=:8082"
       - "--api.insecure=true"
@@ -140,11 +139,7 @@ services:
 
   # ================= 后端 8 服务（Go 缓存复用宿主机）=================
   core:
-    image: mybilibili-core:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: core
+    <<: *go-dev
     container_name: mybilibili-core
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
@@ -173,11 +168,7 @@ services:
     networks: [mylib]
 
   search:
-    image: mybilibili-search:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: search
+    <<: *go-dev
     container_name: mybilibili-search
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
@@ -201,11 +192,7 @@ services:
     networks: [mylib]
 
   messaging:
-    image: mybilibili-messaging:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: messaging
+    <<: *go-dev
     container_name: mybilibili-messaging
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
@@ -230,11 +217,7 @@ services:
     networks: [mylib]
 
   live:
-    image: mybilibili-live:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: live
+    <<: *go-dev
     container_name: mybilibili-live
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
@@ -257,11 +240,7 @@ services:
     networks: [mylib]
 
   ai:
-    image: mybilibili-ai:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: ai
+    <<: *go-dev
     container_name: mybilibili-ai
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
@@ -286,11 +265,7 @@ services:
     networks: [mylib]
 
   studio:
-    image: mybilibili-studio:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: studio
+    <<: *go-dev
     container_name: mybilibili-studio
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
@@ -315,15 +290,12 @@ services:
     networks: [mylib]
 
   work:
-    image: mybilibili-work:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: work
+    <<: *go-dev
     container_name: mybilibili-work
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]
     environment:
+      - SERVICE=work
       # AI 服务地址（work 容器内用服务名直连 compose ai）
       - AI_ADDR=http://mybilibili-ai:8088
       # transcoder 池配置文件（容器内路径）
@@ -350,11 +322,7 @@ services:
     networks: [mylib]
 
   bili:
-    image: mybilibili-bili:dev
-    build:
-      <<: *go-build
-      args:
-        SERVICE: bili-proxy
+    <<: *go-dev
     container_name: mybilibili-bili
     restart: no
     env_file: ["_env/common.env", "_env/dev.env", ".env"]

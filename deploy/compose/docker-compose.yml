@@ -1,0 +1,321 @@
+# 单机微服务正式部署；与 deploy/k3s 共用 CI 发布的逐服务镜像。
+# 从仓库根执行：
+# docker compose --env-file deploy/compose/.env -f deploy/compose/docker-compose.yml up -d --wait
+name: mybilibili-prod
+
+x-backend-env: &backend-env
+  APP_ENV: prod
+  JWT_SECRET: ${JWT_SECRET:?请在部署 .env 中设置 JWT_SECRET}
+  PG_DSN: postgres://postgres:${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}@postgres:5432/mybilibili?sslmode=disable
+  REDIS_ADDR: redis:6379
+  NATS_URL: nats://nats:4222
+  MINIO_ENDPOINT: http://minio:9000
+  MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?请设置 MINIO_ROOT_USER}
+  MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?请设置 MINIO_ROOT_PASSWORD}
+  COOKIE_DOMAIN: ${SITE_ROOT_DOMAIN:?请设置 SITE_ROOT_DOMAIN}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?请设置浏览器允许的站点 origin}
+  TRANSCODER_ADDR: ${TRANSCODER_ADDR:-http://host.docker.internal:8092}
+  AI_LLM_BASE_URL: ${AI_LLM_BASE_URL:-}
+  AI_LLM_MODEL: ${AI_LLM_MODEL:-}
+  AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}
+
+x-backend: &backend
+  restart: unless-stopped
+  env_file: [config/common.env]
+  environment: *backend-env
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    minio: {condition: service_healthy}
+    nats: {condition: service_healthy}
+  healthcheck: &http-health
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 30s
+  networks: [app]
+
+services:
+  traefik:
+    image: traefik:v3.1
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - "--providers.docker.constraints=Label(`com.docker.compose.project`, `${COMPOSE_PROJECT_NAME:-mybilibili-prod}`)"
+      - --entrypoints.web.address=:80
+      - --log.level=WARN
+    ports: ["${HTTP_PORT:-80}:80"]
+    volumes: [/var/run/docker.sock:/var/run/docker.sock:ro]
+    networks: [app]
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-ghcr.io/chentianxiong123/pg16-zhparser@sha256:231d94835f1a6b68a3236fa13dd128fbfa089c0ad509a59105f352cd4f34fbbc}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: mybilibili
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../../sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mybilibili"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks: [app]
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [app]
+
+  minio:
+    image: ${MINIO_IMAGE:-minio/minio:latest}
+    restart: unless-stopped
+    command: [server, /data, --console-address, ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?请设置 MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请设置 MINIO_ROOT_PASSWORD}
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [app]
+
+  nats:
+    # Alpine 变体包含 wget，可直接验证 JetStream 就绪；不依赖宿主机探测工具。
+    image: ${NATS_IMAGE:-nats:2-alpine}
+    restart: unless-stopped
+    command: ["-js", "--store_dir=/data", "--http_port=8222"]
+    volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [app]
+
+  core:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/core:${IMAGE_TAG:?请设置已发布的 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      HTTP_ADDR: :8080
+      GRPC_ADDR: :9090
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.core.entrypoints=web
+      - "traefik.http.routers.core.rule=PathPrefix(`/api/v1/`) || PathPrefix(`/uploads/`) || PathPrefix(`/covers/`) || PathPrefix(`/videos/`) || PathPrefix(`/sse/`)"
+      - traefik.http.routers.core.priority=5
+      - traefik.http.services.core.loadbalancer.server.port=8080
+
+  search:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/search:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      HTTP_ADDR: :8084
+      GRPC_ADDR: :9084
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8084/api/v1/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.search.entrypoints=web
+      - "traefik.http.routers.search.rule=(PathPrefix(`/api/v1/search/`) || PathPrefix(`/api/v1/recommend/`) || PathPrefix(`/api/v1/creator/stats/`) || PathPrefix(`/api/v1/profile/`)) && !PathPrefix(`/api/v1/search/history`)"
+      - traefik.http.routers.search.priority=10
+      - traefik.http.services.search.loadbalancer.server.port=8084
+
+  messaging:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/messaging:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      HTTP_ADDR: :8086
+      GRPC_ADDR: :9086
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8086/api/v1/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.msg.entrypoints=web
+      - "traefik.http.routers.msg.rule=PathPrefix(`/api/v1/danmaku/`) || PathPrefix(`/api/v1/creator/danmaku`) || PathPrefix(`/api/v1/message/`) || PathPrefix(`/sse/notification`)"
+      - traefik.http.routers.msg.priority=10
+      - traefik.http.services.msg.loadbalancer.server.port=8086
+
+  live:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/live:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      HTTP_ADDR: :8087
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8087/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.live.entrypoints=web
+      - "traefik.http.routers.live.rule=PathPrefix(`/api/v1/live/`) || PathPrefix(`/ws/`)"
+      - traefik.http.routers.live.priority=10
+      - traefik.http.services.live.loadbalancer.server.port=8087
+
+  ai:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/ai:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      HTTP_ADDR: :8088
+      GRPC_ADDR: :9088
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8088/api/v1/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ai.entrypoints=web
+      - "traefik.http.routers.ai.rule=PathPrefix(`/api/v1/ai/`) || PathPrefix(`/api/v1/subtitle/`)"
+      - traefik.http.routers.ai.priority=10
+      - traefik.http.services.ai.loadbalancer.server.port=8088
+
+  studio:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/studio:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      HTTP_ADDR: :8089
+      DATA_DIR: /data/studio
+    volumes: [studio-data:/data/studio]
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8089/api/v1/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.studio.entrypoints=web
+      - "traefik.http.routers.studio.rule=PathPrefix(`/api/v1/studio/`) || PathPrefix(`/assets/studio/`)"
+      - traefik.http.routers.studio.priority=10
+      - traefik.http.services.studio.loadbalancer.server.port=8089
+
+  work:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/work:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      AI_ADDR: http://ai:8088
+      ADMIN_HTTP_ADDR: :8090
+      DATA_DIR: /data/work
+      WORK_CONFIG_PATH: /data/work/transcoders.yaml
+    volumes: [work-data:/data/work]
+    tmpfs: [/tmp/work:size=512M]
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/v1/work/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.work-admin.entrypoints=web
+      - "traefik.http.routers.work-admin.rule=PathPrefix(`/api/v1/admin/transcoders`)"
+      - traefik.http.routers.work-admin.priority=20
+      - traefik.http.services.work-admin.loadbalancer.server.port=8090
+
+  bili:
+    <<: *backend
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/bili:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    environment:
+      <<: *backend-env
+      LISTEN: :8091
+      BILI_SESSDATA: ${BILI_SESSDATA:-}
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8091/api/v1/bili/health"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.bili.entrypoints=web
+      - "traefik.http.routers.bili.rule=PathPrefix(`/api/v1/bili/`)"
+      - traefik.http.routers.bili.priority=10
+      - traefik.http.services.bili.loadbalancer.server.port=8091
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/web:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      NITRO_PORT: "3200"
+      HOST: 0.0.0.0
+      CORE_HOST: core
+      SEARCH_HOST: search
+      MSG_HOST: messaging
+      LIVE_HOST: live
+      NUXT_PUBLIC_SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:?请设置 SITE_ROOT_DOMAIN}
+    depends_on:
+      core: {condition: service_healthy}
+      search: {condition: service_healthy}
+      messaging: {condition: service_healthy}
+      live: {condition: service_healthy}
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3200/"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.web.entrypoints=web
+      - "traefik.http.routers.web.rule=PathPrefix(`/`) && !PathPrefix(`/api/`) && !PathPrefix(`/admin/`) && !PathPrefix(`/uploads/`) && !PathPrefix(`/covers/`) && !PathPrefix(`/videos/`) && !PathPrefix(`/sse/`) && !PathPrefix(`/ws/`)"
+      - traefik.http.routers.web.service=web-svc
+      - traefik.http.routers.web.priority=1
+      - traefik.http.routers.web-api.entrypoints=web
+      - "traefik.http.routers.web-api.rule=PathPrefix(`/api/`) && !PathPrefix(`/api/v1/`) && !PathPrefix(`/api/admin/`)"
+      - traefik.http.routers.web-api.service=web-svc
+      - traefik.http.routers.web-api.priority=15
+      - traefik.http.services.web-svc.loadbalancer.server.port=3200
+    networks: [app]
+
+  admin:
+    image: ${IMAGE_PREFIX:-ghcr.io/chentianxiong123/mybilibili}/admin:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    depends_on:
+      core: {condition: service_healthy}
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3100/admin/"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.admin.entrypoints=web
+      - "traefik.http.routers.admin.rule=PathPrefix(`/admin/`)"
+      - traefik.http.routers.admin.priority=10
+      - traefik.http.services.admin.loadbalancer.server.port=3100
+    networks: [app]
+
+  srs:
+    image: ${SRS_IMAGE:-registry.cn-hangzhou.aliyuncs.com/ossrs/srs:5}
+    restart: unless-stopped
+    command: [./objs/srs, -c, conf/srs.conf]
+    ports:
+      - "${RTMP_PORT:-1935}:1935"
+      - "${FLV_PORT:-28080}:28080"
+      - "${RTC_PORT:-8000}:8000/udp"
+      - "${SRS_API_PORT:-19854}:19854"
+    volumes: [../srs/srs.conf:/usr/local/srs/conf/srs.conf:ro]
+    depends_on:
+      live: {condition: service_healthy}
+    networks: [app]
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  nats-data:
+  studio-data:
+  work-data:
+
+networks:
+  app:

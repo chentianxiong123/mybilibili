@@ -1,16 +1,24 @@
 #!/bin/sh
 # 开发模式 entrypoint — 用 air 热重载
-# 根据 SERVICE 环境变量动态生成专属 .air-{service}.toml
-# 多个容器共享 /app 卷时不会互相覆盖
+# 根据 SERVICE 生成容器内部的 Air 配置，避免启动时改写源码目录中的配置。
 
 set -eu
 
 # 从 SERVICE 环境变量获取目录名（与 services/<name>/ 一致）
-SVC="${SERVICE}"
+SVC="${SERVICE:?请设置 SERVICE，选择需要运行的后端服务}"
 CMD_DIR="${CMD_DIR:-$SVC}"
-AIR_DIR="/app/.air"
+AIR_DIR="/tmp/mybilibili-air"
 AIR_FILE="${AIR_DIR}/${SVC}.toml"
 TMP_DIR="tmp-${SVC}"
+
+if [ -d "/app/services/${SVC}" ]; then
+  SOURCE_DIR="services/${SVC}"
+elif [ -d "/app/external/${SVC}" ]; then
+  SOURCE_DIR="external/${SVC}"
+else
+  echo "未知服务目录: ${SVC}" >&2
+  exit 1
+fi
 
 # 确保目录存在
 mkdir -p "/app/${TMP_DIR}" "${AIR_DIR}"
@@ -26,7 +34,8 @@ tmp_dir = "${TMP_DIR}"
   delay = 1000
   exclude_dir = ["tmp", "tmp-core", "tmp-search", "tmp-messaging", "tmp-live", "tmp-ai", "tmp-studio", "tmp-work", "tmp-bili-proxy", "vendor", "node_modules", "old", "web", "mobile", "scripts", "deploy", "docs", "sql", ".git", "proto"]
   exclude_regex = ["_test.go$"]
-  include_ext = ["go", "toml", "yaml"]
+  include_dir = ["${SOURCE_DIR}", "shared/pkg"]
+  include_ext = ["go", "mod", "sum", "toml", "yaml", "yml"]
   kill_delay = "0s"
   send_interrupt = false
   stop_on_error = true
@@ -47,12 +56,8 @@ tmp_dir = "${TMP_DIR}"
   clear_on_rebuild = false
 EOF
 
-# 用 sed 替换 cmd 中的占位符（支持 services/ 和 external/ 目录）
-if [ -d "/app/external/${SERVICE}" ]; then
-  sed -i "s|PLACEHOLDER_CMD|cd external/${SERVICE} \&\& go build -buildvcs=false -o ../../${TMP_DIR}/main ./cmd/${CMD_DIR}|" "${AIR_FILE}"
-else
-  sed -i "s|PLACEHOLDER_CMD|cd services/${SERVICE} \&\& go build -buildvcs=false -o ../../${TMP_DIR}/main ./cmd/${CMD_DIR}|" "${AIR_FILE}"
-fi
+# 用 sed 替换 cmd 中的占位符。
+sed -i "s|PLACEHOLDER_CMD|cd ${SOURCE_DIR} \&\& go build -buildvcs=false -o ../../${TMP_DIR}/main ./cmd/${CMD_DIR}|" "${AIR_FILE}"
 
 echo "▶ Starting air for ${SERVICE} (cmd: ${CMD_DIR}, config: ${AIR_FILE})"
 exec air -c "${AIR_FILE}"

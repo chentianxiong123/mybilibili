@@ -4,7 +4,7 @@ name: build-and-push
 # wap 不做镜像（将打包为 App）。
 # 触发方式: push main 自动触发（transcoder 不做容器，裸跑宿主机用系统 ffmpeg）。
 # 镜像 tag: git-sha (精确回滚) + latest (默认拉取)。
-# 仓库: ghcr.io/chentianxiong123/mybilibili-{core,search,messaging,live,ai,studio,work,bili,web,admin}
+# 仓库: ghcr.io/chentianxiong123/mybilibili/{core,search,messaging,live,ai,studio,work,bili,web,admin}
 
 on:
   push:
@@ -20,6 +20,7 @@ on:
       - 'contracts/**'
       - 'tests/**'
       - 'Dockerfile'
+      - 'entrypoint.sh'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
     inputs:
@@ -38,94 +39,94 @@ env:
 
 jobs:
   # ---------- 静态检查 + 编译 + 单元测试（门禁） ----------
-# CI 与本地使用同一份 scripts/test.sh —— 禁止维护两套测试逻辑
-test:
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
+  # CI 与本地使用同一份 scripts/test.sh —— 禁止维护两套测试逻辑
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-    - uses: actions/setup-go@v5
-      with:
-        go-version-file: go.work
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
 
-    # gosec 必须显式安装，否则 security-gate.sh 会因工具缺失直接失败（禁止假绿）
-    - name: 安装安全扫描工具 gosec
-      run: go install github.com/securego/gosec/v2/cmd/gosec@v2.22.10
+      # gosec 必须显式安装，否则 security-gate.sh 会因工具缺失直接失败（禁止假绿）
+      - name: 安装安全扫描工具 gosec
+        run: go install github.com/securego/gosec/v2/cmd/gosec@v2.22.10
 
-    - uses: oven-sh/setup-bun@v2
-      with:
-        bun-version: latest
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
-    # ---------- 架构门禁：耦合指标只许降不许升 ----------
-    - name: 架构门禁（.repo.db. / 裸 http.Error 计数）
-      run: bash ./scripts/arch-gate.sh
-    - name: 响应规范化门禁（手写 error map 计数）
-      run: bash ./scripts/resp-gate.sh
-    - name: 配置规范化门禁（cmd 裸 os.Getenv）
-      run: bash ./scripts/config-gate.sh
-    - name: 安全门禁（gosec + 攻击载荷回归测试）
-      run: bash ./scripts/security-gate.sh
+      # ---------- 架构门禁：耦合指标只许降不许升 ----------
+      - name: 架构门禁（.repo.db. / 裸 http.Error 计数）
+        run: bash ./scripts/arch-gate.sh
+      - name: 响应规范化门禁（手写 error map 计数）
+        run: bash ./scripts/resp-gate.sh
+      - name: 配置规范化门禁（cmd 裸 os.Getenv）
+        run: bash ./scripts/config-gate.sh
+      - name: 安全门禁（gosec + 攻击载荷回归测试）
+        run: bash ./scripts/security-gate.sh
 
-    # ---------- Lint 门禁 ----------
-    # 多 module 仓库：根目录无 go.mod，必须逐模块跑（根目录跑会报
-    # "directory prefix . does not contain modules" 并假绿返回 0）
-    - name: golangci-lint（逐 module）
-      uses: golangci/golangci-lint-action@v9
-      with:
-        version: v2.15.0
-        args: --timeout=10m
-        working-directory: shared/pkg
-    - name: golangci-lint（services/*）
-      run: |
-        set -e
-        for d in services/*/; do
-          [ -f "$d/go.mod" ] || continue
-          echo "::group::$d"
-          (cd "$d" && golangci-lint run ./... --timeout=10m)
-          echo "::endgroup::"
-        done
+      # ---------- Lint 门禁 ----------
+      # 多 module 仓库：根目录无 go.mod，必须逐模块跑（根目录跑会报
+      # "directory prefix . does not contain modules" 并假绿返回 0）
+      - name: golangci-lint（逐 module）
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          args: --timeout=10m
+          working-directory: shared/pkg
+      - name: golangci-lint（services/*）
+        run: |
+          set -e
+          for d in services/*/; do
+            [ -f "$d/go.mod" ] || continue
+            echo "::group::$d"
+            (cd "$d" && golangci-lint run ./... --timeout=10m)
+            echo "::endgroup::"
+          done
 
-    - name: 后端 Go 单测 + 覆盖率门禁（加权）
-      run: bash ./scripts/test.sh backend-cov
+      - name: 后端 Go 单测 + 覆盖率门禁（加权）
+        run: bash ./scripts/test.sh backend-cov
 
-  # ---------- 前端单元测试 ----------
-frontend-test:
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
+    # ---------- 前端单元测试 ----------
+  frontend-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-    - uses: oven-sh/setup-bun@v2
-      with:
-        bun-version: latest
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
-    - name: 前端 vitest（web/user + web/admin）
-      run: bash ./scripts/test.sh frontend
+      - name: 前端 vitest（web/user + web/admin）
+        run: bash ./scripts/test.sh frontend
 
-  # ---------- 集成测试（需要 docker compose） ----------
-integration-test:
-  needs: [test, frontend-test]
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
+    # ---------- 集成测试（需要 docker compose） ----------
+  integration-test:
+    needs: [test, frontend-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-    - uses: actions/setup-go@v5
-      with:
-        go-version-file: go.work
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
 
-    - name: 启动测试环境
-      run: |
-        cd tests/integration
-        docker compose -f docker-compose.test.yml up -d --wait
+      - name: 启动测试环境
+        run: |
+          cd tests/integration
+          docker compose -f docker-compose.test.yml up -d --wait
 
-    - name: 等待服务就绪
-      run: sleep 15
+      - name: 等待服务就绪
+        run: sleep 15
 
-    - name: 跑集成测试（统一入口）
-      run: bash ./scripts/test.sh integration
+      - name: 跑集成测试（统一入口）
+        run: bash ./scripts/test.sh integration
 
-    - name: 清理
-      if: always()
-      run: cd tests/integration && docker compose -f docker-compose.test.yml down -v
+      - name: 清理
+        if: always()
+        run: cd tests/integration && docker compose -f docker-compose.test.yml down -v
 
   # ---------- 契约测试 (OpenAPI 3.1 + 打真后端) ----------
   # 启动 dev compose 后端 → 校验 contracts/openapi/v1.yaml 描述的契约被后端遵守
@@ -253,7 +254,7 @@ integration-test:
       - name: Build and push ${{ matrix.name }}
         uses: docker/build-push-action@v6
         with:
-          context: ./${{ matrix.context }}
+          context: .
           file: ./${{ matrix.context }}/Dockerfile
           push: true
           tags: |

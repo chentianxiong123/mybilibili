@@ -5,6 +5,8 @@
 .vscode
 *.swp
 .DS_Store
+**/.env
+**/.env.local
 
 # Go 编译产物 / 本地二进制
 **/mybilibili-core
@@ -22,6 +24,10 @@
 # Go 测试 / 缓存
 **/*_test.go
 **/.go_cache
+.air
+tmp
+tmp-*
+bin
 
 # 文档 / 非源码（不影响构建，跳过提速）
 sql/*.md

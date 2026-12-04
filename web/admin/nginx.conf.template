@@ -5,7 +5,13 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    location /admin/assets/ {
+        alias /usr/share/nginx/html/assets/;
+    }
+
     location /admin/ {
+        # Vite 的 URL 前缀为 /admin/，dist 中的文件实际位于站点根目录。
+        rewrite ^/admin/(.*)$ /$1 break;
         try_files $uri $uri/ /index.html;
     }
     location = /admin { return 301 /admin/; }

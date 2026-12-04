@@ -1,7 +1,8 @@
 # deploy/k3s/ — 部署机（fnos）K3s 部署清单
 
 > **本目录只用于部署机（fnos，192.168.31.225）**。开发机用 `dev/docker-compose.yml`。
-> 两套配置互相独立：k3s 管生产，compose 管开发。
+> 开发入口是 dev/docker-compose.yml；单机正式部署另见 deploy/compose/。
+> K3s 与单机部署共用根 Dockerfile 和同一套逐服务 GHCR 运行镜像；配置分别维护。
 
 ## 结构（以实际仓库为准）
 
@@ -93,6 +94,9 @@ kubectl apply -k deploy/k3s/overlays/prod
 `kubectl apply -f deploy/k3s/traefik/traefik.yaml`，再重新 apply -k。
 
 ## 镜像与升级
+
+- 后端根 Dockerfile 的正式构建和运行基底均为 Alpine/musl，Go 服务保持纯 Go 静态编译。
+  开发工具镜像已拆到 dev/Dockerfile，由独立 dev-image 工作流构建，不进入本目录部署。
 
 - CI（`.github/workflows/ci.yml`）push main 自动构建推 GHCR，仓库路径为
   `ghcr.io/chentianxiong123/mybilibili/{core,search,messaging,live,ai,studio,work,bili,web,admin}`

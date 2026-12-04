@@ -1,0 +1,48 @@
+# 可选的本机构建覆盖文件；默认部署只拉取正式镜像，不携带源码和开发工具。
+# docker compose --env-file deploy/compose/.env -f deploy/compose/docker-compose.yml -f deploy/compose/build.yml build
+x-runtime-build: &runtime-build
+  context: ../..
+  dockerfile: Dockerfile
+  target: runtime
+
+services:
+  core:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: core}
+  search:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: search}
+  messaging:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: messaging}
+  live:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: live}
+  ai:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: ai}
+  studio:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: studio}
+  work:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: work}
+  bili:
+    build:
+      <<: *runtime-build
+      args: {SERVICE: bili-proxy}
+  web:
+    build:
+      context: ../..
+      dockerfile: web/user/Dockerfile
+  admin:
+    build:
+      context: ../..
+      dockerfile: web/admin/Dockerfile
