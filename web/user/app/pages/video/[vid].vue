@@ -800,13 +800,13 @@ function changeWindowSize() {
         width = maxLeftWidth
         height = width * (9 / 16)
     }
-    // 对齐 B站：left-container 封顶 1212px（实测 B站 @inner≥1778 左栏恒 1212，本地原无限增长到 1515）
-    const BILI_LEFT_MAX = 1212
+    // 真站宽屏下左列封顶 1694px；超宽视口由整个 2560px 页面画布居中承载。
+    const BILI_LEFT_MAX = 1694
     if (width > BILI_LEFT_MAX) {
         width = BILI_LEFT_MAX
         height = width * (9 / 16)
     }
-    height = Math.max(360, Math.min(720, height))
+    height = Math.max(360, height)
     playerSize.width = width
     playerSize.height = height
     const playerEl = document.querySelector('.video-player')
@@ -1084,15 +1084,17 @@ watch(
 
 <style scoped>
 .video-container {
-    width: auto;
+    width: 100%;
     padding: 64px 10px 0px;
-    max-width: 2560px;   /* 对齐 B站 .video-container-v1 / app-v1 max-width 2560（原 2540） */
+    max-width: 2560px;
+    min-height: 100vh;
     margin: 0 auto;
     display: flex;
     justify-content: center;
-    box-sizing: border-box;   /* 对齐 B站：max-width 2560 含 padding（原 content-box 使总宽 2580） */
+    box-sizing: border-box;
     position: relative;
     overflow: visible;
+    background-color: #fff;
 }
 
 .left-container {
@@ -1432,7 +1434,7 @@ watch(
 }
 
 .right-container {
-    width: 411px;
+    width: 350px;
     flex: none;
     margin-left: 30px;
     position: relative;

@@ -716,8 +716,8 @@ import { hasAuthSession } from "@/utils/auth.ts"
 <style scoped>
 .header-bar {
     box-sizing: border-box; /* 让内边距不增加宽度 */
-    position: relative;   /* B站 .bili-header position:relative（文档流占位 h64，随滚动，不悬浮覆盖） */
-    left: 50%;   /* max-width 2560 居中：left50% + translateX(-50%)，relative 相对文档流宽 */
+    position: absolute;   /* 首页顶部导航覆盖头图，保持透明，不占用头图的文档流高度 */
+    left: 50%;   /* 在 max-width 2560 的头部容器内居中 */
     transform: translateX(-50%);
     top: 0;
     z-index: 1002;
