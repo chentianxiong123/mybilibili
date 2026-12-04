@@ -25,7 +25,7 @@
                 <!-- 番剧 -->
                 <VPopover class="channel-link" placement="top" popStyle="z-index: 2000; cursor: default;">
                     <template #reference>
-                        <div @click="openNewPage(`/v/${channels[0].mcId}`)">
+                        <div @click="openNewPage(canonicalCategoryPath(channels[0].mcId))">
                             <span>{{ channels[0].mcName }}</span>
                         </div>
                     </template>
@@ -52,7 +52,7 @@
                 <!-- 国创 -->
                 <VPopover class="channel-link" placement="top" popStyle="z-index: 2000; cursor: default;">
                     <template #reference>
-                        <div @click="openNewPage(`/v/${channels[1].mcId}`)">
+                        <div @click="openNewPage(canonicalCategoryPath(channels[1].mcId))">
                             <span>{{ channels[1].mcName }}</span>
                         </div>
                     </template>
@@ -90,7 +90,7 @@
                     popStyle="z-index: 2000; cursor: default;"
                 >
                     <template #reference>
-                        <div @click="openNewPage(`/v/${item.mcId}`)">
+                        <div @click="openNewPage(canonicalCategoryPath(item.mcId))">
                             <span>{{ item.mcName }}</span>
                         </div>
                     </template>
@@ -111,20 +111,17 @@
                         </div>
                     </template>
                 </VPopover>
-                <div class="channel-link" @click="openNewPage(`/v/life/daily`)">
+                <div class="channel-link" @click="openNewPage(`/c/vlog`)">
                     <span>VLOG</span>
                 </div>
-                <div class="channel-link" @click="openNewPage(`/v/life/funny`)">
+                <div class="channel-link" @click="openNewPage(`/v/138`)">
                     <span>搞笑</span>
                 </div>
-                <div class="channel-link" @click="openNewPage(`/v/game/stand_alone`)">
+                <div class="channel-link" @click="openNewPage(`/v/17`)">
                     <span>单机游戏</span>
                 </div>
-                <div class="channel-link" @click="openNewPage(`/love`)">
+                <div class="channel-link" @click="openNewPage('https://love.bilibili.com/')">
                     <span>公益</span>
-                </div>
-                <div class="channel-link" @click="openNewPage(`/mooc`)">
-                    <span>公开课</span>
                 </div>
                 <VPopover
                     placement="bottom"
@@ -147,23 +144,20 @@
                             <div class="more-channel"></div>
                             <div class="more-channel"></div>
                             <!-- 前面的是占位符，反正也展示不出来的 -->
-                            <div class="more-channel" v-for="(item, index) in channels.slice(2)" :key="index" @click="openNewPage(`/v/${item.mcId}`)">
+                            <div class="more-channel" v-for="(item, index) in channels.slice(2)" :key="index" @click="openNewPage(canonicalCategoryPath(item.mcId))">
                                 {{ item.mcName }}
                             </div>
-                            <div class="more-channel" @click="openNewPage(`/v/life/daily`)">
+                            <div class="more-channel" @click="openNewPage(`/c/vlog`)">
                                 <span>VLOG</span>
                             </div>
-                            <div class="more-channel" @click="openNewPage(`/v/life/funny`)">
+                            <div class="more-channel" @click="openNewPage(`/v/138`)">
                                 <span>搞笑</span>
                             </div>
-                            <div class="more-channel" @click="openNewPage(`/v/game/stand_alone`)">
+                            <div class="more-channel" @click="openNewPage(`/v/17`)">
                                 <span>单机游戏</span>
                             </div>
-                            <div class="more-channel" @click="openNewPage(`/love`)">
+                            <div class="more-channel" @click="openNewPage('https://love.bilibili.com/')">
                                 <span>公益</span>
-                            </div>
-                            <div class="more-channel" @click="openNewPage(`/mooc`)">
-                                <span>公开课</span>
                             </div>
                         </div>
                     </template>
@@ -175,23 +169,23 @@
                     <i class="iconfont icon-zhuanlan"></i>
                     <span>专栏</span>
                 </div>
-                <div class="channel-link__right" @click="openNewPage(`/live`)">
+                <div class="channel-link__right" @click="$biliSiteNavigate('live', '/', '_blank')">
                     <i class="iconfont icon-zhibo"></i>
                     <span>直播</span>
                 </div>
-                <div class="channel-link__right" @click="openNewPage(`/activity`)">
+                <div class="channel-link__right" @click="openNewPage('https://www.bilibili.com/blackboard/era/reward-activity-list-page.html#/list')">
                     <i class="iconfont icon-huodong"></i>
                     <span>活动</span>
                 </div>
-                <div class="channel-link__right" @click="openNewPage(`/cheese`)">
+                <div class="channel-link__right" @click="openNewPage('https://www.bilibili.com/cheese/?csource=common_hp_channelclass_icon')">
                     <i class="iconfont icon-ketang"></i>
                     <span>课堂</span>
                 </div>
-                <div class="channel-link__right" @click="openNewPage(`/community`)">
+                <div class="channel-link__right" @click="openNewPage('https://www.bilibili.com/blackboard/activity-5zJxM3spoS.html')">
                     <i class="iconfont icon-gonggao"></i>
                     <span>社区中心</span>
                 </div>
-                <div class="channel-link__right" @click="openNewPage(`/song`)">
+                <div class="channel-link__right" @click="openNewPage('https://music.bilibili.com/pc/music-center/')">
                     <i class="iconfont icon-xinge"></i>
                     <span>新歌热榜</span>
                 </div>
@@ -202,6 +196,7 @@
 
 <script lang="ts">
     import VPopover from '../popover/VPopover.vue';
+    import { canonicalCategoryPath } from '@/utils/categoryRoutes';
 
     export default {
         name: "HeaderChannel",
@@ -225,6 +220,10 @@
         methods: {
             // 打开新标签页
             openNewPage(route) {
+                if (/^https?:\/\//i.test(route)) {
+                    window.open(route, '_blank', 'noopener');
+                    return;
+                }
                 window.open(this.$router.resolve(route).href, '_blank');
             }
         }

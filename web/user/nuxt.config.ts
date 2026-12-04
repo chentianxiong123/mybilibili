@@ -26,22 +26,20 @@ export default defineNuxtConfig({
     host: '0.0.0.0',
     port: 3200,
   },
+  runtimeConfig: {
+    public: {
+      // Set to the root of the one domain used for all Bilibili-style service hosts.
+      // Nested .localhost hosts resolve to loopback and allow a parent-domain session cookie.
+      siteRootDomain: 'bili.localhost',
+    },
+  },
   components: false,
   routeRules: {
     '/': { ssr: false },
-    '/message': { redirect: '/message/whisper' },
     '/message/**': { ssr: false },
     '/dynamic/**': { ssr: false },
-    '/profile/**': { ssr: false },
-    '/personal-center/**': { ssr: false },
-    '/history': { ssr: false },
-    '/avatar': { ssr: false },
-    '/live/**': { ssr: false },
-    '/create-center/**': { ssr: false },
-    '/manuscript/**': { ssr: false },
     '/login': { ssr: false },
-    '/collections': { ssr: false },
-    '/collection/**': { ssr: false },
+    '/account/history': { ssr: false },
   },
   vite: {
     css: {

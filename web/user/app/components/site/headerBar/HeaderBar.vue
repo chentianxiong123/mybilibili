@@ -1,5 +1,5 @@
 <template>
-    <div class="header-bar" :class="isFixHeaderBar ? 'slide-down' : ''">
+    <div class="header-bar" :class="{ 'slide-down': isFixHeaderBar, 'light-background': lightBackground }">
         <!-- 左边 -->
         <div class="left-entry">
             <div
@@ -7,7 +7,7 @@
                 v-if="isFixHeaderBar"
                 @mouseenter="isOpen = true"
                 @mouseleave="isOpen = false"
-                @click="this.$router.push('/')"
+                @click="this.$biliSiteNavigate('www', '/')"
             >
                 <picture class="logo">
                     <img src="@/assets/site/img/logo-pink.png" alt="">
@@ -15,31 +15,31 @@
                 <span>首页</span>
                 <i class="iconfont icon-xiajiantou" :class="isOpen ? 'arrow-down' : ''"></i>
             </div>
-            <div class="entry-title" v-else @click="this.$router.push('/')">
+            <div class="entry-title" v-else @click="this.$biliSiteNavigate('www', '/')">
                 <i class="iconfont icon-dianshi"></i>
                 <span>首页</span>
             </div>
-            <div class="default-entry" @click="noPage">
+            <a class="default-entry" :href="$biliSiteHref('www', '/anime/')" target="_blank" rel="noopener">
                 <span>番剧</span>
-            </div>
-            <div class="default-entry" v-if="!isSpaceHeader" @click="noPage">
+            </a>
+            <a class="default-entry" v-if="!usesFullNavigation" :href="$biliSiteHref('manga', '/')" target="_blank" rel="noopener">
                 <span>漫画</span>
-            </div>
-            <div class="default-entry" @click="openNewPage('/live')">
+            </a>
+            <a class="default-entry" :href="$biliSiteHref('live', '/')" target="_blank" rel="noopener">
                 <span>直播</span>
-            </div>
-            <div class="default-entry" @click="noPage">
+            </a>
+            <a class="default-entry" :href="$biliSiteHref('game', '/platform')" target="_blank" rel="noopener">
                 <span>游戏中心</span>
-            </div>
-            <div class="default-entry" @click="noPage">
+            </a>
+            <a class="default-entry" :href="$biliSiteHref('show', '/platform/home.html')" target="_blank" rel="noopener">
                 <span>会员购</span>
-            </div>
-            <div class="default-entry" v-if="isSpaceHeader" @click="openNewPage('/manga')"><span>漫画</span></div>
-            <div class="default-entry" v-if="isSpaceHeader" @click="openNewPage('/match/home')"><span>赛事</span></div>
-            <div class="download-entry" @click="openNewPage('/download')" v-if="!isFixHeaderBar || isSpaceHeader">
+            </a>
+            <a class="default-entry" v-if="usesFullNavigation" :href="$biliSiteHref('manga', '/')" target="_blank" rel="noopener"><span>漫画</span></a>
+            <a class="default-entry" v-if="usesFullNavigation" :href="$biliSiteHref('www', '/match/home/')" target="_blank" rel="noopener"><span>赛事</span></a>
+            <a class="download-entry" :href="$biliSiteHref('app', '/')" target="_blank" rel="noopener" v-if="!isFixHeaderBar || usesFullNavigation">
                 <i class="iconfont icon-xiazai"></i>
                 <span>下载客户端</span>
-            </div>
+            </a>
         </div>
         <!-- 中间 -->
         <div class="center-search-container" :style="isShowSearchInput ? '' : 'display: none;'">
@@ -168,21 +168,21 @@
         <!-- 右边 -->
         <div class="right-entry">
             <!-- 未登录状态 -->
-            <div class="header-avatar-wrap" v-if="!this.$store.state.isLogin">
+            <div class="header-avatar-wrap" v-if="!this.$store.state.isLogin || !hasUserIdentity">
                 <div class="default-login" @click="openLoginDialog();">
                     登录
                 </div>
             </div>
             <!-- 登录后显示头像 -->
             <div v-else class="header-avatar-wrap" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
-                <a :href="`/space/${user.uid}`" target="_blank" class="header-avatar-wrap--container mini-avatar--small">
+                <a :href="$biliSiteHref('space', `/${user.uid}`)" target="_blank" class="header-avatar-wrap--container mini-avatar--small">
                     <picture class="v-img">
                         <img :src="user.avatar_url" :alt="`${user.nickname}的头像`" />
                     </picture>
                 </a>
                 <div class="v-popover to-bottom">
                     <div class="avatar-panel-popover" :class="isPopoverShow ? 'popShow' : 'popHide'" :style="{ display: popoverDisplay }">
-                        <a :href="`/space/${user.uid}`" target="_blank" class="nickname" :class="user.vip !== 0 ? 'vip-name' : ''">
+                        <a :href="$biliSiteHref('space', `/${user.uid}`)" target="_blank" class="nickname" :class="user.vip !== 0 ? 'vip-name' : ''">
                             <span>{{ user.nickname }}</span>
                         </a>
                         <div class="vip-level-tag">
@@ -198,27 +198,27 @@
                             <span class="coins-num">{{ user.coin }}</span>
                         </div>
                         <div class="counts">
-                            <a :href="`/space/${user.uid}/fans/follow`" target="_blank" class="counts-item">
+                            <a :href="$biliSiteHref('space', `/${user.uid}/fans/follow`)" target="_blank" class="counts-item">
                                 <div class="count-num">{{ handleNum(user.followsCount) }}</div>
                                 <div class="count-text">关注</div>
                             </a>
-                            <a :href="`/space/${user.uid}/fans/fans`" target="_blank" class="counts-item">
+                            <a :href="$biliSiteHref('space', `/${user.uid}/fans/fans`)" target="_blank" class="counts-item">
                                 <div class="count-num">{{ handleNum(user.fansCount) }}</div>
                                 <div class="count-text">粉丝</div>
                             </a>
-                            <a :href="`/space/${user.uid}/dynamic`" target="_blank" class="counts-item">
+                            <a :href="$biliSiteHref('space', `/${user.uid}/dynamic`)" target="_blank" class="counts-item">
                                 <div class="count-num">{{ handleNum(user.dynamicCount) }}</div>
                                 <div class="count-text">动态</div>
                             </a>
                         </div>
-                        <div class="single-item middle" @click="openNewPage('/account-center')">
+                <div class="single-item middle" @click="this.$biliSiteNavigate('account', '/account/home', '_blank')">
                             <div class="single-item-left">
                                 <el-icon size="16"><User /></el-icon>
                                 <span>个人中心</span>
                             </div>                            
                             <el-icon><ArrowRightBold /></el-icon>
                         </div>
-                        <div class="single-item middle" @click="openNewPage('/platform/upload-manager')">
+                <div class="single-item middle" @click="this.$biliSiteNavigate('member', '/platform/upload-manager/manuscript', '_blank')">
                             <div class="single-item-left">
                                 <el-icon size="16"><Document /></el-icon>
                                 <span>投稿管理</span>
@@ -250,7 +250,7 @@
                 <VPopover pop-style="padding-top: 17px;">
                     <template #reference>
                         <div class="red-num--dynamic" v-if="user.uid && msgUnread > 0">{{ msgUnread > 99 ? '99+' : msgUnread }}</div>
-                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/message') : openLoginDialog();">
+                <div class="right-entry--outside" @click="this.$store.state.isLogin ? this.$biliSiteNavigate('message', '/whisper', '_blank') : openLoginDialog();">
                             <i class="iconfont icon-xinfeng"></i>
                             <span>消息</span>
                         </div>
@@ -258,31 +258,31 @@
                     <template #content>
                         <div class="message-entry-popover" v-if="this.$store.state.isLogin">
                             <div class="message-inner-list">
-                                <div class="message-inner-list__item" @click="openNewPage('/message/reply')">
+                        <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/reply', '_blank')">
                                     回复我的
                                     <span class="notify-number" v-if="this.$store.state.msgUnread[0] > 0">
                                         {{ this.$store.state.msgUnread[0] <= 99 ? this.$store.state.msgUnread[0] : '99+' }}
                                     </span>
                                 </div>
-                                <div class="message-inner-list__item" @click="openNewPage('/message/at')">
+                        <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/at', '_blank')">
                                     @ 我的
                                     <span class="notify-number" v-if="this.$store.state.msgUnread[1] > 0">
                                         {{ this.$store.state.msgUnread[1] <= 99 ? this.$store.state.msgUnread[1] : '99+' }}
                                     </span>
                                 </div>
-                                <div class="message-inner-list__item" @click="openNewPage('/message/love')">
+                        <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/love', '_blank')">
                                     收到的赞
                                     <span class="notify-number" v-if="this.$store.state.msgUnread[2] > 0">
                                         {{ this.$store.state.msgUnread[2] <= 99 ? this.$store.state.msgUnread[2] : '99+' }}
                                     </span>
                                 </div>
-                                <div class="message-inner-list__item" @click="openNewPage('/message/system')">
+                        <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/system', '_blank')">
                                     系统消息
                                     <span class="notify-number" v-if="this.$store.state.msgUnread[3] > 0">
                                         {{ this.$store.state.msgUnread[3] <= 99 ? this.$store.state.msgUnread[3] : '99+' }}
                                     </span>
                                 </div>
-                                <div class="message-inner-list__item" @click="openNewPage('/message/whisper')">
+                        <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/whisper', '_blank')">
                                     我的消息
                                     <span class="notify-number" v-if="this.$store.state.msgUnread[4] > 0">
                                         {{ this.$store.state.msgUnread[4] <= 99 ? this.$store.state.msgUnread[4] : '99+' }}
@@ -340,7 +340,7 @@
             <div class="v-popover-wrap">
                 <VPopover :pop-style="this.$store.state.isLogin ? 'padding-top: 17px; margin-left: -50px;' : 'padding-top: 17px;'">
                     <template #reference>
-                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/history') : openLoginDialog();">
+                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/account/history') : openLoginDialog();">
                             <i class="iconfont icon-lishijilu"></i>
                             <span>历史</span>
                         </div>
@@ -358,7 +358,7 @@
             </div>
             <div 
                 class="right-entry-item"
-                @click="this.$store.state.isLogin ? openNewPage('/platform') : openLoginDialog();"
+            @click="this.$store.state.isLogin ? this.$biliSiteNavigate('member', '/platform/home', '_blank') : openLoginDialog();"
             >
                 <div class="right-entry--outside">
                     <i class="iconfont icon-dengpao"></i>
@@ -367,7 +367,7 @@
             </div>
             <div
                 class="right-entry-item right-entry-item--upload"
-                @click="this.$store.state.isLogin ? openNewPage('/platform/upload') : openLoginDialog();"
+            @click="this.$store.state.isLogin ? this.$biliSiteNavigate('member', '/platform/upload/video/frame', '_blank') : openLoginDialog();"
             >
                 <div class="upload-buttom">
                     <i class="iconfont icon-shangchuan"></i>
@@ -444,6 +444,14 @@ import { hasAuthSession } from "@/utils/auth.ts"
             }
         },
         props: {
+            lightBackground: {
+                type: Boolean,
+                default: false,
+            },
+            fullNavigation: {
+                type: Boolean,
+                default: false,
+            },
             isSpaceHeader: {
                 type: Boolean,
                 default: false,
@@ -466,6 +474,13 @@ import { hasAuthSession } from "@/utils/auth.ts"
         inject: {
         },
         computed: {
+            usesFullNavigation() {
+                return this.isSpaceHeader || this.fullNavigation;
+            },
+            hasUserIdentity() {
+                const uid = String(this.user?.uid ?? '');
+                return /^[1-9]\d*$/.test(uid);
+            },
             user() {
                 return this.$store.state.user;
             },
@@ -647,12 +662,13 @@ import { hasAuthSession } from "@/utils/auth.ts"
 
             // 打开新标签页
             openNewPage(route) {
-                window.open(this.$router.resolve(route).href, '_blank');
+                window.open(this.$biliSiteHref('www', route), '_blank', 'noopener,noreferrer');
             },
 
             openFavorites() {
                 const uid = this.$store?.state?.user?.uid;
-                this.openNewPage(uid ? `/space/${uid}/favlist` : '/space');
+                if (uid) this.$biliSiteNavigate('space', `/${uid}/favlist`, '_blank');
+                else this.openLoginDialog();
             },
 
             // 处理大于一万的数字
@@ -791,6 +807,12 @@ import { hasAuthSession } from "@/utils/auth.ts"
     font-size: 14px;
     cursor: pointer;
     margin-right: 20px;   /* 对齐 B 站 getComputedStyle：导航项右间距 20px */
+}
+
+.header-bar.light-background:not(.slide-down) .entry-title,
+.header-bar.light-background:not(.slide-down) .default-entry,
+.header-bar.light-background:not(.slide-down) .download-entry {
+    color: var(--text1);
 }
 
 /* 顶部导航字号阶梯（对齐 B 站 .trigger-text：≥2200px 放大到 16px） */
@@ -1420,11 +1442,13 @@ import { hasAuthSession } from "@/utils/auth.ts"
     line-height: 15px;
 }
 
-.slide-down .right-entry--outside .iconfont {
+.slide-down .right-entry--outside .iconfont,
+.header-bar.light-background:not(.slide-down) .right-entry--outside .iconfont {
     color: var(--text1);
 }
 
-.slide-down .right-entry--outside {
+.slide-down .right-entry--outside,
+.header-bar.light-background:not(.slide-down) .right-entry--outside {
     color: var(--text2);
 }
 

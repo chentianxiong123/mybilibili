@@ -149,6 +149,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, computed, onMounted, Directive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { creatorApi } from '@/api/creator'
@@ -336,8 +337,8 @@ const formatTime = (t: string) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-const goSpace = (uid?: number) => { if (uid) window.open(`/space/${uid}`, '_blank') }
-const goManuscript = (id: number) => { if (id) window.open(`/video/${id}`, '_blank') }
+const goSpace = (uid?: number) => { if (uid) $biliSiteNavigate('space', `/${uid}`, '_blank') }
+const goManuscript = (id: number) => { if (id) $biliSiteNavigate('www', `/video/${id}`, '_blank') }
 
 onMounted(() => { loadData() })
 </script>

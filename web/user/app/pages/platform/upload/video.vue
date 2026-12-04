@@ -606,7 +606,7 @@ export default {
                 return;
             }
             if (type === 'article') {
-                this.$router.push('/platform/upload/text');
+                this.$router.push('/platform/upload/text/new-article');
             } else if (type === 'dynamic') {
                 this.$router.push('/platform/upload/dynamic');
             }
@@ -649,7 +649,7 @@ export default {
             if (!this.$store.state.isLogin) {
                 ElMessage.error('请登录后查看');
                 this.$store.dispatch("logout");
-                this.$router.push("/");
+                this.$biliSiteNavigate('www', '/');
                 return;
             }
             const files = Array.from(event.target.files || []);
@@ -786,7 +786,7 @@ export default {
             if (!this.$store.state.isLogin) {
                 ElMessage.error('请登录后查看');
                 this.$store.dispatch("logout");
-                this.$router.push("/");
+                this.$biliSiteNavigate('www', '/');
                 return;
             }
             const files = Array.from(event.dataTransfer.files || []);
@@ -1422,6 +1422,10 @@ export default {
         },
     }
 }
+</script>
+
+<script setup lang="ts">
+definePageMeta({ path: '/platform/upload/video/frame' })
 </script>
 
 <style scoped>

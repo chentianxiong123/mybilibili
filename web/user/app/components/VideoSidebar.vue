@@ -13,6 +13,7 @@ const props = defineProps<{
   isDanmuListCollapsed: boolean
   isVideoPartsCollapsed: boolean
 }>()
+const { $biliSiteHref } = useNuxtApp()
 
 const emit = defineEmits(['toggleDanmuList', 'toggleVideoParts', 'jumpToDanmuTime', 'switchVideoPart', 'goToVideo', 'goToAuthor'])
 
@@ -96,7 +97,7 @@ const danmuScrollRef = ref<HTMLElement | null>(null)
       <div v-else>
         <div v-for="video in relatedVideos" :key="video.id" class="related-video-item">
           <div class="video-cover">
-            <a :href="video.manuscriptId ? '/manuscript/' + video.manuscriptId : '/manuscript/' + video.id" class="video-cover-link">
+            <a :href="$biliSiteHref('www', '/video/' + (video.manuscriptId || video.id))" class="video-cover-link">
               <img loading="lazy" decoding="async" :src="video.cover || '/assets/placeholder-cover.svg'" alt="视频封面">
             </a>
             <span class="video-duration">{{ video.duration }}</span>

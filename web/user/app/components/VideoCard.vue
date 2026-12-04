@@ -25,10 +25,11 @@ const props = withDefaults(defineProps<{
 }>(), {
   showVideoCount: false
 })
+const { $biliSiteHref } = useNuxtApp()
 
 const manuscriptHref = (v: CardVideo) => {
   const id = v.manuscriptId ?? v.id
-  return id ? `/manuscript/${id}` : '#'
+  return id ? $biliSiteHref('www', '/video/' + id) : '#'
 }
 
 const viewText = (v: number | string | undefined) => {
@@ -84,7 +85,7 @@ const commentText = (v: number | string | undefined) => {
     <div class="video-meta">
       <a
         v-if="props.video.uploader?.id"
-        :href="`/user/${props.video.uploader.id}`"
+        :href="$biliSiteHref('space', `/${props.video.uploader.id}`)"
         class="video-author"
       >{{ props.video.uploader?.name || '未知UP主' }}</a>
       <span v-else class="video-author">{{ props.video.uploader?.name || '未知UP主' }}</span>

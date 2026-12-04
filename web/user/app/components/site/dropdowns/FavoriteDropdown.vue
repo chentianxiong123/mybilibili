@@ -122,14 +122,14 @@ export default {
     },
     handleViewAll() {
       const uid = this.$store?.state?.user?.uid
-      window.location.href = uid ? `/space/${uid}/favlist` : '/space'
+      if (uid) this.$biliSiteNavigate('space', '/' + uid + '/favlist')
     },
     handleVideoClick(video: any) {
-      window.location.href = `/video/${video.id}`
+      this.$biliSiteNavigate('www', '/video/' + video.id)
     },
     handlePlayAll() {
       if (this.favoriteVideos.length > 0) {
-        window.location.href = `/video/${this.favoriteVideos[0].id}`
+        this.$biliSiteNavigate('www', '/video/' + this.favoriteVideos[0].id)
       }
     }
   }

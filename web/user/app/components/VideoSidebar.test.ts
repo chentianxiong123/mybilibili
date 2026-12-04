@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import VideoSidebar from './VideoSidebar.vue'
 
+vi.stubGlobal('useNuxtApp', () => ({ $biliSiteHref: (_family: string, path: string) => path }))
+
 vi.mock('element-plus', () => ({
   ElSkeleton: { template: '<div class="el-skeleton-stub" />' },
 }))
@@ -179,13 +181,13 @@ describe('VideoSidebar', () => {
   it('relatedVideo 有 manuscriptId 拼链接', () => {
     const relatedVideos = [{ id: 1, manuscriptId: 99, title: 'A', author: 'x' }]
     const w = makeWrapper({ relatedVideos })
-    expect(w.find('.video-cover-link').attributes('href')).toBe('/manuscript/99')
+    expect(w.find('.video-cover-link').attributes('href')).toBe('/video/99')
   })
 
   it('relatedVideo 无 manuscriptId 用 id 拼链接', () => {
     const relatedVideos = [{ id: 11, title: 'A', author: 'x' }]
     const w = makeWrapper({ relatedVideos })
-    expect(w.find('.video-cover-link').attributes('href')).toBe('/manuscript/11')
+    expect(w.find('.video-cover-link').attributes('href')).toBe('/video/11')
   })
 
   it('isDanmuListCollapsed=true 给 items 加 is-hidden', () => {

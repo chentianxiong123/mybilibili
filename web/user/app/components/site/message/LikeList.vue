@@ -11,13 +11,13 @@
                 <MessageDivider v-if="idx === dividerIndex" />
                 <div class="love-item" :class="{ unread: !item.isRead }">
                     <div class="love-item__left">
-                        <a class="love-item__avatar" :href="`/space/${item.senderId}`" target="_blank"
+                        <a class="love-item__avatar" :href="$biliSiteHref('space', `/${item.senderId}`)" target="_blank"
                             :style="`background-image: url('${item.userAvatar || defaultAvatar}');`"></a>
                     </div>
                     <div class="love-item__right">
                         <div class="love-item__info">
                             <div class="love-item__title">
-                                <a class="love-item__uname" :href="`/space/${item.senderId}`" target="_blank">
+                                <a class="love-item__uname" :href="$biliSiteHref('space', `/${item.senderId}`)" target="_blank">
                                     {{ item.username || item.usernames || '用户' }}
                                 </a>
                                 <div class="love-item__action">{{ item.actionText || '赞了我' }}</div>
@@ -34,7 +34,7 @@
                             <div class="love-item__time">{{ formatTime(item.createdAt) }}</div>
                         </div>
                         <a class="love-item__cover" v-if="item.videoCover && !isCommentLike(item)"
-                            :href="`/video/${item.manuscriptId}`" target="_blank"
+                            :href="$biliSiteHref('www', `/video/${item.manuscriptId}`)" target="_blank"
                             :style="`background-image: url('${item.videoCover}');`"></a>
                         <a class="love-item__cover" v-else-if="item.articleCover && !isCommentLike(item)"
                             :href="`/read/cv${item.articleId}`" target="_blank"

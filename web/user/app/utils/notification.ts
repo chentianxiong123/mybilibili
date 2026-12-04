@@ -1,3 +1,12 @@
+import { biliSiteHref, biliSiteFamilies } from './biliSiteRoutes'
+
+const liveRoomUrl = (roomId: string | number) => {
+  const hostname = window.location.hostname
+  const familyPrefix = new RegExp('^(?:' + biliSiteFamilies.join('|') + ')\\.', 'i')
+  const rootDomain = hostname.replace(familyPrefix, '') || hostname
+  return biliSiteHref('live', `/${encodeURIComponent(String(roomId))}`, rootDomain, window.location.protocol, window.location.port)
+}
+
 /**
  * 浏览器 Web Notification 工具
  * 用于后台运行时的新消息提醒
@@ -49,7 +58,7 @@ export const notifyStreamLive = (roomName, streamerName) => {
   return showNotification(`${streamerName} 开播了！`, {
     body: `${roomName} 正在进行直播，点击进入`,
     tag: 'stream-live',
-    data: { url: `/live/${roomName}` }
+    data: { url: liveRoomUrl(roomName) }
   })
 }
 
@@ -60,6 +69,6 @@ export const notifyMention = (fromUser, roomName, text) => {
   return showNotification(`${fromUser} 在直播间提及你`, {
     body: text.length > 60 ? text.slice(0, 60) + '...' : text,
     tag: 'mention',
-    data: { url: `/live/${roomName}` }
+    data: { url: liveRoomUrl(roomName) }
   })
 }

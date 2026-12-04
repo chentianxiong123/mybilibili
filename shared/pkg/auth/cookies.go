@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -50,6 +51,41 @@ func CookieSecure() bool {
 	return v == "true" || v == "1" || v == "yes"
 }
 
+// CookieDomain returns the configured parent domain for user session cookies.
+// Leave COOKIE_DOMAIN empty on localhost/IP-based development, where browsers
+// do not accept a parent-domain cookie. Admin credentials remain host-only.
+func CookieDomain() string {
+	domain := strings.Trim(strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")), ".")
+	if domain == "" || strings.EqualFold(domain, "localhost") || net.ParseIP(domain) != nil {
+		return ""
+	}
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 {
+		return ""
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 {
+			return ""
+		}
+		for _, char := range label {
+			if !(char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' || char == '-') {
+				return ""
+			}
+		}
+		if label[0] == '-' || label[len(label)-1] == '-' {
+			return ""
+		}
+	}
+	return strings.ToLower(domain)
+}
+
+func cookieDomainForName(name string) string {
+	if strings.HasPrefix(name, "admin_") || name == AdminRefreshTokenCookie {
+		return ""
+	}
+	return CookieDomain()
+}
+
 // SetAccessCookie 写 HttpOnly 访问令牌 cookie。
 func SetAccessCookie(w http.ResponseWriter, name, token string) {
 	setCookie(w, name, token, int(accessTokenMaxAge/time.Second), true)
@@ -75,6 +111,7 @@ func ClearCookie(w http.ResponseWriter, name string) {
 		HttpOnly: true,
 		Secure:   CookieSecure(),
 		SameSite: http.SameSiteLaxMode,
+		Domain:   cookieDomainForName(name),
 		Expires:  time.Unix(0, 0),
 	})
 }
@@ -88,6 +125,7 @@ func setCookie(w http.ResponseWriter, name, value string, maxAge int, httpOnly b
 		HttpOnly: httpOnly,
 		Secure:   CookieSecure(),
 		SameSite: http.SameSiteLaxMode,
+		Domain:   cookieDomainForName(name),
 	})
 }
 

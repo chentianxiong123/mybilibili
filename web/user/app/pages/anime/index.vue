@@ -1,10 +1,7 @@
-<template>
-  <div class="board-placeholder">
-    <h1>{{ name }}</h1>
-    <p>路由对齐：{{ path }}（B 站路由名），页面内容待建设。</p>
-  </div>
-</template>
 <script setup lang="ts">
-const name = 'anime'
-const path = '/anime'
+import AnimeHomeView from '@/views/web/AnimeHomeView.vue'
 </script>
+
+<template>
+  <AnimeHomeView />
+</template>

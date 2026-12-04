@@ -2,12 +2,12 @@
     <div class="user-card">
         <div class="user-card-bg" :style="`background-image: url('${user.bg_url}')`"></div>
         <div class="user-info-wrapper">
-            <a :href="`/space/${user.uid}`" target="_blank" class="user-info-left">
+            <a :href="$biliSiteHref('space', `/${user.uid}`)" target="_blank" class="user-info-left">
                 <VAvatar :img="user.avatar_url" :size="48"></VAvatar>
             </a>
             <div class="info">
                 <div class="user">
-                    <a :href="`/space/${user.uid}`" target="_blank"
+                    <a :href="$biliSiteHref('space', `/${user.uid}`)" target="_blank"
                         class="name" :class="user.vip !== 0 ? 'vip-name' : ''"
                     >{{ user.nickname }}</a>
                     <div class="gender female" v-if="user.gender === 0"><el-icon size="12"><Female /></el-icon></div>
@@ -18,11 +18,11 @@
                     </span>
                 </div>
                 <p class="social">
-                    <a :href="`/space/${user.uid}/fans/follow`" target="_blank">
+                    <a :href="$biliSiteHref('space', `/${user.uid}/fans/follow`)" target="_blank">
                         <span class="num">{{ handleNum(user.followsCount) }}</span>
                         <span class="text">关注</span>
                     </a>
-                    <a :href="`/space/${user.uid}/fans/fans`" target="_blank">
+                    <a :href="$biliSiteHref('space', `/${user.uid}/fans/fans`)" target="_blank">
                         <span class="num">{{ handleNum(user.fansCount) }}</span>
                         <span class="text">粉丝</span>
                     </a>
@@ -94,13 +94,9 @@ export default {
                 });
                 return;
             }
-            this.openNewPage(`/message/whisper/${this.user.uid}`);
+            this.$biliSiteNavigate('message', `/whisper/${this.user.uid}`, '_blank');
         },
 
-        // 打开新标签页
-        openNewPage(route) {
-            window.open(this.$router.resolve(route).href, '_blank');
-        },
     }
 }
 </script>

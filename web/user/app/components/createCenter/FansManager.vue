@@ -95,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, computed, watch, onMounted, Directive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -245,12 +246,12 @@ const removeFan = async (fan: any) => {
 // 跳转私信
 const goWhisper = (uid: number) => {
   openOptionId.value = null
-  router.push(`/message/whisper?uid=${uid}`)
+  $biliSiteNavigate('message', `/whisper?uid=${uid}`)
 }
 
 // 跳转空间
 const goSpace = (uid: number) => {
-  router.push(`/space/${uid}`)
+  $biliSiteNavigate('space', `/${uid}`)
 }
 
 // 初始化

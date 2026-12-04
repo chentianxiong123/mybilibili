@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { getCurrentUserId, hasAuthSession } from "@/utils/auth.ts"
 import { useAuth } from '@/composables/useAuth'
 import { safeStorage } from '@/utils/safeStorage'
@@ -71,7 +72,7 @@ const profileTabs = computed(() => {
 // 跳转到我的头像页面
 const goToAvatar = () => {
   if (isOwnSpace.value) {
-    router.push('/account-center/avatar')
+  window.location.assign(useNuxtApp().$biliSiteHref('account', '/account/avatar'))
   }
 }
 
@@ -225,7 +226,7 @@ const handleSendMessage = () => {
   }
 
   // 跳转到消息页面，带上对方用户ID
-  router.push(`/message/whisper?userId=${userId.value}`)
+  $biliSiteNavigate('message', `/whisper?userId=${userId.value}`)
 }
 
 // 加载状态
@@ -444,9 +445,9 @@ const loadFollowersList = async () => {
 const handleSidebarClick = (type) => {
   followList.value.activeSidebar = type
   if (type === 'following') {
-    router.push(`/space/${userId.value}/fans/follow`)
+    $biliSiteNavigate('space', `/${userId.value}/fans/follow`)
   } else {
-    router.push(`/space/${userId.value}/fans/fans`)
+    $biliSiteNavigate('space', `/${userId.value}/fans/fans`)
   }
 }
 
@@ -491,7 +492,7 @@ const handleVideoSearch = async () => {
   videoSearch.value.loading = true
   try {
     if (activeTab.value !== '搜索') {
-      router.push(`/space/${userId.value}/video`)
+      $biliSiteNavigate('space', `/${userId.value}/video`)
     }
   } finally {
     videoSearch.value.loading = false
@@ -579,11 +580,11 @@ onMounted(() => {
 
         <!-- 右侧统计数据 -->
         <div class="stats-container">
-          <div class="stat-item stat-entry-button" @click="router.push(`/space/${userId}/fans/follow`)" v-if="userId">
+          <div class="stat-item stat-entry-button" @click="$biliSiteNavigate('space', `/${userId}/fans/follow`)" v-if="userId">
             <div class="stat-label">关注</div>
             <div class="stat-value">{{ userInfo.stats.following }}</div>
           </div>
-          <div class="stat-item stat-entry-button" @click="router.push(`/space/${userId}/fans/fans`)" v-if="userId">
+          <div class="stat-item stat-entry-button" @click="$biliSiteNavigate('space', `/${userId}/fans/fans`)" v-if="userId">
             <div class="stat-label">粉丝</div>
             <div class="stat-value">{{ userInfo.stats.followers }}</div>
           </div>

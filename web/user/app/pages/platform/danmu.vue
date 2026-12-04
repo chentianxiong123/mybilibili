@@ -149,6 +149,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { creatorApi } from '@/api/creator'
@@ -273,7 +274,7 @@ const formatTime = (t: string) => {
 
 const goVideo = (vid: number) => {
   if (!vid) return
-  window.open(`/video/${vid}`, '_blank')
+  $biliSiteNavigate('www', `/video/${vid}`, '_blank')
 }
 
 onMounted(() => {

@@ -104,11 +104,11 @@ const formatTime = (ts) => {
 
 const goUpload = () => {
   trackClick('upload_entry', { source: 'drafts_box' })
-  router.push('/platform/upload')
+  router.push('/platform/upload/video/frame')
 }
 
 const continueEdit = (row) => {
-  router.push(`/platform/upload/video?draftId=${row.id}`)
+  router.push(`/platform/upload/video/frame?draftId=${row.id}`)
 }
 
 const removeDraft = (row) => {

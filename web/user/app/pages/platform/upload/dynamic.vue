@@ -53,9 +53,9 @@ const publishPanelRef = ref<InstanceType<typeof DynamicPublishPanel> | null>(nul
 
 const switchUploadType = (type?: string) => {
   if (type === 'video') {
-    router.push('/platform/upload/video')
+    router.push('/platform/upload/video/frame')
   } else if (type === 'article') {
-    router.push('/platform/upload/text')
+    router.push('/platform/upload/text/new-article')
   }
 }
 

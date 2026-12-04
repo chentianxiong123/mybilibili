@@ -259,6 +259,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -522,18 +523,18 @@ const handleDeleteDanmaku = async (danmakuId: number) => {
 
 const openManuscript = (manuscriptId?: number) => {
   if (!manuscriptId) return
-  window.open(`/manuscript/${manuscriptId}`, '_blank')
+  $biliSiteNavigate('www', `/video/${manuscriptId}`, '_blank')
 }
 
 const openVideo = (videoId?: number, time?: number) => {
   if (!videoId) return
   const t = time ? `?t=${Math.floor(time)}` : ''
-  window.open(`/video/${videoId}${t}`, '_blank')
+  $biliSiteNavigate('www', `/video/${videoId}${t}`, '_blank')
 }
 
 const openSpace = (userId?: number) => {
   if (!userId) return
-  router.push(`/space/${userId}`)
+  $biliSiteNavigate('space', `/${userId}`)
 }
 
 const goInteract = () => {

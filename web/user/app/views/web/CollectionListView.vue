@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { useAuth } from '@/composables/useAuth'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -123,7 +124,7 @@ const goToCollectionDetail = (collectionId) => {
 const playAll = (collection) => {
   const first = collection.videos && collection.videos[0]
   if (first && first.id) {
-    router.push(`/manuscript/${first.id}`)
+    $biliSiteNavigate('www', `/video/${first.id}`)
   } else {
     router.push(`/medialist/${collection.id}`)
   }
@@ -276,7 +277,7 @@ onMounted(() => {
             v-for="video in group.videos"
             :key="video.id"
             class="video-list__item"
-            @click="router.push(`/manuscript/${video.id}`)"
+            @click="$biliSiteNavigate('www', `/video/${video.id}`)"
           >
             <div class="bili-video-card">
               <div class="bili-video-card__wrap">

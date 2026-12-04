@@ -12,6 +12,7 @@ const props = defineProps<{
   videoInfo: any
   interactionStatus: any
 }>()
+const { $biliSiteHref } = useNuxtApp()
 
 const emit = defineEmits<{
   (e: 'update:interactionStatus', value: any): void
@@ -184,7 +185,7 @@ const confirmFavorite = async () => {
 }
 
 const handleShare = async () => {
-  const shareUrl = `${window.location.origin}/manuscript/${props.manuscriptId}`
+  const shareUrl = $biliSiteHref('www', `/video/${props.manuscriptId}`)
   navigator.clipboard.writeText(shareUrl)
   try {
     const response = await interactionApi.shareManuscript(props.manuscriptId)

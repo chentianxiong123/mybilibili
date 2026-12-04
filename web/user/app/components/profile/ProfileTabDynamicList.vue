@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -169,7 +170,7 @@ const formatNumber = (num) => {
 
 // 打开视频
 const openVideo = (videoId) => {
-  if (videoId) router.push(`/manuscript/${videoId}`)
+  if (videoId) $biliSiteNavigate('www', `/video/${videoId}`)
 }
 
 // 打开图片预览（点击放大）
@@ -272,7 +273,7 @@ watch(() => props.userId, () => {
           </div>
 
           <!-- 头部（B站：88px 头像槽绝对定位 + header 名称/时间 + more 右上） -->
-          <div class="bili-dyn-item__avatar" @click="router.push(`/space/${dynamic.user?.id}`)">
+          <div class="bili-dyn-item__avatar" @click="$biliSiteNavigate('space', `/${dynamic.user?.id}`)">
             <img loading="lazy" decoding="async" :src="dynamic.user?.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'" :alt="dynamic.user?.name" class="user-avatar">
           </div>
           <div class="bili-dyn-item__header">

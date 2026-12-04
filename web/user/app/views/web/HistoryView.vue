@@ -316,7 +316,7 @@ const handleVideoClick = async (item) => {
     }
 
     router.push({
-      path: `/manuscript/${manuscriptId}`,
+      path: `/video/${manuscriptId}`,
       query: {
         p: String(targetP),
         ...(targetT > 0 ? { t: String(targetT) } : {})

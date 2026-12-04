@@ -56,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { safeStorage } from '@/utils/safeStorage'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -457,18 +458,18 @@ const handleRemoveVideoFromCollection = async (manuscript) => {
 }
 
 const playManuscript = (manuscript) => {
-  router.push(`/manuscript/${manuscript.id}`)
+  $biliSiteNavigate('www', `/video/${manuscript.id}`)
 }
 
 const playCollectionAll = () => {
   if (collectionDetail.value.manuscripts.length > 0) {
-    router.push(`/manuscript/${collectionDetail.value.manuscripts[0].id}`)
+    $biliSiteNavigate('www', `/video/${collectionDetail.value.manuscripts[0].id}`)
   }
 }
 
 const playCollectionAllFromList = (collection) => {
   if (collection.videos && collection.videos.length > 0) {
-    router.push(`/manuscript/${collection.videos[0].id}`)
+    $biliSiteNavigate('www', `/video/${collection.videos[0].id}`)
   }
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { getSessionUser, hasAuthSession } from '@/utils/auth.ts'
 import { safeStorage } from '@/utils/safeStorage'
 import { ref, onMounted, computed } from 'vue'
@@ -253,27 +254,27 @@ const toggleComment = (item) => {
 }
 
 const goToUserProfile = (userId) => {
-  router.push(`/space/${userId}`)
+  $biliSiteNavigate('space', `/${userId}`)
 }
 
 const goToUserFollowing = (userId) => {
-  router.push(`/space/${userId}/fans/follow`)
+  $biliSiteNavigate('space', `/${userId}/fans/follow`)
 }
 
 const goToUserFollowers = (userId) => {
-  router.push(`/space/${userId}/fans/fans`)
+  $biliSiteNavigate('space', `/${userId}/fans/fans`)
 }
 
 const goToUserDynamic = (userId) => {
-  router.push(`/space/${userId}/dynamic`)
+  $biliSiteNavigate('space', `/${userId}/dynamic`)
 }
 
 const goToVideo = (videoId) => {
-  router.push(`/manuscript/${videoId}`)
+  $biliSiteNavigate('www', `/video/${videoId}`)
 }
 
 const goToManuscript = (manuscriptId) => {
-  router.push(`/manuscript/${manuscriptId}`)
+  $biliSiteNavigate('www', `/video/${manuscriptId}`)
 }
 
 const goToSearch = (keyword) => {

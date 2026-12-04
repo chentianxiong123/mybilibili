@@ -8,7 +8,7 @@
             <template v-if="!loading">
                 <div class="dynamic-list" v-if="list.length > 0">
 <div class="dynamic-item" v-for="item in list" :key="item.id"
-                    @click="$router.push(`/dynamic/${item.id}`)">
+                    @click="$biliSiteNavigate('www', `/dynamic/${item.id}`)">
                         <div class="dynamic-header">
                             <img class="avatar" :src="item.user?.avatar || defaultAvatar" alt="">
                             <div class="info">
@@ -34,7 +34,7 @@
                                 <i class="iconfont" :class="item.liked ? 'icon-dianzan' : 'icon-dianzan'"></i>
                                 {{ item.likeCount || 0 }}
                             </span>
-                            <span class="footer-action" @click.stop="$router.push(`/dynamic/${item.id}`)">
+                            <span class="footer-action" @click.stop="$biliSiteNavigate('www', `/dynamic/${item.id}`)">
                                 <i class="iconfont icon-pinglun"></i> {{ item.commentCount || 0 }}
                             </span>
                             <span class="footer-action"><i class="iconfont icon-zhuanfa"></i> {{ item.shareCount || 0 }}</span>

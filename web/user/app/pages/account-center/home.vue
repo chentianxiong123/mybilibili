@@ -3,7 +3,7 @@
         <div class="index-info">
             <div class="home-head">
                 <img :src="user.avatar_url" alt="">
-                <a :href="`/space/${user.uid}`" target="_blank" class="gotoSpace">个人空间</a>
+                <a v-if="userSpaceHref" :href="userSpaceHref" target="_blank" class="gotoSpace">个人空间</a>
             </div>
             <div class="home-right">
                 <div class="home-top-msg">
@@ -30,8 +30,8 @@
                             <span class="num-icon">/</span>
                             <span class="max-num">28800</span>
                         </span>
-                        <span class="home-to-update" @click="$router.push('/account-center/info')">修改资料</span>
-                        <a :href="`/space/${user.uid}`" target="_blank" class="home-to-space">
+                        <span class="home-to-update" @click="$router.push('/account/info')">修改资料</span>
+                        <a v-if="userSpaceHref" :href="userSpaceHref" target="_blank" class="home-to-space">
                             个人空间
                             <i class="iconfont icon-youjiantou"></i>
                         </a>
@@ -54,6 +54,10 @@ export default {
     computed: {
         user() {
             return this.$store.state.user;
+        },
+        userSpaceHref() {
+            const uid = String(this.user?.uid ?? '');
+            return /^[1-9]\d*$/.test(uid) ? this.$biliSiteHref('space', '/' + uid) : '';
         }
     },
     methods: {

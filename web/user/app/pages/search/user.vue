@@ -4,12 +4,12 @@
             <div class="container">
                 <div class="user-card" v-for="(item, index) in userList" :key="index">
                     <div class="user-info-card flex_start">
-                        <a :href="`/space/${item.uid}`" target="_blank" class="user-info-left">
+                        <a :href="$biliSiteHref('space', `/${item.uid}`)" target="_blank" class="user-info-left">
                             <VAvatar :img="item.avatar_url" :size="86" :auth="item.auth"></VAvatar>
                         </a>
                         <div class="user-content">
                             <h2 class="card-title">
-                                <a :href="`/space/${item.uid}`" target="_blank" class="user-name" :title="item.nickname">
+                                <a :href="$biliSiteHref('space', `/${item.uid}`)" target="_blank" class="user-name" :title="item.nickname">
                                     {{ item.nickname }}
                                 </a>
                                 <VLevel class="level" :level="handleLevel(item.exp)" :size="16"></VLevel>

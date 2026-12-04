@@ -20,13 +20,13 @@
                     <div class="interaction-item__right">
                         <div class="interaction-item__content">
                             <a class="interaction-item__cover" v-if="item.articleCover || item.videoCover"
-                                :href="item.articleId ? `/read/cv${item.articleId}` : `/video/${item.manuscriptId}`"
+                                :href="item.articleId ? `/read/cv${item.articleId}` : $biliSiteHref('www', `/video/${item.manuscriptId}`)"
                                 target="_blank" @click.stop>
                                 <div class="b-img"
                                     :style="`background-image: url('${item.articleCover || item.videoCover}');`"></div>
                             </a>
                             <div class="interaction-item__title">
-                                <a class="interaction-item__uname" :href="`/space/${item.senderId}`" target="_blank"
+                                <a class="interaction-item__uname" :href="$biliSiteHref('space', `/${item.senderId}`)" target="_blank"
                                     @click.stop>{{ item.username || '用户' }}</a>
                                 <span class="interaction-item__action">{{ item.actionText || '在评论中@了我' }}</span>
                             </div>
@@ -99,7 +99,7 @@ export default {
             if (item.articleId) {
                 window.open(`/read/cv${item.articleId}`, '_blank');
             } else if (item.manuscriptId) {
-                window.open(`/video/${item.manuscriptId}`, '_blank');
+                this.$biliSiteNavigate('www', `/video/${item.manuscriptId}`, '_blank');
             }
         },
         async removeItem(item: any) {

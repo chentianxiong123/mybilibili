@@ -40,6 +40,13 @@ function readCookie(name: string): string {
 function removeClientCookie(name: string) {
   if (typeof document === 'undefined') return
   document.cookie = `${name}=; Path=/; Max-Age=0`
+  // User cookies are scoped to the shared service root (e.g. bili.localhost).
+  // Expire that parent-domain variant too; host-only deletion alone leaves it alive.
+  const labels = window.location.hostname.split('.')
+  const parentDomain = labels.length > 2 ? labels.slice(1).join('.') : ''
+  if (parentDomain.includes('.')) {
+    document.cookie = `${name}=; Domain=${parentDomain}; Path=/; Max-Age=0`
+  }
 }
 
 // 登录接口的 data 里会同时带 token / refresh_token（为兼容旧客户端）。

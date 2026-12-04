@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
@@ -31,7 +32,7 @@ const handleSubmissionsSortChange = (option) => {
 // 播放投稿视频
 const playAllSubmissions = () => {
   if (props.submissions.videos.length > 0) {
-    router.push(`/manuscript/${props.submissions.videos[0].id}`)
+    $biliSiteNavigate('www', `/video/${props.submissions.videos[0].id}`)
   } else {
     ElMessage.info('暂无投稿视频')
   }
@@ -106,7 +107,7 @@ const playAllSubmissions = () => {
           <div v-else>
             <!-- 宫格视图 -->
             <div v-if="submissions.viewType === 'grid'" class="videos-grid">
-              <div v-for="video in submissions.videos" :key="video.id" class="video-item" @click="router.push(`/manuscript/${video.id}`)">
+              <div v-for="video in submissions.videos" :key="video.id" class="video-item" @click="$biliSiteNavigate('www', `/video/${video.id}`)">
                 <div class="video-cover">
                   <img loading="lazy" decoding="async" :src="video.coverUrl" :alt="video.title" class="video-cover-img">
                   <div class="video-duration">{{ video.duration }}</div>
@@ -121,7 +122,7 @@ const playAllSubmissions = () => {
 
             <!-- 列表视图 -->
             <div v-else-if="submissions.viewType === 'list'" class="videos-list">
-              <div v-for="video in submissions.videos" :key="video.id" class="video-list-item" @click="router.push(`/manuscript/${video.id}`)">
+              <div v-for="video in submissions.videos" :key="video.id" class="video-list-item" @click="$biliSiteNavigate('www', `/video/${video.id}`)">
                 <div class="video-list-cover">
                   <img loading="lazy" decoding="async" :src="video.coverUrl" :alt="video.title" class="video-cover-img">
                   <div class="video-duration">{{ video.duration }}</div>

@@ -1,7 +1,7 @@
 <template>
     <div class="index">
         <div class="large-header">
-            <HeaderBar :isFixHeaderBar="isFixHeaderBar"></HeaderBar>
+            <HeaderBar :isFixHeaderBar="isFixHeaderBar" :light-background="true"></HeaderBar>
             <header :style="topBg ? { backgroundImage: `url('${topBg}')` } : {}">
                 <div class="header-banner__inner">
                     <div class="logo-box">
@@ -17,64 +17,61 @@
             <div class="header-channel-fixed-container" :class="isChannelDown ? 'header-channel-fixed-down' : ''"
                 @mouseenter="isChannelDown = true;" @mouseleave="isChannelDown = false;">
                 <div class="header-channel-fixed-left">
-                    <div class="left-fixed-channel">
+                    <a href="/dynamic" class="left-fixed-channel">
                         <i class="iconfont icon-fengche"></i>
                         <span>动态</span>
-                    </div>
-                    <div class="left-fixed-channel">
+                    </a>
+                    <a href="/v/popular/all" class="left-fixed-channel">
                         <i class="iconfont icon-huo"></i>
                         <span>热门</span>
-                    </div>
+                    </a>
                 </div>
                 <div class="header-channel-fixed-center"></div>
                 <div class="header-channel-fixed-right">
                     <div class="header-channel-fixed-right-left">
                         <div class="left-top">
-                            <a :href="`/v/anime`" target="_blank" class="header-channel-fixed-right-item">番剧</a>
+                            <a href="/anime" target="_blank" class="header-channel-fixed-right-item">番剧</a>
                             <a :href="`/movie`" target="_blank" class="header-channel-fixed-right-item">电影</a>
-                            <a :href="`/v/guochuang`" target="_blank" class="header-channel-fixed-right-item">国创</a>
-                            <a :href="`/tv`" target="_blank" class="header-channel-fixed-right-item">电视剧</a>
-                            <a :href="`/variety`" target="_blank" class="header-channel-fixed-right-item">综艺</a>
-                            <a :href="`/documentary`" target="_blank" class="header-channel-fixed-right-item">纪录片</a>
-                            <a :href="`/v/${item.mcId}`" target="_blank" class="header-channel-fixed-right-item"
+                            <a href="/guochuang" target="_blank" class="header-channel-fixed-right-item">国创</a>
+                            <a href="/tv" target="_blank" class="header-channel-fixed-right-item">电视剧</a>
+                            <a href="/variety" target="_blank" class="header-channel-fixed-right-item">综艺</a>
+                            <a href="/documentary" target="_blank" class="header-channel-fixed-right-item">纪录片</a>
+                            <a :href="categoryPath(item.mcId)" target="_blank" class="header-channel-fixed-right-item"
                                 v-for="(item, index) in channels.slice(2)" :key="index">
                                 {{ item.mcName }}
                             </a>
-                            <!-- 这里的url要在VLOG标签做出来后重新修改，目前先暂定到生活日常区 -->
-                            <a :href="`/v/life/daily`" target="_blank" class="header-channel-fixed-right-item">VLOG</a>
-                            <a :href="`/v/life/funny`" target="_blank" class="header-channel-fixed-right-item">搞笑</a>
-                            <a :href="`/v/game/stand_alone`" target="_blank"
+                            <a href="/c/vlog" target="_blank" class="header-channel-fixed-right-item">VLOG</a>
+                            <a href="/v/138" target="_blank" class="header-channel-fixed-right-item">搞笑</a>
+                            <a href="/v/17" target="_blank"
                                 class="header-channel-fixed-right-item">单机游戏</a>
-                            <a :href="`/love`" target="_blank" class="header-channel-fixed-right-item">公益</a>
-                            <a :href="`/mooc`" target="_blank" class="header-channel-fixed-right-item">公开课</a>
+                            <a href="https://love.bilibili.com/" rel="noopener" target="_blank" class="header-channel-fixed-right-item">公益</a>
                         </div>
                     </div>
                     <div class="header-channel-fixed-right-right">
                         <a :href="`/read/home`" target="_blank" class="header-channel-fixed-right-item">专栏</a>
-                        <a :href="`/live`" target="_blank" class="header-channel-fixed-right-item">直播</a>
-                        <a :href="`/activity`" target="_blank" class="header-channel-fixed-right-item">活动</a>
-                        <a :href="`/cheese`" target="_blank" class="header-channel-fixed-right-item">课堂</a>
-                        <a :href="`/community`" target="_blank" class="header-channel-fixed-right-item"
+                        <a :href="$biliSiteHref('live', '/')" target="_blank" class="header-channel-fixed-right-item">直播</a>
+                        <a href="https://www.bilibili.com/blackboard/era/reward-activity-list-page.html#/list" rel="noopener" target="_blank" class="header-channel-fixed-right-item">活动</a>
+                        <a href="https://www.bilibili.com/cheese/?csource=common_hp_channelclass_icon" rel="noopener" target="_blank" class="header-channel-fixed-right-item">课堂</a>
+                        <a href="https://www.bilibili.com/blackboard/activity-5zJxM3spoS.html" rel="noopener" target="_blank" class="header-channel-fixed-right-item"
                             style="letter-spacing: 0px;">社区中心</a>
-                        <a :href="`/song`" target="_blank" class="header-channel-fixed-right-item"
+                        <a href="https://music.bilibili.com/pc/music-center/" rel="noopener" target="_blank" class="header-channel-fixed-right-item"
                             style="letter-spacing: 0px;">新歌热榜</a>
                     </div>
                     <div class="left-bottom">
-                        <a :href="`/v/anime`" target="_blank" class="header-channel-fixed-right-item">番剧</a>
+                            <a href="/anime" target="_blank" class="header-channel-fixed-right-item">番剧</a>
                         <a :href="`/movie`" target="_blank" class="header-channel-fixed-right-item">电影</a>
-                        <a :href="`/v/guochuang`" target="_blank" class="header-channel-fixed-right-item">国创</a>
-                        <a :href="`/tv`" target="_blank" class="header-channel-fixed-right-item">电视剧</a>
-                        <a :href="`/variety`" target="_blank" class="header-channel-fixed-right-item">综艺</a>
-                        <a :href="`/documentary`" target="_blank" class="header-channel-fixed-right-item">纪录片</a>
-                        <a :href="`/v/${item.mcId}`" target="_blank" class="header-channel-fixed-right-item"
+                            <a href="/guochuang" target="_blank" class="header-channel-fixed-right-item">国创</a>
+                            <a href="/tv" target="_blank" class="header-channel-fixed-right-item">电视剧</a>
+                            <a href="/variety" target="_blank" class="header-channel-fixed-right-item">综艺</a>
+                            <a href="/documentary" target="_blank" class="header-channel-fixed-right-item">纪录片</a>
+                        <a :href="categoryPath(item.mcId)" target="_blank" class="header-channel-fixed-right-item"
                             v-for="(item, index) in channels.slice(2)" :key="index">
                             {{ item.mcName }}
                         </a>
-                        <a :href="`/v/life/daily`" target="_blank" class="header-channel-fixed-right-item">VLOG</a>
-                        <a :href="`/v/life/funny`" target="_blank" class="header-channel-fixed-right-item">搞笑</a>
-                        <a :href="`/v/game/stand_alone`" target="_blank" class="header-channel-fixed-right-item">单机游戏</a>
-                        <a :href="`/love`" target="_blank" class="header-channel-fixed-right-item">公益</a>
-                        <a :href="`/mooc`" target="_blank" class="header-channel-fixed-right-item">公开课</a>
+                        <a href="/c/vlog" target="_blank" class="header-channel-fixed-right-item">VLOG</a>
+                        <a href="/v/138" target="_blank" class="header-channel-fixed-right-item">搞笑</a>
+                        <a href="/v/17" target="_blank" class="header-channel-fixed-right-item">单机游戏</a>
+                        <a href="https://love.bilibili.com/" rel="noopener" target="_blank" class="header-channel-fixed-right-item">公益</a>
                     </div>
                 </div>
                 <div class="header-channel-fixed-arrow">
@@ -130,7 +127,7 @@
                             </div>
                             <!-- 实体内容 -->
                             <div class="video-card__wrap" v-if="!loadingRandom">
-                                <a :href="`/video/${randomVideos[index - 1].video.vid}`" target="_blank">
+                                <a :href="$biliSiteHref('www', `/video/${randomVideos[index - 1].video.vid}`)" target="_blank">
                                     <div class="video-card__image">
                                         <div class="video-card__image--wrap">
                                             <picture class="video-card__cover">
@@ -164,14 +161,14 @@
                                 <div class="video-card__info">
                                     <div class="video-card__info--right">
                                         <h3 class="video-card__info--tit">
-                                            <a :href="`/video/${randomVideos[index - 1].video.vid}`" target="_blank">
+                                            <a :href="$biliSiteHref('www', `/video/${randomVideos[index - 1].video.vid}`)" target="_blank">
                                                 {{ randomVideos[index - 1].video.title }}
                                             </a>
                                         </h3>
                                         <div class="video-card__info--bottom">
                                             <div class="video-card__info--icon-text" :style="'display: none;'">已关注</div>
                                             <a class="video-card__info--owner"
-                                                :href="`/space/${randomVideos[index - 1].user.uid}`" target="_blank">
+                                                :href="$biliSiteHref('space', `/${randomVideos[index - 1].user.uid}`)" target="_blank">
                                                 <i class="iconfont icon-uper" :style="''"></i>
                                                 <span class="video-card__info--author">{{ randomVideos[index -
                                                     1].user.nickname }}</span>
@@ -200,7 +197,7 @@
                         </div>
                         <!-- 实体内容 -->
                         <div class="video-card__wrap">
-                            <a :href="`/video/${item.video.vid}`" target="_blank">
+                            <a :href="$biliSiteHref('www', `/video/${item.video.vid}`)" target="_blank">
                                 <div class="video-card__image">
                                     <div class="video-card__image--wrap">
                                         <picture class="video-card__cover">
@@ -233,13 +230,13 @@
                             <div class="video-card__info">
                                 <div class="video-card__info--right">
                                     <h3 class="video-card__info--tit">
-                                        <a :href="`/video/${item.video.vid}`" target="_blank" :title="item.video.title">
+                                        <a :href="$biliSiteHref('www', `/video/${item.video.vid}`)" target="_blank" :title="item.video.title">
                                             {{ item.video.title }}
                                         </a>
                                     </h3>
                                     <div class="video-card__info--bottom">
                                         <div class="video-card__info--icon-text" :style="'display: none;'">已关注</div>
-                                        <a class="video-card__info--owner" :href="`/space/${item.user.uid}`"
+                                        <a class="video-card__info--owner" :href="$biliSiteHref('space', `/${item.user.uid}`)"
                                             target="_blank">
                                             <i class="iconfont icon-uper" :style="''"></i>
                                             <span class="video-card__info--author">{{ item.user.nickname }}</span>
@@ -283,6 +280,7 @@ import HeaderChannel from '@/components/site/headerChannel/HeaderChannel.vue';
 import CarouselIndex from '@/components/site/carousel/CarouselIndex.vue';
 import { handleTime, handleNum, handleDate } from '@/shared/utils/utils';
 import { getBackgroundImage } from '@/api/banner';
+import { canonicalCategoryPath } from '@/utils/categoryRoutes';
 
 let headerHight, bottomDistance;
 
@@ -332,6 +330,9 @@ export default {
         }
     },
     methods: {
+        categoryPath(id) {
+            return canonicalCategoryPath(id);
+        },
         // 顶部背景图（后台可配置，MinIO 存图）
         async fetchTopBg() {
             try {

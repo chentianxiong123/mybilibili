@@ -4,11 +4,11 @@
         <div class="platform-header">
             <div class="header-content">
                 <div class="left-block">
-                    <div class="logo-container" @click="this.$router.push('/platform/home')">
+                    <div class="logo-container" @click="this.$biliSiteNavigate('member', '/platform/home')">
                         <img src="@/assets/site/img/logo-pink.png" alt="">
                         <span>创作中心</span>
                     </div>
-                    <div class="entry" @click="this.$router.push('/')">
+                    <div class="entry" @click="this.$biliSiteNavigate('www', '/')">
                         <i class="iconfont icon-dianshi"></i>
                         <span>主站</span>
                     </div>
@@ -43,7 +43,7 @@
                     <div class="line-divid"></div>
                     <VPopover pop-style="padding-top: 10px;">
                         <template #reference>
-                            <div class="message" @click="this.$store.state.isLogin ? openNewPage('/message') : noLogin()">
+                <div class="message" @click="this.$store.state.isLogin ? this.$biliSiteNavigate('message', '/whisper', '_blank') : noLogin()">
                                 <i class="iconfont icon-xinfeng"></i>
                                 <div class="red-num--dynamic" v-if="user.uid && msgUnread > 0">{{ msgUnread > 99 ? '99+' : msgUnread }}</div>
                             </div>
@@ -51,31 +51,31 @@
                         <template #content>
                             <div class="message-entry-popover" v-if="this.$store.state.isLogin">
                                 <div class="message-inner-list">
-                                    <div class="message-inner-list__item" @click="openNewPage('/message/reply')">
+                <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/reply', '_blank')">
                                         回复我的
                                         <span class="notify-number" v-if="this.$store.state.msgUnread[0] > 0">
                                             {{ this.$store.state.msgUnread[0] <= 99 ? this.$store.state.msgUnread[0] : '99+' }}
                                         </span>
                                     </div>
-                                    <div class="message-inner-list__item" @click="openNewPage('/message/at')">
+                <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/at', '_blank')">
                                         @ 我的
                                         <span class="notify-number" v-if="this.$store.state.msgUnread[1] > 0">
                                             {{ this.$store.state.msgUnread[1] <= 99 ? this.$store.state.msgUnread[1] : '99+' }}
                                         </span>
                                     </div>
-                                    <div class="message-inner-list__item" @click="openNewPage('/message/love')">
+                <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/love', '_blank')">
                                         收到的赞
                                         <span class="notify-number" v-if="this.$store.state.msgUnread[2] > 0">
                                             {{ this.$store.state.msgUnread[2] <= 99 ? this.$store.state.msgUnread[2] : '99+' }}
                                         </span>
                                     </div>
-                                    <div class="message-inner-list__item" @click="openNewPage('/message/system')">
+                <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/system', '_blank')">
                                         系统消息
                                         <span class="notify-number" v-if="this.$store.state.msgUnread[3] > 0">
                                             {{ this.$store.state.msgUnread[3] <= 99 ? this.$store.state.msgUnread[3] : '99+' }}
                                         </span>
                                     </div>
-                                    <div class="message-inner-list__item" @click="openNewPage('/message/whisper')">
+                <div class="message-inner-list__item" @click="this.$biliSiteNavigate('message', '/whisper', '_blank')">
                                         我的消息
                                         <span class="notify-number" v-if="this.$store.state.msgUnread[4] > 0">
                                             {{ this.$store.state.msgUnread[4] <= 99 ? this.$store.state.msgUnread[4] : '99+' }}
@@ -90,7 +90,7 @@
         </div>
         <!-- 左侧导航 -->
         <div class="platform-nav">
-            <div class="nav-upload-btn" @click="this.$router.push('/platform/upload')">
+            <div class="nav-upload-btn" @click="this.$router.push('/platform/upload/video/frame')">
                 <i class="iconfont icon-shangchuan"></i>
                 投稿
             </div>
@@ -105,7 +105,7 @@
                         <span>内容管理</span>
                     </template>
                     <el-menu-item index="/platform/upload-manager/manuscript">稿件管理</el-menu-item>
-                    <el-menu-item index="/platform/upload/text">专栏管理</el-menu-item>
+                    <el-menu-item index="/platform/upload/text/new-article">专栏管理</el-menu-item>
                     <el-menu-item index="/platform/drafts">草稿箱</el-menu-item>
                     <el-menu-item index="/platform/upload-manager/subtitle">字幕管理</el-menu-item>
                     <el-menu-item index="/platform/upload-manager/appeal">申诉管理</el-menu-item>
@@ -197,11 +197,6 @@ export default {
         }
     },
     created() {
-        // 父路由自身(/platform) → 默认跳到首页
-        if (this.$route.path === '/platform' || this.$route.path === '/platform/') {
-            this.$router.replace('/platform/home');
-            return;
-        }
         for (let i = 0; i < this.path.length; i++) {
             if (this.$route.path.startsWith(this.path[i])) {
                 this.active = this.path[i].slice();
@@ -223,7 +218,7 @@ export default {
             )
             .then(() => {
                 this.$store.dispatch("logout");
-                this.$router.push("/");
+                this.$biliSiteNavigate('www', '/');
             })
             .catch(() => {})
         },
@@ -232,17 +227,12 @@ export default {
             ElMessage.error("请登录后查看");
         },
 
-        // 打开新标签页
-        openNewPage(route) {
-            window.open(this.$router.resolve(route).href, '_blank');
-        },
-
     },
     watch: {
         // 监听登录状态
         "$store.state.isLogin"(curr) {
             if (!curr) {
-                this.$router.push('/');
+                this.$biliSiteNavigate('www', '/');
             }
         }
     }

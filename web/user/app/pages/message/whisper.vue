@@ -101,7 +101,7 @@ export default {
                     this.changeChat(this.$store.state.chatList[0].user.uid);
                 } else {
                     this.$store.state.chatId = -1;
-                    this.$router.push('/message/whisper');
+                    this.$router.push('/whisper');
                 }
             }
         },
@@ -218,13 +218,13 @@ export default {
         ///////// 事件 /////////
         // 切换聊天
         changeChat(mid) {
-            this.$router.push(`/message/whisper/${mid}`);
+            this.$router.push(`/whisper/${mid}`);
         },
     },
     async mounted() {
         this.$store.state.isChatPage = true;
         await this.getChatList();
-        if (this.$route.path.startsWith('/message/whisper/')) {
+        if (this.$route.path.startsWith('/whisper/')) {
             this.$store.state.chatId = Number(this.$route.params.mid);
         } else {
             this.$store.state.chatId = -1;
@@ -251,7 +251,7 @@ export default {
         },
         // 监听路由变化打开对应聊天
         "$route.path"() {
-            if (this.$route.path.startsWith('/message/whisper/')) {
+            if (this.$route.path.startsWith('/whisper/')) {
                 this.$store.state.chatId = Number(this.$route.params.mid);
             } else {
                 this.$store.state.chatId = -1;

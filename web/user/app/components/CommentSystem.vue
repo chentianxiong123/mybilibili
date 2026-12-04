@@ -186,6 +186,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { safeStorage } from '@/utils/safeStorage'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -628,7 +629,7 @@ const handleClickOutside = (event) => {
 // 跳转到用户主页
 const goToUser = (userId) => {
   if (userId) {
-    router.push(`/user/${userId}`)
+    $biliSiteNavigate('space', `/${userId}`)
   }
 }
 

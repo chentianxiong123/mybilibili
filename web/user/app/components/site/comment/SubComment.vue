@@ -7,7 +7,7 @@
                     <div class="sub-reply-avatar-wrap">
                         <VPopover popStyle="z-index: 2000; cursor: default; padding-top: 20px; left: 0; transform: translate3d(0,0,0);">
                             <template #reference>
-                                <a :href="`/space/${subComment.user.uid}`" target="_blank" class="sub-reply-avatar">
+                                <a :href="$biliSiteHref('space', `/${subComment.user.uid}`)" target="_blank" class="sub-reply-avatar">
                                     <VAvatar :size="isWideWindow ? 30 : 24" :img="subComment.user.avatar_url" :auth="subComment.user.auth"></VAvatar>
                                 </a>
                             </template>
@@ -18,7 +18,7 @@
                     </div>
                     <VPopover popStyle="z-index: 2000; cursor: default; padding-top: 20px; left: 0; transform: translate3d(0,0,0);">
                         <template #reference>
-                            <a :href="`/space/${subComment.user.uid}`" target="_blank" class="sub-user-name"
+                            <a :href="$biliSiteHref('space', `/${subComment.user.uid}`)" target="_blank" class="sub-user-name"
                                 :class="subComment.user.vip !== 0 ? 'vip-name' : ''"
                             >{{ subComment.user.nickname }}</a>
                         </template>
@@ -36,7 +36,7 @@
                         <span v-if="rootId != subComment.parentId">回复
                             <VPopover style="display: inline-block;" popStyle="z-index: 2000; cursor: default; padding-top: 20px; left: 0; transform: translate3d(0,0,0);">
                                 <template #reference>
-                                    <a class="jump-link" :href="`/space/${subComment.toUser.uid}`" target="_blank">@{{ subComment.toUser.nickname }}</a>
+                                    <a class="jump-link" :href="$biliSiteHref('space', `/${subComment.toUser.uid}`)" target="_blank">@{{ subComment.toUser.nickname }}</a>
                                 </template>
                                 <template #content>
                                     <UserCard :user="subComment.toUser"></UserCard>

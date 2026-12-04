@@ -181,6 +181,8 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ path: '/read/cv:id' })
+
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

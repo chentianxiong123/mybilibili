@@ -12,7 +12,7 @@
                     <span class="time">{{ handleDateTime(item.time) }}</span>
                 </div>
                 <div class="msg-item" v-if="item.withdraw !== 1" :class="item.userId === user.uid ? 'is-me' : 'not-me'">
-                    <a :href="`/space/${item.userId}`" target="_blank" class="avatar"
+                    <a :href="$biliSiteHref('space', `/${item.userId}`)" target="_blank" class="avatar"
                         :style="`background-image: url('${item.userId === user.uid ? user.avatar_url : chat.user.avatar_url}');`"
                     ></a>
                     <div class="message" @contextmenu="(e) => handleContextMenu(item.id, e)">

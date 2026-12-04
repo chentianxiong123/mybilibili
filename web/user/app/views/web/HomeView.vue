@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { hasAuthSession } from "@/utils/auth.ts"
 import { safeStorage } from '@/utils/safeStorage'
 import { ref, onMounted, nextTick, watch, computed } from 'vue'
@@ -172,17 +173,17 @@ const alignAfterLoad = async () => {
 const goToVideo = (item) => {
   // item.manuscriptId 是稿件ID
   if (item.manuscriptId) {
-    window.location.href = `/manuscript/${item.manuscriptId}`
+    window.location.href = $biliSiteHref('www', `/video/${item.manuscriptId}`)
   } else {
     // 兼容旧数据
-    window.location.href = `/manuscript/${item.id}`
+    window.location.href = $biliSiteHref('www', `/video/${item.id}`)
   }
 }
 
 // 跳转到作者主页
 const goToAuthor = (authorId) => {
   if (authorId) {
-    window.open(`/space/${authorId}`, '_blank')
+    $biliSiteNavigate('space', `/${authorId}`, '_blank')
   }
 }
 

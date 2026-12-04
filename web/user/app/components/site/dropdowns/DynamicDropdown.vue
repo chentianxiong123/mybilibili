@@ -95,13 +95,13 @@ export default {
     },
     handleItemClick(item: any) {
       if (item.refManuscriptId) {
-        window.location.href = `/manuscript/${item.refManuscriptId}`
+        window.location.href = this.$biliSiteHref('www', `/video/${item.refManuscriptId}`)
       } else {
-        window.location.href = '/dynamic'
+        this.$biliSiteNavigate('www', '/dynamic')
       }
     },
     handleViewAll() {
-      window.location.href = '/dynamic'
+      this.$biliSiteNavigate('www', '/dynamic')
     }
   }
 }

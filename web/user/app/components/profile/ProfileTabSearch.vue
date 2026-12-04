@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -68,7 +69,7 @@ const handleSearchSortChange = (option) => {
 // 播放搜索视频
 const playAllSearchVideos = () => {
   if (filteredSearchVideos.value.length > 0) {
-    router.push(`/manuscript/${filteredSearchVideos.value[0].id}`)
+    $biliSiteNavigate('www', `/video/${filteredSearchVideos.value[0].id}`)
   } else {
     ElMessage.info('暂无视频')
   }
@@ -148,7 +149,7 @@ const playAllSearchVideos = () => {
           <div v-else-if="filteredSearchVideos.length > 0">
             <!-- 宫格视图 -->
             <div v-if="videoSearch.viewType === 'grid'" class="videos-grid">
-              <div v-for="video in filteredSearchVideos" :key="video.id" class="video-item" @click="router.push(`/manuscript/${video.id}`)">
+              <div v-for="video in filteredSearchVideos" :key="video.id" class="video-item" @click="$biliSiteNavigate('www', `/video/${video.id}`)">
                 <div class="video-cover">
                   <img loading="lazy" decoding="async" :src="video.coverUrl" :alt="video.title" class="video-cover-img">
                   <div class="video-duration">{{ video.duration }}</div>
@@ -168,7 +169,7 @@ const playAllSearchVideos = () => {
 
             <!-- 列表视图 -->
             <div v-else-if="videoSearch.viewType === 'list'" class="videos-list">
-              <div v-for="video in filteredSearchVideos" :key="video.id" class="video-list-item" @click="router.push(`/manuscript/${video.id}`)">
+              <div v-for="video in filteredSearchVideos" :key="video.id" class="video-list-item" @click="$biliSiteNavigate('www', `/video/${video.id}`)">
                 <div class="video-list-cover">
                   <img loading="lazy" decoding="async" :src="video.coverUrl" :alt="video.title" class="video-cover-img">
                   <div class="video-duration">{{ video.duration }}</div>

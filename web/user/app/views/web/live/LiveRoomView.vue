@@ -239,12 +239,12 @@ onUnmounted(() => {
                     <div class="ended-icon">🎮</div>
                     <h3>直播已结束</h3>
                     <p>主播已下播，感谢观看！</p>
-                    <el-button type="primary" @click="$router.push('/live')">返回直播间列表</el-button>
+                    <el-button type="primary" @click="$biliSiteNavigate('live', '/')">返回直播间列表</el-button>
                   </div>
                   <div v-else class="ended-replays">
                     <div v-if="replayList.length === 0" class="replay-empty">
                       <p>暂无回放内容</p>
-                      <el-button type="primary" @click="$router.push('/live')">返回直播间列表</el-button>
+                      <el-button type="primary" @click="$biliSiteNavigate('live', '/')">返回直播间列表</el-button>
                     </div>
                     <div v-else class="replay-grid">
                       <div v-for="r in replayList" :key="r.id" class="replay-item" @click="playReplay(r)">

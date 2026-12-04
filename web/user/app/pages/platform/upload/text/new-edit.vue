@@ -118,7 +118,7 @@ function scrollToHeading(idx: number) {
 }
 
 function switchUploadType(type?: string) {
-  if (type === 'video') router.push('/platform/upload/video')
+  if (type === 'video') router.push('/platform/upload/video/frame')
   else if (type === 'dynamic') router.push('/platform/upload/dynamic')
 }
 

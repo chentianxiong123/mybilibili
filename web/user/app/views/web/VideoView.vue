@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { hasAuthSession } from "@/utils/auth.ts"
 import { safeStorage } from '@/utils/safeStorage'
 import { interactionApi, userApi, videoApi } from '@/api/client'
@@ -134,7 +135,7 @@ const handleSendMessage = () => {
   }
 
   // 跳转到消息页面，带上对方用户ID
-  router.push(`/message/whisper?userId=${videoInfo.value.uploader.id}`)
+  $biliSiteNavigate('message', `/whisper?userId=${videoInfo.value.uploader.id}`)
 }
 
 // 相关视频
@@ -310,11 +311,11 @@ const handleFollowChange = ({ userId, isFollowing: newFollowStatus }) => {
 // 跳转到视频详情页
 const goToVideo = video => {
   if (typeof video === 'object' && video.manuscriptId) {
-    window.location.href = `/manuscript/${video.manuscriptId}`
+    window.location.href = $biliSiteHref('www', `/video/${video.manuscriptId}`)
   } else if (typeof video === 'object' && video.id) {
-    window.location.href = `/manuscript/${video.id}`
+    window.location.href = $biliSiteHref('www', `/video/${video.id}`)
   } else {
-    window.location.href = `/manuscript/${video}`
+    window.location.href = $biliSiteHref('www', `/video/${video}`)
   }
 }
 
@@ -333,7 +334,7 @@ const switchVideoPart = index => {
     query.set('t', String(currentResumeTime))
   }
 
-  const newUrl = `/manuscript/${currentManuscriptId.value}?${query.toString()}`
+  const newUrl = `/video/${currentManuscriptId.value}?${query.toString()}`
   window.location.href = newUrl
 }
 
@@ -365,7 +366,7 @@ const loadInteractionStatus = async () => {
 
 // 跳转到作者主页
 const goToAuthor = authorId => {
-  window.open(`/space/${authorId}`, '_blank')
+  $biliSiteNavigate('space', `/${authorId}`, '_blank')
 }
 
 // 互动状态

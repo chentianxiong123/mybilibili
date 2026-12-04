@@ -231,6 +231,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -271,7 +272,7 @@ const sortBy = ref('latest')
 watch(
   () => [route.path, route.query.status],
   () => {
-    if (route.path !== '/platform/content-articles') {
+    if (route.path !== '/platform/upload-manager/manuscript') {
       return
     }
     const queryStatus = Array.isArray(route.query.status) ? route.query.status[0] : route.query.status
@@ -318,7 +319,7 @@ const goWatch = (article) => {
   }
   const id = article.firstVideoId || article.id
   if (id) {
-    window.location.href = `/video/${id}`
+    window.location.href = $biliSiteHref('www', `/video/${id}`)
   }
 }
 

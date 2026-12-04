@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -137,7 +138,7 @@ const handleSortChange = (option) => {
 // 播放TA的视频
 const playAllVideos = () => {
   if (props.allVideos.length > 0) {
-    router.push(`/manuscript/${props.allVideos[0].id}`)
+    $biliSiteNavigate('www', `/video/${props.allVideos[0].id}`)
   } else {
     ElMessage.info('暂无视频')
   }
@@ -145,11 +146,11 @@ const playAllVideos = () => {
 
 // 跳转到投稿页面
 const goToSubmissions = () => {
-  router.push(`/space/${props.userId}/video`)
+  $biliSiteNavigate('space', `/${props.userId}/video`)
 }
 
 const openVideo = (video) => {
-  if (video && video.id) router.push(`/manuscript/${video.id}`)
+  if (video && video.id) $biliSiteNavigate('www', `/video/${video.id}`)
 }
 
 onMounted(() => {

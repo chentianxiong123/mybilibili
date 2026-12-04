@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search, Refresh, VideoCamera } from '@element-plus/icons-vue'
@@ -21,16 +22,16 @@ const {
 } = useLiveRoomList()
 
 const goToRoom = (id: number | string) => {
-  router.push(`/live/${id}`)
+  router.push(`/${id}`)
 }
 
 const startLive = () => {
-  router.push('/live/push')
+  $biliSiteNavigate('live', '/push')
 }
 
 const enterMyRoom = () => {
   if (myRoom.value) {
-    router.push(`/live/${myRoom.value.id}`)
+    router.push(`/${myRoom.value.id}`)
   }
 }
 

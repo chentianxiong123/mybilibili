@@ -99,7 +99,7 @@
                         <div class="batch-checkbox" v-if="batchMode && isOwner" @click.stop="toggleSelect(item.video.vid)">
                             <input type="checkbox" :checked="selectedSet.has(item.video.vid)" readonly>
                         </div>
-                        <a :href="`/video/${item.video.vid}`" target="_blank" class="cover" v-if="item.video.status === 1">
+                        <a :href="$biliSiteHref('www', `/video/${item.video.vid}`)" target="_blank" class="cover" v-if="item.video.status === 1">
                             <img v-if="item.video.coverUrl" :src="item.video.coverUrl" alt="">
                             <span v-if="item.video.duration" class="length">{{ handleDuration(item.video.duration) }}</span>
                             <div class="meta-mask">
@@ -115,7 +115,7 @@
                             <p>视频已失效</p>
                             <div class="delete-from">{{ item.video.status === 3 ? '已被UP主删除' : '视频审核中' }}</div>
                         </div>
-                        <a :href="`/video/${item.video.vid}`" target="_blank" class="title" :title="item.video.title" v-if="item.video.status === 1">{{ item.video.title }}</a>
+                        <a :href="$biliSiteHref('www', `/video/${item.video.vid}`)" target="_blank" class="title" :title="item.video.title" v-if="item.video.status === 1">{{ item.video.title }}</a>
                         <p class="title" v-else>已失效视频</p>
                         <div class="meta pubdate">收藏于：{{ handleDate(item.info.time) }}</div>
                         <VPopover class="video-edit" popStyle="z-index: 1000;">
@@ -259,7 +259,7 @@ export default {
             const list = res.data.data || [];
             this.$store.commit("updateUserFavList", list);
             const fav = list.find(item => item.type === 1);
-            if (fav) this.$router.push(`/space/${this.uid}/favlist?fid=${fav.fid}`);
+            if (fav) this.$biliSiteNavigate('space', `/${this.uid}/favlist?fid=${fav.fid}`);
         },
 
         // 获取收藏夹视频
@@ -290,7 +290,7 @@ export default {
         },
 
         changeFav(fid) {
-            this.$router.push(`/space/${this.uid}/favlist?fid=${fid}`);
+            this.$biliSiteNavigate('space', `/${this.uid}/favlist?fid=${fid}`);
         },
 
         // 换页
@@ -308,7 +308,7 @@ export default {
         playAll() {
             const list = this.favVideos;
             if (list.length > 0) {
-                window.open(`/video/${list[0].video.vid}`, '_blank');
+                this.$biliSiteNavigate('www', `/video/${list[0].video.vid}`, '_blank');
             } else {
                 ElMessage.info('这个收藏夹还没有视频');
             }
@@ -453,7 +453,7 @@ export default {
                     // 如果删除的是当前选中的收藏夹，跳转到默认收藏夹
                     if (Number(this.fid) === item.fid) {
                         const fav = this.favList.find(i => i.type === 1);
-                        if (fav) this.$router.push(`/space/${this.uid}/favlist?fid=${fav.fid}`);
+                        if (fav) this.$biliSiteNavigate('space', `/${this.uid}/favlist?fid=${fav.fid}`);
                     }
                 } else {
                     ElMessage.error(res.data?.message || '删除失败');
@@ -470,7 +470,7 @@ export default {
         }
         if (!this.fid) {
             const fav = this.favList.find(item => item.type === 1);
-            if (fav) this.$router.push(`/space/${this.uid}/favlist?fid=${fav.fid}`);
+            if (fav) this.$biliSiteNavigate('space', `/${this.uid}/favlist?fid=${fav.fid}`);
         } else {
             this.getFavVideos();
         }

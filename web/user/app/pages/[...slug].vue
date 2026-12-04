@@ -12,15 +12,9 @@
     </div>
 </template>
 
-<script lang="ts">
-    import HeaderBar from '@/components/site/headerBar/HeaderBar.vue';
-
-    export default {
-        name: "NotFound",
-        components: {
-            HeaderBar,
-        }
-    }
+<script setup lang="ts">
+import HeaderBar from '@/components/site/headerBar/HeaderBar.vue'
+setResponseStatus(404)
 </script>
 
 <style scoped>

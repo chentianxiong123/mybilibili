@@ -13,15 +13,15 @@ export default {
         // 列表为空（新号/未登录）则保持占位
         const first = this.$store.state.chatList[0];
         if (first) {
-            this.$router.replace(`/message/whisper/${first.user.uid}`);
+            this.$router.replace(`/whisper/${first.user.uid}`);
         }
     },
     watch: {
         // 父组件异步拉取完成后补一次跳转
         "$store.state.chatList.length"(n) {
-            if (n > 0 && this.$route.path === '/message/whisper') {
+            if (n > 0 && this.$route.path === '/whisper') {
                 const first = this.$store.state.chatList[0];
-                this.$router.replace(`/message/whisper/${first.user.uid}`);
+                this.$router.replace(`/whisper/${first.user.uid}`);
             }
         }
     }

@@ -17,7 +17,7 @@
                             <div class="h-info">
                                 <div class="avatar-container">
                                     <VAvatar :img="user.avatar_url" :size="64" :auth="user.auth"></VAvatar>
-                                    <a v-if="user.uid === this.$store.state.user.uid" href="/account-center/avatar" target="_blank" class="avatar-cover">更换头像</a>
+                                    <a v-if="user.uid === this.$store.state.user.uid" :href="$biliSiteHref('account', '/account/avatar')" target="_blank" class="avatar-cover">更换头像</a>
                                 </div>
                                 <div class="h-basic">
                                     <div class="basic-top">
@@ -42,7 +42,7 @@
                             </div>
                         </div>
                         <div class="h-owner-actions" v-if="user.uid === this.$store.state.user.uid">
-                            <a class="h-edit-profile" href="/account-center/info" target="_blank">编辑资料</a>
+            <a class="h-edit-profile" :href="$biliSiteHref('account', '/account/info')" target="_blank">编辑资料</a>
                             <button type="button" title="更换头图" aria-label="更换头图" class="space-theme-trigger" @click="themeShow = !themeShow">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 3-5 3 3 5 2-1v11h8V10l2 1 3-5-5-3a4 4 0 0 1-8 0Z"/></svg>
                             </button>
@@ -255,11 +255,9 @@ export default {
             });
             if (!res.data) return;
             if (!res.data.data) {
-                this.$router.push('/404');
-                return;
+                throw createError({ statusCode: 404, statusMessage: 'Not Found' });
             } else if (res.data.data.state === 2) {
-                this.$router.push('/404');  // 账号已注销
-                return;
+                throw createError({ statusCode: 404, statusMessage: 'Not Found' }); // 账号已注销
             }
             this.user = res.data.data;
         },
@@ -374,12 +372,7 @@ export default {
                 });
                 return;
             }
-            this.openNewPage(`/message/whisper/${this.user.uid}`);
-        },
-
-        // 打开新标签页
-        openNewPage(route) {
-            window.open(this.$router.resolve(route).href, '_blank');
+            this.$biliSiteNavigate('message', `/whisper/${this.user.uid}`, '_blank');
         },
 
         // 开始计时器
@@ -402,7 +395,7 @@ export default {
 
         // 点击导航栏跳转页面
         clickNavItem(path) {
-            const absPath = `/space/${this.$route.params.uid}${path}`;
+            const absPath = `/${this.$route.params.uid}${path}`;
             if (this.$route.path === absPath) return;
             this.$router.push(absPath);
         },
@@ -418,34 +411,14 @@ export default {
         },
     },
     async created() {
-        if (this.$route.path === "/space" || this.$route.path === "/space/") {
-            if (hasAuthSession()) {
-                try {
-                    // uid 来自可读的 user_info cookie（token 是 HttpOnly，JS 拿不到）
-                    const uid = getCurrentUserId();
-                    if (!uid) throw new Error("no uid");
-                    this.$router.push(`/space/${uid}`);
-                } catch (e) {
-                    console.error("resolve uid exception:", e)
-                    this.$router.push("/");
-                }
-            } else {
-                this.$router.push("/");
-            }
-            } else {
-                // 判断路由参数合法性
-                const uid = Number(this.$route.params.uid);
-                if (uid && uid !== 0) {
-                    await this.getUserFavList(uid);
-                    await this.getUserInfo(uid);
-                    await this.getUserWorksCount(uid);
-                    await this.getUserProfileBg();
-                    this.recordSpaceVisit(uid);
-                    this.checkFollowStatus(uid);
-                } else {
-                    this.$router.push('/404');
-                }
-        }
+        const uid = Number(this.$route.params.uid);
+        if (!uid) throw createError({ statusCode: 404, statusMessage: 'Not Found' });
+        await this.getUserFavList(uid);
+        await this.getUserInfo(uid);
+        await this.getUserWorksCount(uid);
+        await this.getUserProfileBg();
+        this.recordSpaceVisit(uid);
+        this.checkFollowStatus(uid);
     },
     mounted() {
         this.mounted = true;
@@ -462,7 +435,7 @@ export default {
                 this.recordSpaceVisit(uid);
                 this.checkFollowStatus(uid);
             } else {
-                this.$router.push('/404');
+                throw createError({ statusCode: 404, statusMessage: 'Not Found' });
             }
         }
     },

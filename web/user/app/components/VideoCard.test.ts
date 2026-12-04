@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import VideoCard from './VideoCard.vue'
+
+vi.stubGlobal('useNuxtApp', () => ({ $biliSiteHref: (_family: string, path: string) => path }))
 
 function makeWrapper(video: any = {}, showVideoCount = false) {
   return mount(VideoCard, {
@@ -27,13 +29,13 @@ describe('VideoCard', () => {
 
   it('manuscriptId 优先作为链接', () => {
     const w = makeWrapper({ id: 1, manuscriptId: 99, title: 'X' })
-    expect(w.find('.video-cover-link').attributes('href')).toBe('/manuscript/99')
-    expect(w.find('.video-title-text').attributes('href')).toBe('/manuscript/99')
+    expect(w.find('.video-cover-link').attributes('href')).toBe('/video/99')
+    expect(w.find('.video-title-text').attributes('href')).toBe('/video/99')
   })
 
   it('无 manuscriptId 回退到 id', () => {
     const w = makeWrapper({ id: 5, title: 'X' })
-    expect(w.find('.video-cover-link').attributes('href')).toBe('/manuscript/5')
+    expect(w.find('.video-cover-link').attributes('href')).toBe('/video/5')
   })
 
   it('sourceType=bilibili 显示 B 站徽标', () => {
@@ -106,7 +108,7 @@ describe('VideoCard', () => {
   it('uploader 有 id 时渲染链接', () => {
     const w = makeWrapper({ id: 1, uploader: { id: 7, name: 'Alice' } })
     const author = w.find('.video-author')
-    expect(author.attributes('href')).toBe('/user/7')
+    expect(author.attributes('href')).toBe('/7')
     expect(author.text()).toBe('Alice')
   })
 

@@ -76,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { hasAuthSession } from "@/utils/auth.ts"
 import { safeStorage } from '@/utils/safeStorage'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
@@ -239,7 +240,7 @@ const updateBridgePosition = (triggerRect, cardTop, cardLeft, cardWidth) => {
 // 跳转到用户主页
 const goToUserProfile = () => {
   if (props.userInfo.id) {
-    window.open(`/space/${props.userInfo.id}`, '_blank')
+    $biliSiteNavigate('space', `/${props.userInfo.id}`, '_blank')
   }
   emit('update:visible', false)
 }
@@ -281,7 +282,7 @@ const handleFollow = async () => {
 // 处理发消息
 const handleSendMessage = () => {
   if (props.userInfo.id) {
-    router.push(`/message?userId=${props.userInfo.id}`)
+    $biliSiteNavigate('message', `/whisper?userId=${props.userInfo.id}`)
   }
   emit('update:visible', false)
 }

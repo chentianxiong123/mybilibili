@@ -177,7 +177,7 @@ describe('notification utils', () => {
       expect(notif?.title).toBe('Alice 开播了！')
       expect(notif?.options.body).toBe('room123 正在进行直播，点击进入')
       expect(notif?.options.tag).toBe('stream-live')
-      expect((notif?.options as any).data?.url).toBe('/live/room123')
+      expect((notif?.options as any).data?.url).toMatch(/^http:\/\/live\.localhost(?::\d+)?\/room123$/)
 
       focusSpy.mockRestore()
     })
@@ -195,7 +195,7 @@ describe('notification utils', () => {
       expect(notif?.title).toBe('Bob 在直播间提及你')
       expect(notif?.options.body).toBe('hello world')
       expect(notif?.options.tag).toBe('mention')
-      expect((notif?.options as any).data?.url).toBe('/live/room1')
+      expect((notif?.options as any).data?.url).toMatch(/^http:\/\/live\.localhost(?::\d+)?\/room1$/)
     })
 
     it('文本 > 60 时截断为 60 字 + ...', () => {

@@ -78,7 +78,7 @@ export default {
             }
         },
         open(id: number) {
-            this.$router.push(`/read/cv${id}`)
+            this.$biliSiteNavigate('www', `/read/cv${id}`)
         },
         fmt(t: string) {
             if (!t) return ''

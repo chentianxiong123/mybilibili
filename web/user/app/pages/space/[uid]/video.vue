@@ -39,11 +39,11 @@
             <div class="content">
                 <ul class="cube-list clearfix" :style="type === 1 ? '' : 'display: none;'">
                     <li class="small-item" v-for="(item, index) in displayList" :key="index">
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="cover">
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="cover">
                             <img v-if="item.video.coverUrl" :src="item.video.coverUrl" alt="">
                             <span v-if="item.video.duration" class="length">{{ handleDuration(item.video.duration) }}</span>
                         </a>
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="title" :title="item.video.title">{{ item.video.title }}</a>
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="title" :title="item.video.title">{{ item.video.title }}</a>
                         <div class="meta">
                             <span class="play" v-if="item.stats">
                                 <svg t="1711216187515" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4408" id="mx_n_1711216187515" width="14" height="14"><path d="M800 128H224C134.4 128 64 198.4 64 288v448c0 89.6 70.4 160 160 160h576c89.6 0 160-70.4 160-160V288c0-89.6-70.4-160-160-160z m96 608c0 54.4-41.6 96-96 96H224c-54.4 0-96-41.6-96-96V288c0-54.4 41.6-96 96-96h576c54.4 0 96 41.6 96 96v448z" p-id="4409"></path><path d="M684.8 483.2l-256-112c-22.4-9.6-44.8 6.4-44.8 28.8v224c0 22.4 22.4 38.4 44.8 28.8l256-112c25.6-9.6 25.6-48 0-57.6z" p-id="4410"></path></svg>
@@ -55,13 +55,13 @@
                 </ul>
                 <ul class="list-list" :style="type === 2 ? '' : 'display: none;'">
                     <li class="list-item clearfix" v-for="(item, index) in displayList" :key="index">
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="cover">
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="cover">
                             <img v-if="item.video.coverUrl" :src="item.video.coverUrl" alt="">
                             <span v-if="item.video.duration" class="length">{{ handleDuration(item.video.duration) }}</span>
                         </a>
                         <div class="c">
                             <div class="title-row">
-                                <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="title" :title="item.video.title">{{ item.video.title }}</a>
+                                <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="title" :title="item.video.title">{{ item.video.title }}</a>
                             </div>
                             <div class="desc" :title="item.video.descr">{{ item.video.descr }}</div>
                             <div class="meta clearfix">
@@ -164,7 +164,7 @@ export default {
         playAll() {
             const list = this.displayList;
             if (list.length > 0) {
-                window.open(`/video/${list[0].video.vid}`, '_blank');
+                this.$biliSiteNavigate('www', `/video/${list[0].video.vid}`, '_blank');
             } else {
                 this.$message.info('暂无视频');
             }

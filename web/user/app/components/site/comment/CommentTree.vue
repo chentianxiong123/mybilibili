@@ -10,7 +10,7 @@
                 <div class="root-reply-avatar-wrap">
                     <VPopover popStyle="z-index: 2000; cursor: default; padding-top: 20px; left: 0; transform: translate3d(0,0,0);">
                         <template #reference>
-                            <a :href="`/space/${rootComment.user.uid}`" target="_blank" class="root-reply-avatar">
+                            <a :href="$biliSiteHref('space', `/${rootComment.user.uid}`)" target="_blank" class="root-reply-avatar">
                                 <VAvatar :size="isWideWindow ? 48 : 40" :img="rootComment.user.avatar_url" :auth="rootComment.user.auth"></VAvatar>
                             </a>
                         </template>
@@ -23,7 +23,7 @@
                     <div class="user-info">
                         <VPopover popStyle="z-index: 2000; cursor: default; padding-top: 20px; left: 0; transform: translate3d(0,0,0);">
                             <template #reference>
-                                <a :href="`/space/${rootComment.user.uid}`" target="_blank" class="user-name"
+                                <a :href="$biliSiteHref('space', `/${rootComment.user.uid}`)" target="_blank" class="user-name"
                                     :class="rootComment.user.vip !== 0 ? 'vip-name' : ''"
                                 >{{ rootComment.user.nickname }}</a>
                             </template>

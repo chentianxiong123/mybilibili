@@ -1,12 +1,11 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { safeStorage } from '@/utils/safeStorage'
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ChatDotRound, Star, Delete } from '@element-plus/icons-vue'
 import { messageApi } from '@/api/message.ts'
 
-const router = useRouter()
 
 const props = defineProps({
   unreadCount: {
@@ -99,13 +98,12 @@ const handleItemClick = async (item) => {
       const resp = await fetch(`/api/v1/manuscript/${item.manuscriptId}`)
       const data = await resp.json()
       if (data.code === 404) {
-        router.push('/404')
         return
       }
     } catch (err) {
       // 探测失败也不阻塞，直接跳转
     }
-    window.open(`/manuscript/${item.manuscriptId}?${pParam}`, '_blank')
+    $biliSiteNavigate('www', `/video/${item.manuscriptId}?${pParam}`, '_blank')
   }
 }
 
@@ -117,7 +115,7 @@ const loadMore = () => {
 const handleReply = (item) => {
   if (item.manuscriptId) {
     const pParam = item.videoOrder ? `&p=${item.videoOrder}` : ''
-    window.open(`/manuscript/${item.manuscriptId}${pParam}`, '_blank')
+    $biliSiteNavigate('www', `/video/${item.manuscriptId}${pParam}`, '_blank')
   }
 }
 

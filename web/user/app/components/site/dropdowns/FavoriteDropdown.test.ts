@@ -7,8 +7,10 @@ import { getCurrentUserId } from '@/utils/auth'
 vi.mock('@/api/client', () => ({ default: { get: vi.fn() } }))
 vi.mock('@/utils/auth', () => ({ getCurrentUserId: vi.fn() }))
 
+const navigate = vi.fn()
 const mountDropdown = () => mount(FavoriteDropdown, {
   global: {
+    mocks: { $biliSiteNavigate: navigate },
     stubs: {
       ElIcon: { template: '<span><slot /></span>' },
       ElButton: { template: '<button><slot /></button>' },
@@ -56,15 +58,10 @@ describe('FavoriteDropdown 收藏接口契约', () => {
   })
 
   it('收藏视频跳转到播放页而非投稿管理页', () => {
-    const originalUrl = window.location.href
     const wrapper = mountDropdown()
-    try {
-      ;(wrapper.vm as any).handleVideoClick({ id: 'BVWRqAoUKLEbGi' })
-      expect(window.location.pathname).toBe('/video/BVWRqAoUKLEbGi')
-    } finally {
-      window.location.href = originalUrl
-      wrapper.unmount()
-    }
+    ;(wrapper.vm as any).handleVideoClick({ id: 'BVWRqAoUKLEbGi' })
+    expect(navigate).toHaveBeenCalledWith('www', '/video/BVWRqAoUKLEbGi')
+    wrapper.unmount()
   })
 
   it('未登录时不请求当前用户的收藏夹', async () => {

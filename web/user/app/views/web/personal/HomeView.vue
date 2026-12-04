@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { User, Edit } from '@element-plus/icons-vue'
@@ -66,13 +67,13 @@ onMounted(async () => {
 
 // 跳转到修改资料页面
 const goToEditProfile = () => {
-  router.push('/account-center/info')
+  router.push('/account/info')
 }
 
 // 跳转到个人空间页
 const goToSpace = () => {
   if (currentUser.value && currentUser.value.id) {
-    router.push(`/space/${currentUser.value.id}`)
+    $biliSiteNavigate('space', `/${currentUser.value.id}`)
   }
 }
 </script>

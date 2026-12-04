@@ -9,7 +9,7 @@
                     <div class="video-info-detail">
                         <div class="video-info-detail-list">
                             <!-- 排名暂时没做，到时可能还得在数据库加一个属性 -->
-                            <a href="/popular/rank/all" target="_blank" class="honor item honor-rank" v-if="video.top">
+                            <a href="/v/popular/rank/all" target="_blank" class="honor item honor-rank" v-if="video.top">
                                 <i class="iconfont icon-paihang"></i>
                                 <span class="honor-text">全站排行榜最高第1名</span>
                                 <i class="iconfont icon-youjiantou"></i>
@@ -165,7 +165,7 @@
                                     <VPopover popStyle="z-index: 2000; cursor: default; padding-top: 30px;">
 
                                         <template #reference>
-                                            <a :href="`/space/${user.uid}`" target="_blank" class="up-avatar">
+                                            <a :href="$biliSiteHref('space', `/${user.uid}`)" target="_blank" class="up-avatar">
                                                 <VAvatar :img="user.avatar_url" :size="48" :auth="user.auth"></VAvatar>
                                             </a>
                                         </template>
@@ -179,7 +179,7 @@
                             <div class="up-info--right">
                                 <div class="up-info__detail">
                                     <div class="up-detail-top">
-                                        <a :href="`/space/${user.uid}`" target="_blank" class="up-name"
+                                        <a :href="$biliSiteHref('space', `/${user.uid}`)" target="_blank" class="up-name"
                                             :class="user.vip !== 0 ? 'vip-name' : ''">{{ user.nickname }}</a>
                                         <a class="send-msg" @click="createChat">
                                             <i class="iconfont icon-xinfeng1"></i>
@@ -263,7 +263,7 @@
                                         <p class="title" @click="changeVideo(recommendVideos[0].video.bvid || recommendVideos[0].video.vid)">
                                             {{ recommendVideos[0].video.title }}
                                         </p>
-                                        <a :href="`/space/${recommendVideos[0].user.uid}`" target="_blank"
+                                        <a :href="$biliSiteHref('space', `/${recommendVideos[0].user.uid}`)" target="_blank"
                                             class="upname">
                                             <svg t="1703614018039" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                                 xmlns="http://www.w3.org/2000/svg" p-id="4221" width="18" height="18">
@@ -319,7 +319,7 @@
                                     </div>
                                     <div class="info">
                                         <p class="title" @click="changeVideo(item.video.bvid || item.video.vid)">{{ item.video.title }}</p>
-                                        <a :href="`/space/${item.user.uid}`" target="_blank" class="upname">
+                                        <a :href="$biliSiteHref('space', `/${item.user.uid}`)" target="_blank" class="upname">
                                             <svg t="1703614018039" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                                 xmlns="http://www.w3.org/2000/svg" p-id="4221" width="18" height="18">
                                                 <path
@@ -372,9 +372,10 @@
 </template>
 
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { hasAuthSession } from "@/utils/auth.ts"
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { handleTime, handleNum as _handleNum, handleDate, linkify } from '@/shared/utils/utils'
 import { ElMessage } from 'element-plus'
@@ -393,7 +394,6 @@ import VideoReportDialog from '@/components/VideoReportDialog.vue'
 
 const store = useAppStore()
 const route = useRoute()
-const router = useRouter()
 
 // ===== State =====
 const socket = ref<WebSocket | null>(null)
@@ -493,10 +493,6 @@ function isDescTooLong() {
     })
 }
 
-function openNewPage(routePath: string) {
-    window.open(router.resolve(routePath).href, '_blank')
-}
-
 // ===== Request functions =====
 async function getVideoDetail() {
     const { get } = await import('@/shared/network/request')
@@ -504,8 +500,7 @@ async function getVideoDetail() {
         params: { vid: route.params.vid },
     })
     if (res.data.code === 404) {
-        router.push('/404')
-        return false
+        throw createError({ statusCode: 404, statusMessage: 'Video Not Found' })
     }
     if (res.data.data) {
         video.value = res.data.data.video
@@ -758,7 +753,7 @@ function createChat() {
         })
         return
     }
-    openNewPage(`/message/whisper/${user.value.uid}`)
+ $biliSiteNavigate('message', `/whisper/${user.value.uid}`, '_blank')
 }
 
 function handleScroll() {
@@ -903,7 +898,7 @@ function sendDanmu(dm: any) {
 }
 
 async function changeVideo(vid: string | number) {
-    await router.push(`/video/${vid}`)
+    await $biliSiteNavigate('www', `/video/${vid}`)
     await initWebsocket()
     if (await getVideoDetail()) {
         await getDanmuList()

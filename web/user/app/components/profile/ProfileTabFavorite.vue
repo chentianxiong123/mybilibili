@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -354,7 +355,7 @@ const selectFavoriteFolder = (collection) => {
 // 播放收藏视频
 const playAllFavorites = () => {
   if (favorites.value.videos.length > 0) {
-    router.push(`/manuscript/${favorites.value.videos[0].id}`)
+    $biliSiteNavigate('www', `/video/${favorites.value.videos[0].id}`)
   } else {
     ElMessage.info('暂无收藏视频')
   }
@@ -415,7 +416,7 @@ watch(() => props.userId, () => {
         @play-all="playAllFavorites"
         @update:active-sort="value => favorites.activeSort = value"
         @update:search-keyword="value => favorites.searchKeyword = value"
-        @navigate="id => router.push(`/manuscript/${id}`)"
+        @navigate="id => $biliSiteNavigate('www', `/video/${id}`)"
       />
     </div>
 

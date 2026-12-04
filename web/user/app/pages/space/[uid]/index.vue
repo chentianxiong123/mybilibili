@@ -12,12 +12,12 @@
                 <!-- B站 置顶区无“置顶视频”标题（.section-wrap__header 只有 .radio-filter）；
                      编辑/取消置顶按钮在大卡信息区底部（B站 本人视角可见） -->
                 <div class="pinned-content" v-if="pinnedVideo">
-                    <a :href="`/video/${pinnedVideo.bvid || pinnedVideo.id}`" target="_blank" class="pinned-cover">
+                    <a :href="$biliSiteHref('www', `/video/${pinnedVideo.bvid || pinnedVideo.id}`)" target="_blank" class="pinned-cover">
                         <img v-if="pinnedVideo.coverUrl" :src="pinnedVideo.coverUrl" alt="">
                         <span class="pinned-length" v-if="pinnedVideo.duration">{{ pinnedVideo.duration }}</span>
                     </a>
                     <div class="pinned-info">
-                        <a :href="`/video/${pinnedVideo.bvid || pinnedVideo.id}`" target="_blank" class="pinned-title">{{ pinnedVideo.title }}</a>
+                        <a :href="$biliSiteHref('www', `/video/${pinnedVideo.bvid || pinnedVideo.id}`)" target="_blank" class="pinned-title">{{ pinnedVideo.title }}</a>
                         <div class="pinned-meta">
                             <span><i class="iconfont icon-bofangliang"></i>{{ handleNum(pinnedVideo.viewCount || 0) }}</span>
                             <span><i class="iconfont icon-pinglun"></i>{{ handleNum(pinnedVideo.commentCount || 0) }}</span>
@@ -38,11 +38,11 @@
             <!-- 视频 -->
             <div class="section video">
                 <h3 class="section-title">
-                    <span class="t" @click="$router.push(`/space/${uid}/video`)">视频</span>
+                    <span class="t" @click="$biliSiteNavigate('space', `/${uid}/video`)">视频</span>
                     <span class="count">{{ videoCount }}</span>
                     <div class="section-actions">
                         <button v-if="videoList.length" class="play-all" @click="playAll"><i class="iconfont icon-bofangliang"></i>播放全部</button>
-                        <span class="more" @click="$router.push(`/space/${uid}/video`)">查看更多<i class="iconfont icon-youjiantou"></i></span>
+                        <span class="more" @click="$biliSiteNavigate('space', `/${uid}/video`)">查看更多<i class="iconfont icon-youjiantou"></i></span>
                     </div>
                     <div class="be-tab" v-if="videoCount > 1">
                         <ul class="be-tab-inner">
@@ -61,11 +61,11 @@
                 </h3>
                 <div class="video-content">
                     <div class="small-item" v-for="(item, index) in videoList.slice(0, 10)" :key="item.video.vid || index">
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="cover">
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="cover">
                             <img v-if="item.video.coverUrl" :src="item.video.coverUrl" alt="">
                             <span v-if="item.video.duration" class="length">{{ handleDuration(item.video.duration) }}</span>
                         </a>
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="title" :title="item.video.title">{{ item.video.title }}</a>
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="title" :title="item.video.title">{{ item.video.title }}</a>
                         <div class="meta">
                             <span class="play" v-if="item.stats">
                                 <svg t="1711216187515" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4408" id="mx_n_1711216187515" width="14" height="14"><path d="M800 128H224C134.4 128 64 198.4 64 288v448c0 89.6 70.4 160 160 160h576c89.6 0 160-70.4 160-160V288c0-89.6-70.4-160-160-160z m96 608c0 54.4-41.6 96-96 96H224c-54.4 0-96-41.6-96-96V288c0-54.4 41.6-96 96-96h576c54.4 0 96 41.6 96 96v448z" p-id="4409"></path><path d="M684.8 483.2l-256-112c-22.4-9.6-44.8 6.4-44.8 28.8v224c0 22.4 22.4 38.4 44.8 28.8l256-112c25.6-9.6 25.6-48 0-57.6z" p-id="4410"></path></svg>
@@ -79,20 +79,20 @@
             <!-- 收藏夹 -->
             <div class="section fav">
                 <h3 class="section-title">
-                    <span class="t" @click="$router.push(`/space/${uid}/favlist`)">收藏夹</span>
+                    <span class="t" @click="$biliSiteNavigate('space', `/${uid}/favlist`)">收藏夹</span>
                     <span class="count">{{ favList.length }}</span>
-                    <span class="more" @click="$router.push(`/space/${uid}/favlist`)">查看更多<i class="iconfont icon-youjiantou"></i></span>
+                    <span class="more" @click="$biliSiteNavigate('space', `/${uid}/favlist`)">查看更多<i class="iconfont icon-youjiantou"></i></span>
                 </h3>
                 <div class="fav-content">
                     <div v-for="item in visibleFavList.slice(0, 10)" :key="item.fid">
                         <div class="fav-item">
-                            <div class="fav-covers" @click="$router.push(`/space/${uid}/favlist?fid=${item.fid}`)">
+                        <div class="fav-covers" @click="$biliSiteNavigate('space', `/${uid}/favlist?fid=${item.fid}`)">
                                 <img v-if="item.cover" :src="item.cover" alt="">
                             </div>
                             <span class="fav-count">{{ item.count }}</span>
                             <div class="m">
                                 <span class="state">{{ item.visible === 1 ? '公开' : '私密' }}</span>
-                                <a class="name" :title="item.title" @click="$router.push(`/space/${uid}/favlist?fid=${item.fid}`)">{{ item.title }}</a>
+                                <a class="name" :title="item.title" @click="$biliSiteNavigate('space', `/${uid}/favlist?fid=${item.fid}`)">{{ item.title }}</a>
                             </div>
                         </div>
                     </div>
@@ -105,7 +105,7 @@
                 </h3>
                 <div class="love-content">
                     <div class="small-item" v-for="(item, index) in loveVideos" :key="index">
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="cover" v-if="item.video.status === 1">
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="cover" v-if="item.video.status === 1">
                             <img :src="item.video.coverUrl" alt="">
                             <span class="length">{{ handleDuration(item.video.duration) }}</span>
                         </a>
@@ -113,7 +113,7 @@
                             <p>视频已失效</p>
                             <div class="delete-from">{{ item.video.status === 3 ? '已被UP主删除' : '视频审核中' }}</div>
                         </div>
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="title" :title="item.video.title" v-if="item.video.status === 1">{{ item.video.title }}</a>
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="title" :title="item.video.title" v-if="item.video.status === 1">{{ item.video.title }}</a>
                         <p class="title" v-else>已失效视频</p>
                         <div class="meta">
                             <span class="play" v-if="item.video.status === 1">
@@ -135,14 +135,14 @@
                 </h3>
                 <div class="coin-content">
                     <div class="small-item" v-for="(item, index) in coinVideos" :key="index">
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="cover" v-if="item.video.status === 1">
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="cover" v-if="item.video.status === 1">
                             <img :src="item.video.coverUrl" alt="">
                             <span class="length">{{ handleDuration(item.video.duration) }}</span>
                         </a>
                         <div class="disable-cover" v-else>
                             <p>视频已失效</p>
                         </div>
-                        <a :href="`/video/${item.video.bvid || item.video.vid}`" target="_blank" class="title" :title="item.video.title" v-if="item.video.status === 1">{{ item.video.title }}</a>
+                        <a :href="$biliSiteHref('www', `/video/${item.video.bvid || item.video.vid}`)" target="_blank" class="title" :title="item.video.title" v-if="item.video.status === 1">{{ item.video.title }}</a>
                         <p class="title" v-else>已失效视频</p>
                         <div class="meta">
                             <span class="play" v-if="item.video.status === 1">
@@ -165,14 +165,14 @@
                 <div class="auth-desc">获得认证，享受多重认证福利！</div>
             </div>
             <div class="section aside-card creator-card">
-                <a href="/platform/home" target="_blank" class="creator-title"><i class="iconfont icon-dianshi"></i> 创作中心<i class="iconfont icon-youjiantou"></i></a>
+                <a :href="$biliSiteHref('member', '/platform/home')" target="_blank" class="creator-title"><i class="iconfont icon-dianshi"></i> 创作中心<i class="iconfont icon-youjiantou"></i></a>
                 <div class="creator-list">
-                    <a class="creator-item" href="/platform/upload/video" target="_blank"><i class="iconfont icon-shangchuan"></i><span>视频投稿</span></a>
-                    <a class="creator-item" href="/platform/upload-manager/manuscript" target="_blank"><i class="iconfont icon-shipin"></i><span>稿件管理</span></a>
+                    <a class="creator-item" :href="$biliSiteHref('member', '/platform/upload/video/frame')" target="_blank"><i class="iconfont icon-shangchuan"></i><span>视频投稿</span></a>
+                    <a class="creator-item" :href="$biliSiteHref('member', '/platform/upload-manager/manuscript')" target="_blank"><i class="iconfont icon-shipin"></i><span>稿件管理</span></a>
                 </div>
                 <div class="creator-promos">
-                    <a href="/platform/data-up" target="_blank">创作激励</a>
-                    <a href="/platform/home" target="_blank">创作活动</a>
+                    <a :href="$biliSiteHref('member', '/platform/data-up')" target="_blank">创作激励</a>
+                    <a :href="$biliSiteHref('member', '/platform/home')" target="_blank">创作活动</a>
                 </div>
             </div>
             <div class="section aside-card notice-card">
@@ -182,7 +182,7 @@
             <div class="section user-info">
                 <p class="user-info-title">
                     <span class="info-title">个人资料</span>
-                    <a href="/account-center/info" target="_blank" v-if="uid === this.$store.state.user.uid">
+                    <a :href="$biliSiteHref('account', '/account/info')" target="_blank" v-if="uid === this.$store.state.user.uid">
                         <span class="change-info-btn">修改资料</span>
                     </a>
                 </p>
@@ -287,7 +287,7 @@ export default {
     methods: {
         playAll() {
             const video = this.videoList[0]?.video;
-            if (video) window.open(`/video/${video.bvid || video.vid}`, '_blank');
+            if (video) this.$biliSiteNavigate('www', `/video/${video.bvid || video.vid}`, '_blank');
         },
         // 获取用户的投稿视频
         async getVideoList() {

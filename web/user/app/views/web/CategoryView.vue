@@ -1,15 +1,24 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { ref, onMounted, nextTick, watch, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, View, Star } from '@element-plus/icons-vue'
 import { videoApi, categoryApi } from '@/api/client'
 import { getCategoryBanners } from '@/api/banner.ts'
 import { formatDuration, formatMonthDay, normalizeVideoCard } from '@/utils/videoCard.ts'
+import { canonicalCategoryPath } from '@/utils/categoryRoutes'
 import { useTabsVideoAlign } from '@/composables/useTabsVideoAlign'
 import VideoCard from '@/components/VideoCard.vue'
 
 const route = useRoute()
-const categoryId = ref(route.params.id)
+const props = defineProps<{ categoryId?: string | number }>()
+const routeCategoryId = computed(() => {
+  if (props.categoryId !== undefined) return String(props.categoryId)
+  const raw = route.params.subId ?? route.params.tab ?? route.params.id ?? '0'
+  const value = Array.isArray(raw) ? raw.at(-1) : raw
+  return value === 'popular' || value === 'all' ? '0' : String(value)
+})
+const categoryId = ref(routeCategoryId.value)
 const categoryName = ref('')
 
 // 轮播图数据
@@ -156,13 +165,13 @@ const fetchCategoryBanners = async (catId) => {
 const goToVideo = (video) => {
   // 优先使用稿件ID
   const manuscriptId = video.manuscriptId || video.id
-  window.location.href = `/manuscript/${manuscriptId}`
+  window.location.href = $biliSiteHref('www', `/video/${manuscriptId}`)
 }
 
 // 跳转到作者主页
 const goToAuthor = (authorId) => {
   if (authorId) {
-    window.open(`/space/${authorId}`, '_blank')
+    $biliSiteNavigate('space', `/${authorId}`, '_blank')
   }
 }
 
@@ -223,7 +232,7 @@ const updateCurrentCategory = () => {
 }
 
 const goSubCategory = (cat) => {
-  router.push(`/category/${cat.id}`)
+  router.push(canonicalCategoryPath(cat.id))
 }
 
 // 二级分区的一级父分区（用于返回聚合页）
@@ -235,13 +244,13 @@ const parentCategory = computed(() => {
 const parentCategoryName = computed(() => parentCategory.value?.name || '上级分区')
 
 const goParentCategory = () => {
-  if (parentCategory.value) router.push(`/category/${parentCategory.value.id}`)
+  if (parentCategory.value) router.push(canonicalCategoryPath(parentCategory.value.id))
 }
 
 const router = useRouter()
 
 // 监听路由参数变化，当categoryId变化时重新加载数据
-watch(() => route.params.id, (newId) => {
+watch(routeCategoryId, (newId) => {
   if (!import.meta.client || !newId) return
   categoryId.value = newId
     hasLoadedVideos.value = false
@@ -274,7 +283,7 @@ onMounted(async () => {
         <div class="sub-tabs">
           <div
             :class="['sub-tab', { 'active': categoryId === '0' }]"
-            @click="router.push('/category/0')"
+            @click="router.push(canonicalCategoryPath(0))"
           >热门</div>
         </div>
       </div>

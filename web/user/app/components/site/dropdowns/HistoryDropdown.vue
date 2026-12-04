@@ -146,7 +146,7 @@ export default {
       if (targetId) {
         const t = Number(video.progressSeconds) || 0
         const query = t > 0 ? `?t=${Math.floor(t)}` : ''
-        window.location.href = `/manuscript/${targetId}${query}`
+        window.location.href = this.$biliSiteHref('www', `/video/${targetId}${query}`)
       }
     }
   }

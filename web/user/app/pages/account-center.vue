@@ -34,13 +34,13 @@
                     </ul>
                     <ul class="account-ul">
                         <li class="account-item-jump">
-                            <a :href="`/space/${this.$store.state.user.uid}`" target="_blank" class="jump-link">
+                            <a v-if="userSpaceHref" :href="userSpaceHref" target="_blank" class="jump-link">
                                 个人空间
                                 <i class="iconfont icon-youjiantou"></i>
                             </a>
                         </li>
                         <li class="account-item-jump">
-                            <a :href="`/platform`" target="_blank" class="jump-link">
+                            <a :href="$biliSiteHref('member', '/platform/home')" target="_blank" class="jump-link">
                                 创作中心
                                 <i class="iconfont icon-youjiantou"></i>
                             </a>
@@ -70,14 +70,20 @@ export default {
         return {
             // 导航栏列表
             navList: [
-                { name: "首    页", path: '/account-center/home' },
-                { name: "我的信息", path: '/account-center/info' },
-                { name: "我的头像", path: '/account-center/avatar' },
-                { name: "账号安全", path: '/account-center/security' },
-                { name: "登录记录", path: '/account-center/login-logs' },
+                { name: "首    页", path: '/account/home' },
+                { name: "我的信息", path: '/account/info' },
+                { name: "我的头像", path: '/account/avatar' },
+                { name: "账号安全", path: '/account/security' },
+                { name: "登录记录", path: '/account/login-logs' },
             ],
             activeIdx: 0,
             topBg: null,
+        }
+    },
+    computed: {
+        userSpaceHref() {
+            const uid = String(this.$store.state.user?.uid ?? '');
+            return /^[1-9]\d*$/.test(uid) ? this.$biliSiteHref('space', '/' + uid) : '';
         }
     },
     methods: {
@@ -109,7 +115,7 @@ export default {
         // 监听登录状态
         "$store.state.isLogin"(curr) {
             if (!curr) {
-                this.$router.push('/');
+                this.$biliSiteNavigate('www', '/');
             }
         },
         "$route.path"(curr) {

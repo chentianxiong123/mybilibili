@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { safeStorage } from '@/utils/safeStorage'
 import { commentApi } from '@/api/client'
 import { refreshUserWithNotify } from '@/utils/expNotify.ts'
@@ -89,7 +90,7 @@ const formatContentWithAtLinks = content => {
 }
 
 const goToAuthor = authorId => {
-  window.open(`/space/${authorId}`, '_blank')
+  $biliSiteNavigate('space', `/${authorId}`, '_blank')
 }
 
 const emojiList = [

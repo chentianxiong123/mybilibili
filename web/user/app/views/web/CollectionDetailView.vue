@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { $biliSiteHref, $biliSiteNavigate } = useNuxtApp()
 import { useAuth } from '@/composables/useAuth'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -143,7 +144,7 @@ const playManuscript = (manuscript, index) => {
   currentIndex.value = index
   // 跳转到视频播放页面
   if (manuscript.id) {
-    router.push(`/manuscript/${manuscript.id}`)
+    $biliSiteNavigate('www', `/video/${manuscript.id}`)
   }
 }
 
@@ -162,7 +163,7 @@ const goBack = () => {
 // 跳转到用户主页
 const goToUserProfile = () => {
   if (collection.value.userId) {
-    router.push(`/space/${collection.value.userId}`)
+    $biliSiteNavigate('space', `/${collection.value.userId}`)
   }
 }
 

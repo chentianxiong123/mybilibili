@@ -11,6 +11,8 @@ export default defineNuxtRouteMiddleware((to) => {
 
   // Web 路由守卫：未登录访问需登录页 → 跳首页（登录弹窗由组件触发）
   if (to.meta.requiresAuth && !hasAuthSession()) {
-    return navigateTo({ path: '/', query: { redirect: to.fullPath } })
+    const { $biliSiteHref } = useNuxtApp()
+    window.location.assign($biliSiteHref('www', '/'))
+    return abortNavigation()
   }
 })

@@ -167,7 +167,7 @@ const getDefaultCover = () => {
             v-for="video in collection.videos"
             :key="video.id"
             class="video-horizontal-item"
-            @click="router.push(`/manuscript/${video.id}`)"
+            @click="$biliSiteNavigate('www', `/video/${video.id}`)"
           >
             <div class="video-horizontal-cover">
               <img loading="lazy" decoding="async" :src="video.coverUrl || getDefaultCover()" :alt="video.title" class="video-cover-img">

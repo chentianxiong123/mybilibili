@@ -6,6 +6,7 @@ import { dynamicApi } from '@/api/dynamic.ts'
 import api from '@/api/client'
 import { usePrefetch } from '@/composables/usePrefetch'
 import { useZoomCompact } from '@/composables/useZoomCompact'
+import { canonicalCategoryPath } from '@/utils/categoryRoutes'
 
 const router = useRouter()
 const { prefetch } = usePrefetch()
@@ -105,12 +106,12 @@ onMounted(() => {
 
 const handleTabClick = (tab) => {
   activeTab.value = tab.name
-  router.push(`/category/${tab.id}`)
+  router.push(canonicalCategoryPath(tab.id))
 }
 
 const handleHotTabClick = () => {
   activeTab.value = hotTab.name
-  router.push(`/category/${hotTab.id}`)
+  router.push(canonicalCategoryPath(hotTab.id))
 }
 </script>
 
@@ -135,7 +136,7 @@ const handleHotTabClick = () => {
       <div
         :class="['hot-tab', { 'active': activeTab === hotTab.name }]"
         @click="handleHotTabClick"
-        @mouseenter="prefetch(`/category/${hotTab.id}`)"
+        @mouseenter="prefetch(canonicalCategoryPath(hotTab.id))"
       >
         <el-icon class="hot-icon"><Star /></el-icon>
         <span class="hot-text">{{ hotTab.name }}</span>
@@ -149,7 +150,7 @@ const handleHotTabClick = () => {
               :key="tab.id"
               :class="['tab-item', { 'active': activeTab === tab.name }]"
               @click="handleTabClick(tab)"
-              @mouseenter="prefetch(`/category/${tab.id}`)"
+              @mouseenter="prefetch(canonicalCategoryPath(tab.id))"
             >
               {{ tab.name }}
             </div>
@@ -160,7 +161,7 @@ const handleHotTabClick = () => {
               :key="tab.id"
               :class="['tab-item', { 'active': activeTab === tab.name }]"
               @click="handleTabClick(tab)"
-              @mouseenter="prefetch(`/category/${tab.id}`)"
+              @mouseenter="prefetch(canonicalCategoryPath(tab.id))"
             >
               {{ tab.name }}
             </div>

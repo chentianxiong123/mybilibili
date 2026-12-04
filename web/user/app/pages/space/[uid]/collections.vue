@@ -61,14 +61,14 @@
                 <div class="back-btn" @click="backToList"><i class="iconfont icon-youjiantou"></i> 返回合集列表</div>
                 <ul class="collection-video-list clearfix" v-if="detailManuscripts.length > 0">
                     <li class="small-item" v-for="(item, index) in detailManuscripts" :key="index">
-                        <a :href="`/manuscript/${item.id}`" target="_blank" class="cover" v-if="item.status === 3 || item.status === 1">
+                        <a :href="$biliSiteHref('www', '/video/' + item.id)" target="_blank" class="cover" v-if="item.status === 3 || item.status === 1">
                             <img v-if="item.coverUrl" :src="item.coverUrl" alt="">
                             <span v-if="item.duration" class="length">{{ handleDuration(item.duration) }}</span>
                         </a>
                         <div class="disable-cover" v-else>
                             <p>视频已失效</p>
                         </div>
-                        <a :href="`/manuscript/${item.id}`" target="_blank" class="title" :title="item.title" v-if="item.status === 3 || item.status === 1">{{ item.title }}</a>
+                        <a :href="$biliSiteHref('www', '/video/' + item.id)" target="_blank" class="title" :title="item.title" v-if="item.status === 3 || item.status === 1">{{ item.title }}</a>
                         <p class="title" v-else>{{ item.title }}</p>
                         <div class="meta">
                             <span class="play">
@@ -272,7 +272,7 @@ export default {
         // 播放全部
         playAll() {
             if (this.detailManuscripts.length > 0) {
-                window.open(`/manuscript/${this.detailManuscripts[0].id}`, '_blank');
+                this.$biliSiteNavigate('www', `/video/${this.detailManuscripts[0].id}`, '_blank');
             } else {
                 ElMessage.info('该合集暂无视频');
             }
