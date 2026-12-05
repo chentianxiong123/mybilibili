@@ -100,6 +100,14 @@ describe('auth utils', () => {
       expect(getCurrentUserId()).toBe(9)
     })
 
+    it('展示状态和空对象不能被识别为会话，含旧持久化键污染的情况', () => {
+      localStorage.setItem('user', JSON.stringify({ userInfo: { id: 42 }, isLoggedIn: false }))
+      expect(hasAuthSession()).toBe(false)
+      localStorage.setItem('user', '{}')
+      document.cookie = `user_info=%7B%7D; Path=/`
+      expect(hasAuthSession()).toBe(false)
+    })
+
     it('user_info 优先于 localStorage', () => {
       setAuthSession({ user: { id: 9 } })
       document.cookie = `user_info=${encodeURIComponent(JSON.stringify({ id: 3 }))}; Path=/`

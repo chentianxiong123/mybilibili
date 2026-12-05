@@ -1,5 +1,5 @@
 <template>
-    <div class="header-bar" :class="{ 'slide-down': isFixHeaderBar, 'light-background': lightBackground }">
+    <div class="header-bar" :class="{ 'slide-down': isFixHeaderBar, 'light-background': lightBackground, 'home-navigation': activityEntry }">
         <!-- 左边 -->
         <div class="left-entry">
             <div
@@ -22,24 +22,18 @@
             <a class="default-entry" :href="$biliSiteHref('www', '/anime/')" target="_blank" rel="noopener">
                 <span>番剧</span>
             </a>
-            <a class="default-entry" v-if="!usesFullNavigation" :href="$biliSiteHref('manga', '/')" target="_blank" rel="noopener">
-                <span>漫画</span>
-            </a>
+            <HeaderMenuLink v-if="!usesFullNavigation" kind="manga" label="漫画" :href="$biliSiteHref('manga', '/')" />
             <a class="default-entry" :href="$biliSiteHref('live', '/')" target="_blank" rel="noopener">
                 <span>直播</span>
             </a>
-            <a class="default-entry" :href="$biliSiteHref('game', '/platform')" target="_blank" rel="noopener">
-                <span>游戏中心</span>
-            </a>
+            <HeaderMenuLink kind="game" label="游戏中心" :href="$biliSiteHref('game', '/platform')" />
             <a class="default-entry" :href="$biliSiteHref('show', '/platform/home.html')" target="_blank" rel="noopener">
                 <span>会员购</span>
             </a>
-            <a class="default-entry" v-if="usesFullNavigation" :href="$biliSiteHref('manga', '/')" target="_blank" rel="noopener"><span>漫画</span></a>
-            <a class="default-entry" v-if="usesFullNavigation" :href="$biliSiteHref('www', '/match/home/')" target="_blank" rel="noopener"><span>赛事</span></a>
-            <a class="download-entry" :href="$biliSiteHref('app', '/')" target="_blank" rel="noopener" v-if="!isFixHeaderBar || usesFullNavigation">
-                <i class="iconfont icon-xiazai"></i>
-                <span>下载客户端</span>
-            </a>
+            <HeaderMenuLink v-if="usesFullNavigation" kind="manga" label="漫画" :href="$biliSiteHref('manga', '/')" />
+            <HeaderMenuLink v-if="usesFullNavigation" kind="match" label="赛事" :href="$biliSiteHref('www', '/match/home/')" />
+            <HeaderMenuLink v-if="activityEntry" kind="activity" label="活动" :href="$biliSiteHref('www', '/blackboard/era/reward-activity-list-page.html#/list')" />
+            <HeaderMenuLink v-if="!isFixHeaderBar || usesFullNavigation" kind="download" label="下载客户端" :href="$biliSiteHref('app', '/')" />
         </div>
         <!-- 中间 -->
         <div class="center-search-container" :style="isShowSearchInput ? '' : 'display: none;'">
@@ -169,9 +163,10 @@
         <div class="right-entry">
             <!-- 未登录状态 -->
             <div class="header-avatar-wrap" v-if="!this.$store.state.isLogin || !hasUserIdentity">
-                <div class="default-login" @click="openLoginDialog();">
-                    登录
-                </div>
+                <VPopover :gap="0" pop-style="padding-top: 19px;">
+                    <template #reference><span class="avatar-login-trigger"><button class="default-login" @click="openLoginDialog()">登录</button></span></template>
+                    <template #content><HeaderNavPanel kind="login" @login="openLoginDialog()" /></template>
+                </VPopover>
             </div>
             <!-- 登录后显示头像 -->
             <div v-else class="header-avatar-wrap" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
@@ -240,20 +235,20 @@
                     </div>
                 </div>
             </div>
-            <div class="vip-wrap" v-if="this.$store.state.isLogin">
-                <div class="right-entry--outside" @click="noPage">
-                    <i class="iconfont icon-huiyuan1"></i>
-                    <span>大会员</span>
-                </div>
+            <div class="vip-wrap">
+                <VPopover :gap="0" pop-style="padding-top: 15px;">
+                    <template #reference><a class="right-entry--outside" :href="$biliSiteHref('account', '/big')" target="_blank" rel="noopener"><HeaderEntryIcon name="vip" /><span>大会员</span></a></template>
+                    <template #content><HeaderNavPanel kind="vip" /></template>
+                </VPopover>
             </div>
             <div class="v-popover-wrap">
-                <VPopover pop-style="padding-top: 17px;">
+                <VPopover :gap="0" pop-style="padding-top: 15px;">
                     <template #reference>
                         <div class="red-num--dynamic" v-if="user.uid && msgUnread > 0">{{ msgUnread > 99 ? '99+' : msgUnread }}</div>
-                <div class="right-entry--outside" @click="this.$store.state.isLogin ? this.$biliSiteNavigate('message', '/whisper', '_blank') : openLoginDialog();">
-                            <i class="iconfont icon-xinfeng"></i>
+                <button type="button" class="right-entry--outside" @click="this.$store.state.isLogin ? this.$biliSiteNavigate('message', '/whisper', '_blank') : openLoginDialog();">
+                            <HeaderEntryIcon name="message" />
                             <span>消息</span>
-                        </div>
+                        </button>
                     </template>
                     <template #content>
                         <div class="message-entry-popover" v-if="this.$store.state.isLogin">
@@ -300,12 +295,12 @@
                 </VPopover>
             </div>
             <div class="v-popover-wrap">
-                <VPopover pop-style="padding-top: 17px;">
+                <VPopover :gap="0" pop-style="padding-top: 15px;">
                     <template #reference>
-                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/dynamic') : openLoginDialog();">
-                            <i class="iconfont icon-fengche"></i>
+                        <button type="button" class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/dynamic') : openLoginDialog();">
+                            <HeaderEntryIcon name="dynamic" />
                             <span>动态</span>
-                        </div>
+                        </button>
                     </template>
                     <template #content>
                         <DynamicDropdown v-if="this.$store.state.isLogin" />
@@ -319,12 +314,12 @@
                 </VPopover>
             </div>
             <div class="v-popover-wrap">
-                <VPopover :pop-style="this.$store.state.isLogin ? 'padding-top: 17px; margin-left: -100px;' : 'padding-top: 17px;'">
+                <VPopover :gap="0" :align="this.$store.state.isLogin ? 'end' : 'center'" pop-style="padding-top: 15px;">
                     <template #reference>
-                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openFavorites() : openLoginDialog();">
-                            <i class="iconfont icon-shoucang"></i>
+                        <button type="button" class="right-entry--outside" @click="this.$store.state.isLogin ? openFavorites() : openLoginDialog();">
+                            <HeaderEntryIcon name="favorite" />
                             <span>收藏</span>
-                        </div>
+                        </button>
                     </template>
                     <template #content>
                         <FavoriteDropdown v-if="this.$store.state.isLogin" />
@@ -338,12 +333,12 @@
                 </VPopover>
             </div>
             <div class="v-popover-wrap">
-                <VPopover :pop-style="this.$store.state.isLogin ? 'padding-top: 17px; margin-left: -50px;' : 'padding-top: 17px;'">
+                <VPopover :gap="0" :align="this.$store.state.isLogin ? 'end' : 'center'" pop-style="padding-top: 15px;">
                     <template #reference>
-                        <div class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/account/history') : openLoginDialog();">
-                            <i class="iconfont icon-lishijilu"></i>
+                        <button type="button" class="right-entry--outside" @click="this.$store.state.isLogin ? openNewPage('/account/history') : openLoginDialog();">
+                            <HeaderEntryIcon name="history" />
                             <span>历史</span>
-                        </div>
+                        </button>
                     </template>
                     <template #content>
                         <HistoryDropdown v-if="this.$store.state.isLogin" />
@@ -361,19 +356,14 @@
             @click="this.$store.state.isLogin ? this.$biliSiteNavigate('member', '/platform/home', '_blank') : openLoginDialog();"
             >
                 <div class="right-entry--outside">
-                    <i class="iconfont icon-dengpao"></i>
+                    <HeaderEntryIcon name="creator" />
                     <span>创作中心</span>
                 </div>
             </div>
-            <div
-                class="right-entry-item right-entry-item--upload"
-            @click="this.$store.state.isLogin ? this.$biliSiteNavigate('member', '/platform/upload/video/frame', '_blank') : openLoginDialog();"
-            >
-                <div class="upload-buttom">
-                    <i class="iconfont icon-shangchuan"></i>
-                    <span>投稿</span>
-                </div>
-            </div>
+            <VPopover class="right-entry-item right-entry-item--upload" align="end" :gap="0" pop-style="padding-top: 19px;">
+                <template #reference><button class="upload-buttom" @click="this.$store.state.isLogin ? this.$biliSiteNavigate('member', '/platform/upload/video/frame', '_blank') : openLoginDialog()"><i class="iconfont icon-shangchuan" aria-hidden="true"></i><span>投稿</span></button></template>
+                <template #content><HeaderNavPanel kind="upload" :logged-in="this.$store.state.isLogin" @login="openLoginDialog()" /></template>
+            </VPopover>
         </div>
     </div>
 
@@ -399,6 +389,9 @@ import { hasAuthSession } from "@/utils/auth.ts"
     let inTimer;  // 节流计时器
     let outTimer;
     import VPopover from '../popover/VPopover.vue';
+    import HeaderMenuLink from './HeaderMenuLink.vue';
+    import HeaderEntryIcon from './HeaderEntryIcon.vue';
+    import HeaderNavPanel from './HeaderNavPanel.vue';
     import VLevel from '@/components/site/UserCard/VLevel.vue';
     import LoginRegister from '../loginRegister/LoginRegister.vue';
     import DynamicDropdown from '../dropdowns/DynamicDropdown.vue';
@@ -412,6 +405,8 @@ import { hasAuthSession } from "@/utils/auth.ts"
         name: "HeaderBarIndex",
         components: {
             VPopover,
+            HeaderMenuLink, HeaderEntryIcon,
+            HeaderNavPanel,
             VLevel,
             LoginRegister,
             DynamicDropdown,
@@ -444,6 +439,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
             }
         },
         props: {
+            activityEntry: { type: Boolean, default: false },
             lightBackground: {
                 type: Boolean,
                 default: false,
@@ -731,6 +727,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 }
 
 .left-entry {
+    color: #fff;
     display: flex;
     align-items: center;
     flex-shrink: 0;     /*容器空间不足时不缩小，即固定大小*/
@@ -1137,6 +1134,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 }
 
 .default-login {
+    border: 0; padding: 0; font: inherit; cursor: pointer;
     position: absolute;
     top: 5px;
     left: 10px;
@@ -1145,7 +1143,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
     width: 36px;   /* 对齐 B站 .header-avatar-unlogin-entry 36×36（原 38） */
     height: 36px;
     border-radius: 50%;
-    background-color: var(--Pi4);
+    background-color: #00aeec;
     text-align: center;
     line-height: 36px;
     color: rgba(255, 255, 255, 0.9);
@@ -1449,10 +1447,12 @@ import { hasAuthSession } from "@/utils/auth.ts"
 
 .slide-down .right-entry--outside,
 .header-bar.light-background:not(.slide-down) .right-entry--outside {
+    border: 0; padding: 0; background: transparent; font-family: inherit; text-decoration: none;
     color: var(--text2);
 }
 
 .right-entry--outside {
+    border: 0; padding: 0; background: transparent; font-family: inherit; text-decoration: none;
     display: flex;
     align-items: center;
     flex-direction: column;
@@ -1465,6 +1465,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
     cursor: pointer;
 }
 
+.right-entry--outside .header-entry-icon { flex-shrink: 0; }
 .right-entry--outside .iconfont {
     font-size: 20px;
     display: inline-block;
@@ -1514,12 +1515,14 @@ import { hasAuthSession } from "@/utils/auth.ts"
 }
 
 .not-login {
+    min-height: 128px;
     user-select: none;
     -webkit-user-select: none;
     -moz-user-select: none;
     -ms-user-select: none;
-    padding: 22px 20px;
-    width: 340px;
+    box-sizing: border-box;
+    padding: 20px;
+    width: 359px;
 }
 
 .not-login-tips {
@@ -1533,7 +1536,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 .not-login-btn {
     border-radius: 8px;
     color: #fff;
-    background-color: var(--brand_pink);
+    background-color: #00aeec;
     height: 40px;
     width: 100%;
     text-align: center;
@@ -1547,6 +1550,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 }
 
 .upload-buttom {
+    border: 0; padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1598,6 +1602,42 @@ import { hasAuthSession } from "@/utils/auth.ts"
     }
 }
 
+
+.header-bar.slide-down .left-entry,
+.header-bar.light-background .left-entry { color: var(--text1); }
+.avatar-login-trigger { position: relative; display: block; width: 50px; height: 50px; }
+.home-navigation { --header-link-gap: 20px; min-width: 1100px; left: max(50%, 550px); }
+.home-navigation .left-entry { font-size: 14px; }
+.home-navigation .entry-title, .home-navigation .default-entry { margin-right: var(--header-link-gap); }
+.home-navigation .entry-title .icon-dianshi { font-size: 18px; margin-right: 6px; }
+.home-navigation .center-search-container { min-width: 181px; margin-inline: 30px; }
+.home-navigation .right-entry { margin-left: 0; }
+.home-navigation .header-avatar-wrap { padding-right: 0; width: 50px; height: 50px; }
+.home-navigation .default-login { left: 7px; top: 7px; }
+.home-navigation .mini-avatar--small { left: 7px; top: 7px; width: 36px; height: 36px; }
+.home-navigation .right-entry--outside { font-size: 13px; line-height: 1.6; text-decoration: none; }
+.home-navigation .right-entry--outside .iconfont { font-size: 22px; line-height: 22px; }
+.home-navigation .right-entry-item--upload { margin-left: 16px; }
+.home-navigation .upload-buttom { margin-left: 0; }
+@media (min-width: 2200px) {
+    .home-navigation .left-entry { font-size: 16px; }
+    .home-navigation .center-search-container { margin-inline: 50px; }
+}
+@media (min-width: 1367px) and (max-width: 1700.9px) {
+    .home-navigation { --header-link-gap: 15px; }
+    .home-navigation .center-search-container { margin-inline: 20px; }
+    .home-navigation .right-entry-item--upload { margin-left: 10px; }
+}
+@media (max-width: 1366.9px) {
+    .home-navigation { --header-link-gap: 10px; }
+    .home-navigation .center-search-container { margin-inline: 10px; }
+    .home-navigation .right-entry > :not(:last-child) { margin-right: 8px; }
+    .home-navigation .right-entry--outside { min-width: 25px; margin: 0; }
+    .home-navigation .right-entry-item--upload { margin-left: 8px; }
+}
+
+@media (max-width: 1099.9px) { .home-navigation .right-entry-item--upload { margin-left: 0; } }
+
 /* 跳动效果 */
 @keyframes jump {
   0%, 100% {
@@ -1608,7 +1648,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
   }
 }
 
-.default-entry:hover span, .right-entry--outside:hover .iconfont {
+.default-entry:hover span, .right-entry--outside:hover .iconfont, .right-entry--outside:hover .header-entry-icon {
     animation: jump 0.3s; /* 应用跳动动画效果 */
 }
 </style>

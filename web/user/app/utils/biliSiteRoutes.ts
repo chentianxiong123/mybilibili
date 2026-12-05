@@ -94,7 +94,7 @@ export function isCanonicalBiliPath(family: BiliSiteFamily, pathname: string) {
     case 'show':
       return pathname === '/platform/home.html'
     case 'account':
-      return accountPath.test(pathname)
+      return pathname === '/big' || accountPath.test(pathname)
     case 'member':
       return memberPaths.some(pattern => pattern.test(pathname))
     case 'message':
@@ -111,7 +111,7 @@ export const biliCanonicalRouteFamilies = {
   manga: ['/'],
   music: ['/pc/music-center/'],
   show: ['/platform/home.html'],
-  account: ['/account/home', '/account/info', '/account/avatar', '/account/security', '/account/login-logs'],
+  account: ['/big', '/account/home', '/account/info', '/account/avatar', '/account/security', '/account/login-logs'],
   member: ['/platform/home', '/platform/upload/video/frame', '/platform/upload-manager/manuscript'],
   message: ['/whisper', '/whisper/{uid}', '/reply', '/at', '/love', '/system', '/ai', '/config'],
 } as const satisfies Record<BiliSiteFamily, readonly string[]>

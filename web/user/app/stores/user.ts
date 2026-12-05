@@ -214,21 +214,10 @@ export const useUserStore = (defineStore as any)('user', {
     }
   },
 
-  // 持久化配置
+  // 展示状态与 auth.ts 的 user 会话快照使用不同键，避免刷新后误判登录。
   persist: {
-    // 启用持久化
-    enabled: true,
-    // 持久化策略
-    strategies: [
-      {
-        // 存储名称
-        key: 'userStore',
-        // 存储方式
-        storage: localStorage,
-        // 存储字段
-        // 不持久化凭证：token / refreshToken 只存在于 HttpOnly cookie
-        paths: ['userInfo', 'isLoggedIn']
-      }
-    ]
+    key: 'userStore',
+    storage: localStorage,
+    pick: ['userInfo', 'isLoggedIn']
   }
 })

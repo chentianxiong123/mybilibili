@@ -1,7 +1,7 @@
 <template>
     <div class="index">
         <div class="large-header">
-            <HeaderBar :isFixHeaderBar="isFixHeaderBar"></HeaderBar>
+            <HeaderBar :isFixHeaderBar="isFixHeaderBar" full-navigation activity-entry></HeaderBar>
             <header :style="topBg ? { backgroundImage: `url('${topBg}')` } : {}">
                 <div class="header-banner__inner">
                     <div class="logo-box">

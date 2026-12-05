@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import { createApp, nextTick } from 'vue'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 
 // Mock API client
 vi.mock('@/api/client', () => ({
@@ -29,6 +31,25 @@ describe('user store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+  })
+
+  it('持久化只写 userStore，不覆盖会话 user 快照，刷新后仍保持未登录', async () => {
+    localStorage.clear()
+    localStorage.setItem('user', JSON.stringify({ id: 42, nickname: '会话用户' }))
+    const pinia = createPinia().use(piniaPluginPersistedstate)
+    createApp({}).use(pinia)
+    const store = useUserStore(pinia)
+    store.$patch({ userInfo: { ...store.userInfo, nickname: '展示状态' }, isLoggedIn: false })
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem('user')!)).toEqual({ id: 42, nickname: '会话用户' })
+    const persisted = JSON.parse(localStorage.getItem('userStore')!)
+    expect(Object.keys(persisted).sort()).toEqual(['isLoggedIn', 'userInfo'])
+    const restoredPinia = createPinia().use(piniaPluginPersistedstate)
+    createApp({}).use(restoredPinia)
+    const restored = useUserStore(restoredPinia)
+    expect(restored.userInfo.nickname).toBe('展示状态')
+    expect(restored.isLoggedIn).toBe(false)
+    localStorage.clear()
   })
 
   describe('初始状态', () => {

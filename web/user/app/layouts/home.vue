@@ -27,7 +27,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
 
 <template>
   <div class="layout-home">
-    <HeaderBar :isFixHeaderBar="isFixHeaderBar" />
+    <HeaderBar :isFixHeaderBar="isFixHeaderBar" full-navigation activity-entry />
     <div class="home-hero">
       <TopBackground />
       <CategoryTabs />

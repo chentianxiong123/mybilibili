@@ -12,7 +12,7 @@ const mountHeader = (props = {}, state = { isLogin: false, user: {}, msgUnread: 
       $biliSiteNavigate: vi.fn(),
       $store: { state },
     },
-    stubs: { ElInput: true, ElDialog: true, ElIcon: true, CircleCloseFilled: true, Close: true },
+    stubs: { HeaderMenuLink: false, HeaderNavPanel: true, VPopover: { template: '<div><slot name="reference" /></div>' }, ElInput: true, ElDialog: true, ElIcon: true, CircleCloseFilled: true, Close: true },
   },
 })
 
@@ -50,6 +50,13 @@ describe('顶部板块入口', () => {
     expect(wrapper.find('.default-login').exists()).toBe(true)
     expect(wrapper.find('.header-avatar-wrap--container').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('/undefined')
+    wrapper.unmount()
+  })
+  it('首页活动、赛事与大会员在未登录时可见且链接留在本站', () => {
+    const wrapper = mountHeader({ fullNavigation: true, activityEntry: true })
+    expect(wrapper.findAll('.left-entry a').map(link => link.text())).toEqual(['番剧', '直播', '游戏中心', '会员购', '漫画', '赛事', '活动', '下载客户端'])
+    expect(wrapper.get('.activity-trigger').attributes('href')).toBe('http://www.bili.localhost/blackboard/era/reward-activity-list-page.html#/list')
+    expect(wrapper.get('.vip-wrap a').attributes('href')).toBe('http://account.bili.localhost/big')
     wrapper.unmount()
   })
 })

@@ -87,6 +87,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   }
 
   if (family === 'account') {
+    addRoute('/big', 'bili-vip-center', () => import('../views/web/VipCenterView.vue'))
     removePath('/account')
     router.addRoute({
       path: '/account',

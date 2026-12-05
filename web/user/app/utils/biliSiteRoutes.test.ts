@@ -39,6 +39,8 @@ describe('strict service-host routing', () => {
     expect(isCanonicalBiliPath('game', '/platform')).toBe(true)
     expect(isCanonicalBiliPath('show', '/platform/home.html')).toBe(true)
     expect(isCanonicalBiliPath('account', '/account/info')).toBe(true)
+    expect(isCanonicalBiliPath('account', '/big')).toBe(true)
+    expect(isCanonicalBiliPath('www', '/big')).toBe(false)
     expect(isCanonicalBiliPath('member', '/platform/upload/video/frame')).toBe(true)
     expect(isCanonicalBiliPath('www', '/anime/index')).toBe(true)
     expect(isCanonicalBiliPath('message', '/whisper/42')).toBe(true)

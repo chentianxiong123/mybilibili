@@ -107,9 +107,9 @@ export function getCurrentUserId() {
 }
 
 export function hasAuthSession() {
-  if (getSessionUser()) return true
-  if (getStoredUser()) return true
-  return false
+  const session = getSessionUser()
+  const stored = getStoredUser()
+  return Boolean(session?.id || stored?.id || stored?.user_id)
 }
 
 /**
