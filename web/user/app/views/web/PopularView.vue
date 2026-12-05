@@ -106,7 +106,7 @@ useHead(() => ({ title: (tabs.find(tab => tab.id === props.tab)?.title || 'çƒ­é—
 
 <style scoped>
 .popular-page { min-height: 100vh; max-width: 2560px; margin: 0 auto; background: #fff; }
-.popular-banner { position: relative; height: 155px; }
+.popular-banner { position: relative; height: clamp(155px, 9.375vw, 240px); }
 .popular-banner :deep(.top-background) { height: 100%; padding: 0; }
 .popular-banner :deep(.gradient-overlay) { background: linear-gradient(#0003, transparent); }
 .banner-logo { position: absolute; left: max(calc((100% - 1286px) / 2 + 20px), 40px); bottom: 25px; }
@@ -141,7 +141,6 @@ useHead(() => ({ title: (tabs.find(tab => tab.id === props.tab)?.title || 'çƒ­é—
 .popular-error, .popular-more { text-align: center; padding: 30px 0; color: #9499a0; }
 .popular-error button, .popular-more button { padding: 8px 24px; border-radius: 4px; border: 1px solid #e3e5e7; background: white; color: #61666d; cursor: pointer; }
 .popular-more button:disabled { cursor: wait; opacity: .6; }
-@media (min-width: 1700px) { .popular-banner { height: 180px; } }
 @media (max-width: 1300px) { .popular-container { width: 1070px; } }
 @media (max-width: 1139.9px) { .popular-container { margin-left: 0; margin-right: 0; } }
 </style>

@@ -2,7 +2,7 @@
     <div class="videoDetail">
         <HeaderBar :isFixHeaderBar="true" :full-navigation="true"></HeaderBar>
         <div class="video-container">
-            <div class="left-container" :style="`width: ${playerSize.width}px;`">
+            <div class="left-container" :style="{ width: `${playerSize.width}px`, '--video-player-height': `${playerSize.height}px` }">
                 <!-- 标题 -->
                 <div class="video-info-container">
                     <h1 :title="video.title" class="video-title">{{ video.title }}</h1>
@@ -781,8 +781,8 @@ function handleDanmuListUpdate(list: any[]) {
 }
 
 function changeWindowSize() {
-    const viewportWidth = document.documentElement.clientWidth || window.innerWidth
-    Object.assign(playerSize, videoPageSize(viewportWidth, window.innerHeight))
+    const contentWidth = document.documentElement.clientWidth || window.innerWidth
+    Object.assign(playerSize, videoPageSize(window.innerWidth, window.innerHeight, contentWidth))
     const playerEl = document.querySelector('.video-player')
     if (playerEl) {
         const minRequired = 632
@@ -1079,6 +1079,10 @@ watch(
     max-width: 100%;
     min-width: 0;
     flex-shrink: 0;
+}
+
+.left-container :deep(.video-player) {
+    height: var(--video-player-height) !important;
 }
 
 .video-info-container {

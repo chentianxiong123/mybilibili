@@ -45,12 +45,14 @@ onMounted(() => { void load() })
         <AnimePosterSection title="猜你喜欢" :videos="videos" :loading="loading" :error="error" @retry="load" />
       </div>
     </main>
-    <nav class="anime-channel-rail" aria-label="更多视频频道">
-      <a v-for="channel in channelLinks" :key="channel.href" :href="channel.href">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="channel.icon" /></svg>
-        <span>{{ channel.name }}</span>
-      </a>
-    </nav>
+    <div class="anime-rail-container">
+      <nav class="anime-channel-rail" aria-label="更多视频频道">
+        <a v-for="channel in channelLinks" :key="channel.href" :href="channel.href">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="channel.icon" /></svg>
+          <span>{{ channel.name }}</span>
+        </a>
+      </nav>
+    </div>
     <ChannelFooter />
   </div>
 </template>
@@ -76,11 +78,19 @@ onMounted(() => { void load() })
 .anime-home :deep(.anime-wrapper) { width: var(--anime-wrapper-width); max-width: 1780px; margin-inline: auto; }
 .anime-home :deep(.hero-thumbnails.anime-wrapper) { width: calc(var(--anime-wrapper-width) + 6px); max-width: 1786px; }
 .anime-main { display: flow-root; }
-.anime-channel-rail { position: fixed; top: calc(50% - 25px); right: 0; z-index: 20; width: 40px; border: 1px solid #e3e5e7; border-radius: 6px 0 0 6px; background: #fff; }
-.anime-channel-rail a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 54px; font-size: 11px; line-height: 15px; color: #18191c; text-decoration: none; }
+.anime-rail-container { position: fixed; inset: 0; z-index: 20; width: var(--anime-wrapper-width); max-width: 1780px; margin-inline: auto; pointer-events: none; }
+/* The reference anchors its channel group above the lower utility area:
+   40px bottom inset + 113px for utility controls and their spacing. */
+.anime-channel-rail { position: absolute; bottom: 153px; left: calc(100% + 20px); box-sizing: content-box; width: 42px; border: 1px solid #e3e5e7; border-radius: 6px; background: #fff; pointer-events: auto; font-size: 11px; line-height: normal; text-align: center; }
+.anime-channel-rail a { display: block; padding-block: 6px; line-height: normal; color: #18191c; text-decoration: none; }
+.anime-channel-rail a:first-child { padding-top: 8px; }
+.anime-channel-rail span { display: block; line-height: normal; }
 .anime-channel-rail a:hover, .anime-channel-rail a:focus-visible { color: #00aeec; background: #f6f7f8; }
-.anime-channel-rail svg { width: 24px; height: 24px; }
-@media (max-height: 640px) { .anime-channel-rail { top: auto; bottom: 16px; } .anime-channel-rail a { height: 46px; } }
+.anime-channel-rail svg { display: inline; width: 24px; height: 24px; vertical-align: baseline; }
+@media (max-width: 1139.8px) {
+  .anime-rail-container { width: 100vw; max-width: none; margin-inline: 0; }
+  .anime-channel-rail { left: calc(100% - 70px); }
+}
 .anime-header { position: absolute; z-index: 1002; inset: 0 0 auto; height: 64px; }
 .anime-header :deep(.entry-title), .anime-header :deep(.default-entry), .anime-header :deep(.download-entry) { color: #fff; }
 .anime-header :deep(.right-entry--outside) { color: #fff; }
