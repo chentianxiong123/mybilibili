@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 vi.mock('element-plus', () => ({
-  ElMessage: { error: vi.fn(), success: vi.fn() },
+  ElMessage: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }))
 
 vi.mock('@element-plus/icons-vue', () => ({
@@ -25,8 +25,9 @@ import LoginRegister from './LoginRegister.vue'
 import { userApi } from '@/api/client'
 import { ElMessage } from 'element-plus'
 
+const wrappers: ReturnType<typeof mount>[] = []
 function createWrapper() {
-  return mount(LoginRegister, {
+  const wrapper = mount(LoginRegister, {
     global: {
       stubs: {
         'el-input': { template: '<div><input :placeholder="placeholder" /></div>', props: ['modelValue', 'placeholder', 'type', 'prefixIcon'] },
@@ -35,11 +36,16 @@ function createWrapper() {
       },
     },
   })
+  wrappers.push(wrapper)
+  return wrapper
 }
 
 describe('LoginRegister.vue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+  afterEach(() => {
+    wrappers.splice(0).forEach(wrapper => wrapper.unmount())
   })
 
   it('默认显示登录表单', () => {
@@ -76,6 +82,73 @@ describe('LoginRegister.vue', () => {
     const wrapper = createWrapper()
     await wrapper.find('.submit').trigger('click')
     expect(ElMessage.error).toHaveBeenCalled()
+  })
+
+  it('短信登录标签切换到手机号和验证码面板', async () => {
+    const wrapper = createWrapper()
+    await wrapper.findAll('.tabs_wp div')[2].trigger('click')
+    await nextTick()
+    expect(wrapper.find('.sms-fields').exists()).toBe(true)
+    expect(wrapper.find('.login-fields:not(.sms-fields)').exists()).toBe(false)
+    expect(wrapper.text()).toContain('+86')
+    expect(wrapper.text()).toContain('获取验证码')
+    expect(wrapper.find('.sms-phone-field .sms-send-code').exists()).toBe(true)
+    expect(wrapper.find('.login-register-button').exists()).toBe(false)
+    expect(wrapper.find('.submit').text()).toBe('登录/注册')
+  })
+
+  it('区号可切换，选择后关闭列表且密码表单可切回', async () => {
+    const wrapper = createWrapper()
+    await wrapper.findAll('.tabs_wp div')[2].trigger('click')
+    await wrapper.find('.sms-country-code').trigger('click')
+    const option = wrapper.findAll('.sms-country-option').find(item => item.text().includes('+852'))!
+    await option.trigger('click')
+    expect(wrapper.find('.sms-country-code').text()).toContain('+852')
+    expect(wrapper.find('.sms-country-menu').exists()).toBe(false)
+    await wrapper.findAll('.tabs_wp div')[0].trigger('click')
+    expect(wrapper.find('.sms-fields').exists()).toBe(false)
+    expect(wrapper.find('.login-register-button').exists()).toBe(true)
+  })
+
+  it('短信验证码格式错误时阻止登录，不调用密码接口', async () => {
+    const wrapper = createWrapper()
+    const vm = wrapper.vm as any
+    vm.smsForm.phone = '13800138000'
+    vm.smsForm.code = '12ab'
+    await vm.handleSmsLogin()
+    expect(ElMessage.error).toHaveBeenCalledWith('请输入6位短信验证码')
+    expect(userApi.login).not.toHaveBeenCalled()
+  })
+
+  it('短信回车只提示一次，卸载后不会保留键盘监听', async () => {
+    const wrapper = createWrapper()
+    await wrapper.findAll('.tabs_wp div')[2].trigger('click')
+    const vm = wrapper.vm as any
+    vm.smsForm.phone = '13800138000'
+    vm.smsForm.code = '123456'
+    await wrapper.find('.sms-code-field input').trigger('keydown', { key: 'Enter', keyCode: 13 })
+    expect(ElMessage.warning).toHaveBeenCalledTimes(1)
+    expect(userApi.login).not.toHaveBeenCalled()
+    wrapper.unmount()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13 }))
+    expect(ElMessage.warning).toHaveBeenCalledTimes(1)
+  })
+
+  it('手机号不合法时不发送短信验证码', async () => {
+    const wrapper = createWrapper()
+    const vm = wrapper.vm as any
+    vm.loginMode = 'sms'
+    await vm.handleSendSmsCode()
+    expect(ElMessage.error).toHaveBeenCalledWith('请输入正确的手机号')
+  })
+
+  it('有效手机号提示短信服务未接入且不发起伪造请求', async () => {
+    const wrapper = createWrapper()
+    const vm = wrapper.vm as any
+    vm.smsForm.phone = '13800138000'
+    await vm.handleSendSmsCode()
+    expect(ElMessage.warning).toHaveBeenCalledWith('短信验证码服务暂未接入，请使用密码登录')
+    expect(userApi.login).not.toHaveBeenCalled()
   })
 
   it('空字段注册触发校验错误', async () => {

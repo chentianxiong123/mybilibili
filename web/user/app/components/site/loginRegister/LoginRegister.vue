@@ -35,7 +35,7 @@
             </div>
             -->
 
-            <div class="login-fields">
+            <div v-if="loginMode === 'password'" class="login-fields">
                 <div class="login-field">
                     <span>账号</span>
                     <el-input
@@ -43,7 +43,7 @@
                         class="input"
                         placeholder="请输入账号"
                         clearable
-                        @keydown.enter="handleLogin"
+                        @keydown.enter.stop="handleLogin"
                     />
                 </div>
                 <div class="login-field login-field--password">
@@ -54,9 +54,47 @@
                         type="password"
                         placeholder="请输入密码"
                         show-password
-                        @keydown.enter="handleLogin"
+                        @keydown.enter.stop="handleLogin"
                     />
                     <button class="login-forgot" type="button" @click="this.$router.push('/forgot-password')">忘记密码？</button>
+                </div>
+            </div>
+
+            <div v-else class="sms-form" @keydown.esc.stop="smsCountryOpen = false">
+                <div class="login-fields sms-fields">
+                    <div class="login-field sms-phone-field">
+                        <button class="sms-country-code" type="button" aria-label="选择电话区号" :aria-expanded="smsCountryOpen" @click="smsCountryOpen = !smsCountryOpen">+{{ smsCountry.code }}<i class="sms-country-arrow"></i></button>
+                        <el-input
+                            v-model="smsForm.phone"
+                            class="input"
+                            type="tel"
+                            placeholder="请输入手机号"
+                            maxlength="15"
+                            inputmode="numeric"
+                            autocomplete="tel"
+                            @input="smsForm.phone = smsForm.phone.replace(/\D/g, '')"
+                            @keydown.enter.stop="handleSmsLogin"
+                        />
+                        <button class="sms-send-code" :class="{ 'is-inactive': !smsForm.phone }" type="button" @click="handleSendSmsCode">获取验证码</button>
+                    </div>
+                    <div class="login-field sms-code-field">
+                        <span>验证码</span>
+                        <el-input
+                            v-model="smsForm.code"
+                            class="input"
+                            placeholder="请输入验证码"
+                            maxlength="6"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            @input="smsForm.code = smsForm.code.replace(/\D/g, '')"
+                            @keydown.enter.stop="handleSmsLogin"
+                        />
+                    </div>
+                </div>
+                <div v-if="smsCountryOpen" class="sms-country-menu">
+                    <button v-for="country in smsCountries" :key="country.name + country.code" class="sms-country-option" :class="{ selected: smsCountry === country }" type="button" @click="smsCountry = country; smsCountryOpen = false">
+                        <span>{{ country.name }}</span><span>+{{ country.code }}</span>
+                    </button>
                 </div>
             </div>
 
@@ -93,16 +131,16 @@
             注释 ↑ -->
 
             <el-input
-                v-if="twoFactorRequired"
+                v-if="twoFactorRequired && loginMode === 'password'"
                 v-model="twoFactorCode"
                 class="input"
                 placeholder="动态验证码（6 位）或恢复码"
                 maxlength="20"
-                @keydown.enter="handleLogin()"
+                @keydown.enter.stop="handleLogin()"
             />
-            <div class="login-button-row">
-                <button class="login-register-button" type="button" @click="switchToRegister">注册</button>
-                <div class="submit" @click="handleLogin()">登录</div>
+            <div class="login-button-row" :class="{ 'login-button-row--sms': loginMode === 'sms' }">
+                <button v-if="loginMode === 'password'" class="login-register-button" type="button" @click="switchToRegister">注册</button>
+                <button class="submit" type="button" @click="loginMode === 'sms' ? handleSmsLogin() : handleLogin()">{{ loginMode === 'sms' ? '登录/注册' : '登录' }}</button>
             </div>
 
             <!-- 其他登录方式（对齐 B站：按钮下方紧跟第三方登录区，标题13px #999 mb12 + 三图标28×28） -->
@@ -135,7 +173,7 @@
                 placeholder="用户名（3-20个字符）"
                 :prefix-icon="User"
                 clearable
-                @keydown.enter="handleRegister"
+                @keydown.enter.stop="handleRegister"
             />
             <!-- 注册邮箱验证码区 暂时注释 ↓
             <el-input
@@ -145,7 +183,7 @@
                 placeholder="请输入邮箱"
                 :prefix-icon="Message"
                 clearable
-                @keydown.enter="handleRegister"
+                @keydown.enter.stop="handleRegister"
             />
             <div class="email-code-row">
                 <el-input
@@ -154,7 +192,7 @@
                     placeholder="邮箱验证码"
                     :prefix-icon="Message"
                     clearable
-                    @keydown.enter="handleRegister"
+                    @keydown.enter.stop="handleRegister"
                 />
                 <el-button
                     type="primary"
@@ -173,7 +211,7 @@
                 placeholder="密码（包含大小写字母和数字）"
                 :prefix-icon="Lock"
                 show-password
-                @keydown.enter="handleRegister"
+                @keydown.enter.stop="handleRegister"
             />
             <el-input
                 v-model="registerForm.confirmPassword"
@@ -182,7 +220,7 @@
                 placeholder="请确认密码"
                 :prefix-icon="Lock"
                 show-password
-                @keydown.enter="handleRegister"
+                @keydown.enter.stop="handleRegister"
             />
             <el-checkbox v-model="registerForm.agreeTerms" class="agree-terms">
                 我已阅读并同意<span class="link">《用户协议》</span>和<span class="link">《隐私政策》</span>
@@ -210,6 +248,7 @@ import { User, Lock, Message, VideoPlay } from '@element-plus/icons-vue';
 // captchaApi / emailCodeApi 暂时注释：验证码、邮箱验证码功能已关闭
 import { userApi } from '@/api/client';
 import { setAuthSession } from '@/utils/auth';
+import { smsCountries } from './smsCountries';
 // 二维码静态资源（从 B站 passport 快照抠出的真实 140×140 二维码图，像素级对齐用）
 import qrImg from '@/assets/site/img/login-qr.png';
 // 第三方登录图标（从 B站 passport 快照抠出的真实图标）
@@ -235,6 +274,13 @@ export default {
                 password: "",
                 rememberMe: false
             },
+            smsCountries,
+            smsCountry: smsCountries[0]!,
+            smsCountryOpen: false,
+            smsForm: {
+                phone: "",
+                code: "",
+            },
             twoFactorRequired: false,
             twoFactorCode: "",
             emailLoginForm: {
@@ -259,17 +305,27 @@ export default {
         }
     },
     mounted() {
-        document.addEventListener('keydown', (e) => this.handleKeyboard(e));
+        document.addEventListener('keydown', this.handleKeyboard);
+        document.addEventListener('click', this.handleOutsideClick);
     },
     beforeUnmount() {
-        document.removeEventListener('keydown', (e) => this.handleKeyboard(e));
+        document.removeEventListener('keydown', this.handleKeyboard);
+        document.removeEventListener('click', this.handleOutsideClick);
     },
     methods: {
+        handleOutsideClick(event: MouseEvent) {
+            if (!(event.target instanceof Element) || !event.target.closest('.sms-form')) this.smsCountryOpen = false
+        },
+        isSmsPhoneValid() {
+            const phone = this.smsForm.phone.trim()
+            return this.smsCountry.code === '86' ? /^1[3-9]\d{9}$/.test(phone) : /^\d{5,15}$/.test(phone)
+        },
         // 监听键盘回车触发登录
         handleKeyboard(event: any) {
             if (event.keyCode !== 13) return
+            if (event.target instanceof Element && event.target.closest('button, a')) return
             if (this.dialogMode === 'login') {
-                this.handleLogin()
+                this.loginMode === 'sms' ? this.handleSmsLogin() : this.handleLogin()
             } else {
                 this.handleRegister()
             }
@@ -308,6 +364,26 @@ export default {
             if (!this.loginForm.username.trim()) { ElMessage.error('请输入用户名/邮箱'); return }
             if (!this.loginForm.password) { ElMessage.error('请输入密码'); return }
             this.doLogin(userApi.login(this.loginForm.username, this.loginForm.password, "password", "", "", this.twoFactorCode || undefined))
+        },
+
+        handleSendSmsCode() {
+            if (!this.isSmsPhoneValid()) {
+                ElMessage.error('请输入正确的手机号')
+                return
+            }
+            ElMessage.warning('短信验证码服务暂未接入，请使用密码登录')
+        },
+
+        handleSmsLogin() {
+            if (!this.isSmsPhoneValid()) {
+                ElMessage.error('请输入正确的手机号')
+                return
+            }
+            if (!/^\d{6}$/.test(this.smsForm.code.trim())) {
+                ElMessage.error('请输入6位短信验证码')
+                return
+            }
+            ElMessage.warning('短信登录服务暂未接入，请使用密码登录')
         },
 
         // ==== 注册 (直连) ====
@@ -605,6 +681,85 @@ export default {
 .login-field .input /deep/ .el-input__wrapper.is-focus { box-shadow: none; }
 .login-field .input /deep/ .el-input__inner { font-size: 14px; }
 
+.sms-form { position: relative; }
+.sms-phone-field { padding-right: 0; }
+.sms-country-code {
+    display: inline-flex;
+    flex: 0 0 42px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #212121;
+    font: inherit;
+    cursor: pointer;
+}
+.sms-country-arrow {
+    width: 6px;
+    height: 6px;
+    border-right: 1px solid #9499a0;
+    border-bottom: 1px solid #9499a0;
+    transform: rotate(45deg) translateY(-2px);
+}
+.sms-code-field { position: relative; top: 1px; border-top: 1px solid #e3e5e7; }
+.sms-code-field > span { flex-basis: 42px; }
+.sms-send-code {
+    position: relative;
+    flex: 0 0 119px;
+    padding: 0;
+    height: 20px;
+    border: 0;
+    background: transparent;
+    color: #00a1d6;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.sms-send-code::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -3px;
+    width: 1px;
+    height: 26px;
+    background: #e3e5e7;
+}
+.sms-send-code.is-inactive { color: #c9ccd0; }
+.login-button-row.login-button-row--sms { justify-content: center; }
+.login-button-row--sms .submit { width: 194px; }
+.sms-country-menu {
+    position: absolute;
+    z-index: 2;
+    top: 46px;
+    left: 0;
+    width: 220px;
+    height: 200px;
+    padding: 6px 0;
+    overflow-y: auto;
+    border: 1px solid #e3e5e7;
+    border-radius: 8px;
+    background: #fff;
+    box-sizing: border-box;
+    box-shadow: 0 0 30px #0000001a;
+}
+.sms-country-option {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 12px;
+    height: 32px;
+    border: 0;
+    background: #fff;
+    color: #18191c;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+.sms-country-option:hover { background: #f1f2f3; }
+.sms-country-option.selected { color: #00aeec; }
+
 .input /deep/ .el-input__wrapper {
     border-radius: 0;
     height: 44px;
@@ -697,6 +852,7 @@ export default {
 
 /* 登录/注册按钮 */
 .submit {
+    border: 0;
     color: #fff;
     width: 194px;
     height: 40px;
