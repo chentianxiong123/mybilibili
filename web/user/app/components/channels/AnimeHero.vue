@@ -45,7 +45,6 @@ function selectNext(direction: number) {
 
     <div class="hero-heading anime-wrapper">
       <div class="hero-title-block">
-        <p class="hero-eyebrow">MYBILI · 番剧频道</p>
         <h1>{{ selected?.title || '在这里，遇见好故事' }}</h1>
         <p v-if="!selected" class="hero-intro">发现本站番剧，收藏你的每一份热爱</p>
       </div>
@@ -110,7 +109,6 @@ function selectNext(direction: number) {
 .hero-bottom-fade { top: auto; height: 37%; background: linear-gradient(180deg, rgba(255,255,255,0), #fff); }
 .hero-heading { position: absolute; left: 0; right: 0; bottom: 139px; height: 161px; display: flex; align-items: center; justify-content: space-between; gap: 40px; color: #fff; }
 .hero-title-block { max-width: 56%; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
-.hero-eyebrow { margin: 0 0 10px; font-size: 13px; letter-spacing: 3px; opacity: .85; }
 .hero-title-block h1 { margin: 0; font-size: 38px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hero-intro { margin: 14px 0 0; font-size: 15px; }
 .hero-open { display: flex; align-items: center; gap: 9px; align-self: flex-end; margin-bottom: 0; max-width: 46%; height: 46px; padding-right: 24px; border-radius: 25px; color: #fff; background: rgba(47,23,41,.68); font-size: 16px; text-decoration: none; white-space: nowrap; }

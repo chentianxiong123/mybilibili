@@ -1,6 +1,6 @@
 <template>
     <div class="videoDetail">
-        <HeaderBar :isFixHeaderBar="true"></HeaderBar>
+        <HeaderBar :isFixHeaderBar="true" :full-navigation="true"></HeaderBar>
         <div class="video-container">
             <div class="left-container" :style="`width: ${playerSize.width}px;`">
                 <!-- 标题 -->
@@ -74,14 +74,6 @@
                         </div>
                         <div class="toolbar-left-item-wrap">
                             <div class="video-toolbar-left-item"
-                                :class="{ 'on': dislikedVids.has(Number(video.vid)) }"
-                                @click="onDislike()">
-                                <i class="iconfont icon-diancai"></i>
-                                <span class="video-toolbar-item-text">不喜欢</span>
-                            </div>
-                        </div>
-                        <div class="toolbar-left-item-wrap">
-                            <div class="video-toolbar-left-item"
                                 :class="{ 'on': store.attitudeToVideo.coin > 0 }" @click="onCoin">
                                 <i class="iconfont icon-toubi"></i>
                                 <span class="video-toolbar-item-text">{{ handleNum(coin) }}</span>
@@ -102,6 +94,7 @@
                         </div>
                     </div>
                     <div class="video-toolbar-right">
+                        <button type="button" class="video-report" @click="openReportDialog"><i class="iconfont icon-jubao1" aria-hidden="true"></i>稿件举报</button>
                         <div class="video-toolbar-right-item">
                             <VPopover placement="top" popStyle="padding-bottom: 10px; z-index: 1000;">
                                 <template #reference>
@@ -112,6 +105,10 @@
 
                                 <template #content>
                                     <div class="video-tool-more-dropdown">
+                                        <div class="dropdown-item" @click="onDislike">
+                                            <i class="iconfont icon-diancai"></i>
+                                            <span>{{ dislikedVids.has(Number(video.vid)) ? '取消不喜欢' : '不喜欢' }}</span>
+                                        </div>
                                         <div class="dropdown-item" @click="openReportDialog">
                                             <i class="iconfont icon-jubao1"></i>
                                             <span>举报稿件</span>
@@ -382,6 +379,7 @@ import { ElMessage } from 'element-plus'
 
 import { followApi } from '@/api/creator'
 import { interactionApi } from '@/api/client'
+import { videoPageSize } from '@/utils/videoPageLayout'
 import CommentVue from '@/components/site/comment/CommentVue.vue'
 import HeaderBar from '@/components/site/headerBar/HeaderBar.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -435,6 +433,12 @@ const manuscriptId = ref('')
 const danmuList = ref<any[]>([])
 const videoPlayerRef = ref<any>(null)
 const artControlsCenterSlot = ref<HTMLDivElement | null>(null)
+
+useHead(() => ({
+    title: video.value.title ? video.value.title + ' - mybilibili' : '视频 - mybilibili',
+    htmlAttrs: { class: 'video-document' },
+    bodyAttrs: { class: 'video-document' },
+}))
 
 // ===== Computed =====
 const manuscriptInfoForPlayer = computed(() => ({
@@ -758,15 +762,7 @@ function createChat() {
 
 function handleScroll() {
     const windowHeight = window.innerHeight
-    const leftPart = document.querySelector('.left-container') as HTMLElement
     const rightPart = document.querySelector('.right-container-inner') as HTMLElement
-    if (leftPart) {
-        if (leftPart.clientHeight <= windowHeight - 64) {
-            leftPart.style.top = '64px'
-        } else {
-            leftPart.style.top = `-${leftPart.clientHeight - windowHeight}px`
-        }
-    }
     if (rightPart) {
         if (rightPart.clientHeight <= windowHeight - 64) {
             rightPart.style.top = '64px'
@@ -786,33 +782,11 @@ function handleDanmuListUpdate(list: any[]) {
 
 function changeWindowSize() {
     const viewportWidth = document.documentElement.clientWidth || window.innerWidth
-    const rightContainer = document.querySelector('.right-container')
-    const rightWidth = rightContainer ? rightContainer.getBoundingClientRect().width : 350
-    const gap = 20
-    // 复刻真实B站：左列播放器有固定最小基准宽度（668px），视口不足时宁可整体溢出，
-    // 也不压缩播放器。右列 flexShrink:0 不缩，左列 shrink 但被 min-width 顶住。
-    const minLeftWidth = 668
-    const maxLeftWidth = Math.max(minLeftWidth, viewportWidth - rightWidth - gap)
-    const windowHeight = window.innerHeight
-    let height = (windowHeight - 64) * 0.75
-    let width = height * (16 / 9)
-    if (width > maxLeftWidth) {
-        width = maxLeftWidth
-        height = width * (9 / 16)
-    }
-    // 真站宽屏下左列封顶 1694px；超宽视口由整个 2560px 页面画布居中承载。
-    const BILI_LEFT_MAX = 1694
-    if (width > BILI_LEFT_MAX) {
-        width = BILI_LEFT_MAX
-        height = width * (9 / 16)
-    }
-    height = Math.max(360, height)
-    playerSize.width = width
-    playerSize.height = height
+    Object.assign(playerSize, videoPageSize(viewportWidth, window.innerHeight))
     const playerEl = document.querySelector('.video-player')
     if (playerEl) {
         const minRequired = 632
-        const actualWidth = width
+        const actualWidth = playerSize.width
         const scale = Math.max(0.5, Math.min(1, actualWidth / minRequired))
         const root = playerEl.querySelector('.art-video-player') as HTMLElement
         if (root) {
@@ -1027,7 +1001,8 @@ if (await getVideoDetail()) {
 
 // ===== mounted() =====
 onMounted(() => {
-    window.addEventListener('scroll', handleScroll)
+    changeWindowSize()
+    window.addEventListener('scroll', handleScroll, { passive: true })
     handleScroll()
     window.addEventListener('resize', changeWindowSize)
     if (window.visualViewport) {
@@ -1085,7 +1060,8 @@ watch(
 <style scoped>
 .video-container {
     width: 100%;
-    padding: 64px 10px 0px;
+    min-width: 1080px;
+    padding: 64px 16px 0;
     max-width: 2560px;
     min-height: 100vh;
     margin: 0 auto;
@@ -1098,12 +1074,11 @@ watch(
 }
 
 .left-container {
-    position: sticky;
+    position: relative;
     height: fit-content;
     max-width: 100%;
     min-width: 0;
-    overflow: hidden;
-    flex-shrink: 1;
+    flex-shrink: 0;
 }
 
 .video-info-container {
@@ -1207,10 +1182,9 @@ watch(
     display: flex;
     align-items: center;
     justify-content: space-between;
-    box-sizing: content-box;
-    height: 48px;
-    padding-top: 18px;
-    padding-bottom: 0;
+    box-sizing: border-box;
+    height: 57px;
+    padding: 16px 0 12px;
     line-height: 28px;
     border-bottom: 1px solid var(--line_regular);
 }
@@ -1225,7 +1199,7 @@ watch(
 
 .toolbar-left-item-wrap {
     position: relative;
-    margin-right: 18px;
+    margin-right: 8px;
 }
 
 .video-toolbar-left-item {
@@ -1234,8 +1208,8 @@ watch(
     display: flex;
     -ms-flex-align: center;
     align-items: center;
-    width: 100px;
-    height: 36px;
+    width: 92px;
+    height: 28px;
     white-space: nowrap;
     transition: all .3s;
     font-size: 14px;
@@ -1258,7 +1232,7 @@ watch(
 
 .video-toolbar-left-item .iconfont {
     margin-right: 8px;
-    font-size: 26px;
+    font-size: 28px;
 }
 
 .video-toolbar-left-item .icon-diancai {
@@ -1323,7 +1297,13 @@ watch(
     align-items: center;
     -webkit-user-select: none;
     user-select: none;
+    gap: 24px;
 }
+
+.video-report { display: flex; align-items: center; border: 0; padding: 0; background: transparent; color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; }
+.video-report:hover { color: #00aeec; }
+.video-report .iconfont { font-size: 18px; margin-right: 4px; }
+@media (max-width: 1100px) { .video-report { display: none; } }
 
 .video-toolbar-right-item {
     display: -ms-inline-flexbox;
@@ -1344,7 +1324,7 @@ watch(
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
+    width: 24px;
 }
 
 .icon-gengduo {
@@ -1802,7 +1782,7 @@ watch(
 }
 
 .recommend-list {
-    margin-top: 18px;
+    margin-top: 36px;
 }
 
 .rec-title {
@@ -1813,7 +1793,7 @@ watch(
     display: flex;
     justify-content: space-between;
     margin-bottom: 12px;
-    line-height: 24px;
+    line-height: 22.5px;
 }
 
 .next-button {
@@ -1899,8 +1879,8 @@ watch(
 
 .video-page-card-small .card-box .pic-box {
     position: relative;
-    width: 189px;
-    height: 107px;
+    width: 141px;
+    height: 80px;
     border-radius: 6px;
     background: var(--graph_weak);
     flex: 0 0 auto;
@@ -1925,20 +1905,21 @@ watch(
 
 .video-page-card-small .card-box .pic-box .pic .duration {
     position: absolute;
-    bottom: 6px;
-    right: 6px;
+    bottom: 2px;
+    right: 2px;
     color: #fff;
-    height: 20px;
-    line-height: 20px;
+    height: 18px;
+    line-height: 18px;
     transition: opacity 0.3s;
     z-index: 5;
-    font-size: 14px;
+    font-size: 12px;
     background-color: rgba(0, 0, 0, 0.4);
     border-radius: 2px;
     padding: 0 4px;
 }
 
 .video-page-card-small .card-box .info {
+    min-width: 0;
     margin-left: 10px;
     flex: 1;
     font-size: 13px;
@@ -1949,7 +1930,7 @@ watch(
     cursor: pointer;
     color: var(--text1);
     display: block;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     transition: color 0.3s;
@@ -2017,6 +1998,15 @@ watch(
 }
 
 @media (min-width: 1681px) {
+    .recommend-list { margin-top: 40px; }
+    .rec-title { line-height: 24px; }
+    .toolbar-left-item-wrap { margin-right: 18px; }
+    .video-toolbar-left-item { width: 100px; height: 36px; }
+    .video-toolbar-left-item .iconfont { font-size: 36px; }
+    .player-sending-area { height: 56px; }
+    .video-toolbar-container { height: 67px; padding-top: 18px; }
+    .video-page-card-small .card-box .pic-box { width: 189px; height: 107px; }
+    .video-page-card-small .card-box .info .title { font-size: 16px; }
     .video-info-container {
         height: 108px;
     }
@@ -2050,5 +2040,10 @@ watch(
     .follow-btn {
         width: 230px;
     }
+}
+
+.videoDetail :deep(.header-bar) { min-width: 1100px; }
+@media (max-width: 1100px) {
+    .videoDetail :deep(.header-bar) { left: 0; transform: none; }
 }
 </style>

@@ -261,7 +261,7 @@ export const adminLoginLogApi = {
 
 export const videoApi = {
   getRecommendedVideos: () => api.get('/manuscript/recommended'),
-  getHotVideos: () => api.get('/manuscript/hot'),
+  getHotVideos: (offset = 0) => api.get(offset ? '/manuscript/hot?offset=' + offset : '/manuscript/hot'),
   getVideoById: (id: number) => api.get(`/manuscript/${id}`),
   getVideoByManuscriptId: (manuscriptId: number, params: any) => api.get(`/manuscript/${manuscriptId}`, { params }),
   getVideosByCategoryId: (id: number) => api.get(`/manuscript/category/${id}`),

@@ -51,7 +51,7 @@ const wwwPaths = [
   /^\/read\/cv\d+\/?$/i,
   /^\/search(?:\/(?:user|video))?\/?$/,
   /^\/v\/\d+(?:\/[a-z0-9_-]+)?\/?$/i,
-  /^\/v\/popular\/all\/?$/,
+  /^\/v\/popular\/(?:all|weekly|history)\/?$/,
   /^\/v\/popular\/rank\/[a-z0-9-]+\/?$/i,
   /^\/video\/[a-z0-9_-]+\/?$/i,
   /^\/account\/history\/?$/,

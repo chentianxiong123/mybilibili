@@ -18,7 +18,7 @@ html {
 }
 
 body {
-  font-family: 'Harmony Font';
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   font-size: 14px;
   /* 对齐 B 站 getComputedStyle：body 背景为 #f1f2f3，文字主色 #18191c（非纯黑） */
   background-color: #f1f2f3;
@@ -26,6 +26,10 @@ body {
   min-width: 1090px;
   line-height: 1.25;
 }
+
+html.home-document, body.home-document { min-width: 1060px; }
+html.video-document, body.video-document,
+html.read-document, body.read-document { min-width: 0; }
 
 img[class*="avatar"]:not(.avatar-container):not(.avatar-content):not(.avatar-cover):not(.avatar-icon):not(.avatar-label):not(.avatar-overlay):not(.avatar-page):not(.avatar-panel-popover):not(.avatar-preview):not(.avatar-wrapper):not(.avatar-wrap):not(.v-avatar):not(.v-avatar-badge):not(.v-avatar-badge-icon):not(.v-avatar-placeholder):not(.account-avatar):not(.user-avatar-large):not(.user-avatars):not(.user-avatar-section):not(.user-avatar-wrapper):not(.fans-user-avatar):not(.up-avatar):not(.up-avatar-wrap):not(.message-avatar):not(.current-avatar-section):not(.more-avatars):not(.following-avatar):not(.header-avatar):not(.header-avatar-wrap):not(.header-avatar-wrap--container):not(.avatar-btn):not(.card-avatar),
 picture[class*="v-img"] > img,

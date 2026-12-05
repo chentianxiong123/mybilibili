@@ -84,7 +84,7 @@ import { ref, computed, onMounted } from 'vue'
 import HeaderBar from '@/components/site/headerBar/HeaderBar.vue'
 import { articleApi } from '@/api/article'
 
-useHead({ title: '专栏 - mybilibili' })
+useHead({ title: '专栏 - mybilibili', htmlAttrs: { class: 'read-document' }, bodyAttrs: { class: 'read-document' } })
 const list = ref<any[]>([])
 const loading = ref(false)
 const keyword = ref('')
@@ -357,6 +357,8 @@ onMounted(load)
 .read-article-item__stat svg { flex: 0 0 16px; }
 .read-search-input__field:focus { border-color: #00aeec; }
 .read-home :deep(.header-bar) { box-shadow: 0 2px 4px #00000014; }
+.read-home :deep(.header-bar) { min-width: 1100px; }
+@media (max-width: 1100px) { .read-home :deep(.header-bar) { left: 0; transform: none; } }
 @media (max-width: 600px) {
   .read-search-box, .read-search-bar { width: 200px; }
   .read-search-bar-icon { left: auto; right: 12px; }

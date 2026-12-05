@@ -282,6 +282,9 @@ let headerHight, bottomDistance;
 
 export default {
     name: "IndexVue",
+    setup() {
+        useHead({ htmlAttrs: { class: 'home-document' }, bodyAttrs: { class: 'home-document' } })
+    },
     components: {
         HeaderBar,
         HeaderChannel,

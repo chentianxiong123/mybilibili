@@ -1554,7 +1554,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
     width: 90px;
     height: 34px;
     border-radius: 8px;
-    background: #00a1d6;
+    background: #fb7299;
     color: #fff;
     text-align: center;
     font-size: 14px;
@@ -1564,7 +1564,7 @@ import { hasAuthSession } from "@/utils/auth.ts"
 }
 
 .upload-buttom:hover {
-    background-color: #00a1d6;
+    background-color: #fc8bab;
 }
 
 .icon-shangchuan {
