@@ -1,0 +1,11 @@
+name = "qwen3-embedding"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+routes = [{ pattern = "embed.shennian.cv", custom_domain = true }]
+
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE_INDEX"
+index_name = "qwen3-embedding-index"
