@@ -1,0 +1,8 @@
+name = "cf-go-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+routes = [{ pattern = "go.shennian.cv", custom_domain = true }]
+
+[[kv_namespaces]]
+binding = "LINKS"
+id = "3ee2e2865cb34f90b7b1cd6c10598cc5"
