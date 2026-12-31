@@ -1,6 +1,7 @@
 name = "cf-whisper-worker"
 main = "src/index.ts"
 compatibility_date = "2026-07-01"
+routes = [{ pattern = "whisper.shennian.cv", custom_domain = true }]
 
 [ai]
 binding = "AI"

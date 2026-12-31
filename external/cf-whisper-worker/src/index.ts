@@ -7,12 +7,17 @@
 interface Env {
   AI: any;
   WHISPER_MODEL: string;
+  API_KEY?: string;
 }
 
 const DEFAULT_MODEL = "@cf/openai/whisper";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const auth = request.headers.get("Authorization") || "";
+    if (!env.API_KEY || auth !== `Bearer ${env.API_KEY}`) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
+    }
     // 只允许 POST
     if (request.method !== "POST") {
       return new Response(JSON.stringify({ error: "Method not allowed. Use POST." }), {
