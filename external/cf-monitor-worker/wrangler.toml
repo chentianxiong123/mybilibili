@@ -1,0 +1,11 @@
+name = "cf-monitor-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+routes = [{ pattern = "cron.shennian.cv", custom_domain = true }]
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[kv_namespaces]]
+binding = "STATUS"
+id = "172c193e90f14206bb16bebd9e2e2c3d"
