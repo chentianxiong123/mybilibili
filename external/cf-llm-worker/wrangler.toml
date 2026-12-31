@@ -1,0 +1,7 @@
+name = "cf-llm-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+routes = [{ pattern = "llm.shennian.cv", custom_domain = true }]
+
+[ai]
+binding = "AI"

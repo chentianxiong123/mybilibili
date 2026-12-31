@@ -1,0 +1,7 @@
+name = "cf-rerank-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+routes = [{ pattern = "rerank.shennian.cv", custom_domain = true }]
+
+[ai]
+binding = "AI"

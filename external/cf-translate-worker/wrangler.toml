@@ -1,0 +1,7 @@
+name = "cf-translate-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+routes = [{ pattern = "translate.shennian.cv", custom_domain = true }]
+
+[ai]
+binding = "AI"

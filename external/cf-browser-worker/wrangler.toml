@@ -1,0 +1,8 @@
+name = "cf-browser-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+routes = [{ pattern = "browser.shennian.cv", custom_domain = true }]
+
+[browser]
+binding = "BROWSER"
