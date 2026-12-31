@@ -13,8 +13,12 @@ export default {
 
     // === OpenAI 兼容的 /v1/embeddings 接口 ===
     if (url.pathname === "/v1/embeddings" && request.method === "POST") {
-      const { input, encoding_format } = await request.json();
-
+      const body = await request.json().catch(() => ({}));
+      const { encoding_format } = body;
+      const input = body.input ?? body.text ?? body.texts;
+      if (input === undefined || input === null || (Array.isArray(input) && !input.length)) {
+        return Response.json({ error: "missing input: use {input: string|string[]} (OpenAI format)" }, { status: 400 });
+      }
       const inputs = Array.isArray(input) ? input : [input];
       const embeddings = await env.AI.run("@cf/qwen/qwen3-embedding-0.6b", { text: inputs });
 
